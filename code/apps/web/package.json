@@ -6,15 +6,26 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
+    "lint": "eslint src worker vite.config.ts tests",
+    "test": "node --test tests/*.test.mjs",
     "preview": "pnpm run build && vite preview",
     "deploy": "pnpm run build && wrangler deploy",
     "postinstall": "pnpm cf-typegen",
     "cf-typegen": "wrangler types"
   },
   "dependencies": {
+    "@deck.gl/core": "^9.4.2",
+    "@deck.gl/maplibre": "^9.4.2",
+    "@deck.gl/mesh-layers": "^9.4.2",
+    "@mantine/core": "^9.8.3",
+    "@mantine/hooks": "^9.8.3",
+    "@rfidtool/contract": "workspace:*",
+    "hono": "^4.13.14",
+    "lucide-react": "^1.85.0",
+    "maplibre-gl": "^6.20.0",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "react-map-gl": "^8.1.3"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.65.0",

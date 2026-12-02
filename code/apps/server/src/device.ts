@@ -17,6 +17,10 @@ export const deviceRouter = new Hono<{ Bindings: CloudflareBindings }>()
         // Create new devices in the database
         return c.text('TODO');
     })
+    .get('/', async c => {
+        const results = await db(c).query.devices.findMany();
+        return c.json(results);
+    })
     .post('/data', zValidator('json', PayloadSchema), cert, secure, async c => {
         const payload = c.req.valid('json');
         const { packets: payloadPackets } = payload;
@@ -93,5 +97,3 @@ export const deviceRouter = new Hono<{ Bindings: CloudflareBindings }>()
         });
         return c.json(devicePackets);
     });
-
-    

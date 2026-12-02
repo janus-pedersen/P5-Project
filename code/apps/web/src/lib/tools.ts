@@ -1,0 +1,75 @@
+import { RFIDTagEventPacketSchema, RFIDTagSnapshotSchema } from '@rfidtool/contract';
+import type { InferResponseType } from 'hono/client';
+import { api, decodePayload } from './api';
+import type { Device } from './devices';
+import { devicePositionAtTime } from './routePlayback';
+
+type ToolResponse = InferResponseType<typeof api.tool.$get, 200>;
+export type Tool = ToolResponse[number];
+export interface ToolEvent { id: string; deviceId: string; timestamp: number; kind: 'ADDED' | 'REMOVED' | 'SEEN'; position?: [number, number]; fixTime?: number; accuracy?: number }
+const legacyTagEventSchema = RFIDTagEventPacketSchema.omit({ gps: true });
+
+export async function fetchTools(signal?: AbortSignal): Promise<Tool[]> {
+    const response = await api.tool.$get({ query: { q: '' } }, { init: { signal } });
+    if (!response.ok) throw new Error(`Server returned ${response.status}`);
+    return response.json();
+}
+
+export async function registerTag(epc: string): Promise<void> {
+    const response = await api.tool.tag.$post({ json: { epc } });
+    if (!response.ok) throw new Error(`Could not register tag (HTTP ${response.status}).`);
+}
+
+export async function createTool(name: string, description: string, epc: string | null): Promise<void> {
+    const response = await api.tool.$post({ json: { name, description: description || null, epc } });
+    if (!response.ok) throw new Error(`Could not create tool (HTTP ${response.status}). Check that the selected tag exists.`);
+}
+
+export async function fetchToolEvents(tool: Tool, signal?: AbortSignal): Promise<ToolEvent[]> {
+    if (!tool.epc) return [];
+    const response = await api.tool.packets.$get({ query: { toolId: tool.id } }, { init: { signal } });
+    if (!response.ok) throw new Error(`Server returned ${response.status}`);
+    const rows = await response.json();
+    const events: ToolEvent[] = [];
+    for (const row of rows) {
+        const payload = decodePayload(row.payload);
+        const event = RFIDTagEventPacketSchema.safeParse(payload);
+        if (event.success && event.data.tag.epc === tool.epc) {
+            const gps = event.data.gps;
+            events.push({ id: row.id, deviceId: row.deviceCn, timestamp: Date.parse(event.data.timestamp), kind: event.data.event,
+                position: [gps.coordinates.longitude, gps.coordinates.latitude], fixTime: Date.parse(gps.timestamp), accuracy: gps.accuracy });
+            continue;
+        }
+        // Older tag events may predate the required GPS fix in the contract.
+        const legacyEvent = legacyTagEventSchema.safeParse(payload);
+        if (legacyEvent.success && legacyEvent.data.tag.epc === tool.epc) {
+            events.push({ id: row.id, deviceId: row.deviceCn, timestamp: Date.parse(legacyEvent.data.timestamp), kind: legacyEvent.data.event });
+            continue;
+        }
+        const snapshot = RFIDTagSnapshotSchema.safeParse(payload);
+        if (snapshot.success && snapshot.data.tags.some(tag => tag.epc === tool.epc)) {
+            events.push({ id: row.id, deviceId: row.deviceCn, timestamp: Date.parse(snapshot.data.timestamp), kind: 'SEEN' });
+        }
+    }
+    return events.sort((a, b) => b.timestamp - a.timestamp);
+}
+
+/** Latest reports by device are evidence, not proof of current presence. */
+export function toolReports(events: ToolEvent[], time: number): ToolEvent[] {
+    const byDevice = new Map<string, ToolEvent>();
+    for (const event of events) if (event.timestamp <= time && !byDevice.has(event.deviceId)) byDevice.set(event.deviceId, event);
+    return [...byDevice.values()];
+}
+
+/** Prefer a reported van's location, then a location attached to a past event. */
+export function toolMapPosition(events: ToolEvent[], devices: Device[], time: number): [number, number] | undefined {
+    const reports = toolReports(events, time);
+    for (const report of reports) {
+        if (report.kind === 'REMOVED') continue;
+        const van = devices.find(device => device.id === report.deviceId);
+        const position = van && devicePositionAtTime(van, time);
+        if (position) return position;
+        if (report.position) return report.position;
+    }
+    return events.find(event => event.timestamp <= time && event.position)?.position;
+}

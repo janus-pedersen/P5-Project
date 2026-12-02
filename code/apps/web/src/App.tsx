@@ -1,0 +1,158 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useComputedColorScheme } from '@mantine/core';
+import type { MapRef } from 'react-map-gl/maplibre';
+import { useSelection, type Selection } from './selection/SelectionContext';
+import { FleetPanel } from './components/FleetPanel';
+import { TagsPanel } from './components/TagsPanel';
+import { TagCreationPanel } from './components/TagCreationPanel';
+import { ToolCreationPanel } from './components/ToolCreationPanel';
+import { FleetMap } from './components/FleetMap';
+import { useDevices } from './hooks/useDevices';
+import { TimelineControl } from './components/TimelineControl';
+import { useTools } from './hooks/useTools';
+import { toolMapPosition, type ToolEvent } from './lib/tools';
+import { devicePositionAtTime } from './lib/routePlayback';
+import { boundsForPositions } from './lib/mapBounds';
+import { ToolsPanel } from './components/ToolsPanel';
+import { MapToolbar } from './components/MapToolbar';
+import { SelectionCard } from './components/SelectionCard';
+import { usePanelNavigation } from './hooks/usePanelNavigation';
+import { useTimelinePlayback } from './hooks/useTimelinePlayback';
+import type { GpsPoint } from './lib/devices';
+
+export function App() {
+    const map = useRef<MapRef>(null);
+    const dark = useComputedColorScheme('light') === 'dark';
+    const { devices, loading, error, refresh } = useDevices();
+    const catalog = useTools();
+    const { selection, setSelection } = useSelection();
+    const panels = usePanelNavigation();
+    const [is3D, setIs3D] = useState(true);
+    const [sessionTags, setSessionTags] = useState<string[]>([]);
+    const timestamps = useMemo(() => [...new Set([...devices.flatMap(device => device.points.map(point => point.timestamp)), ...Object.values(catalog.events).flatMap(events => events.map(event => event.timestamp))])].sort((a, b) => a - b), [devices, catalog.events]);
+    const playback = useTimelinePlayback(timestamps);
+    const { time } = playback;
+    const lastFitHistory = useRef('');
+    const lastFitSources = useRef<{ id: string; points: GpsPoint[] }[]>([]);
+    const selectionFocus = useRef<{ selection: Selection; focused: boolean }>({ selection: null, focused: false });
+    const visibleDevices = useMemo(() => devices.map(device => {
+        const points = device.points.filter(point => point.timestamp <= time);
+        // A matched route for the full history would reveal positions after the selected time.
+        return points.length === device.points.length ? device : { ...device, points, matched: undefined };
+    }), [devices, time]);
+    useEffect(() => {
+        if (devices.length === lastFitSources.current.length && devices.every((device, index) => device.id === lastFitSources.current[index].id && device.points === lastFitSources.current[index].points)) return;
+        lastFitSources.current = devices.map(device => ({ id: device.id, points: device.points }));
+        const points = devices.flatMap(device => device.points);
+        if (points.length && !selection) {
+            // Matching updates must not repeatedly move the camera after initial loading.
+            const history = JSON.stringify(devices.map(device => [device.id, device.points.map(point => [point.timestamp, ...point.position])]));
+            if (history === lastFitHistory.current) return;
+            lastFitHistory.current = history;
+            const bounds = boundsForPositions(points.map(point => point.position));
+            if (bounds) map.current?.fitBounds(bounds, { padding: 120, maxZoom: 16, duration: 800 });
+        }
+    }, [devices]);
+    const selectedTool = selection?.kind === 'tool' ? catalog.tools.find(tool => tool.id === selection.id) : selection?.kind === 'tag' ? catalog.tools.find(tool => tool.epc === selection.id) : undefined;
+    const selectedEvents = selectedTool ? catalog.events[selectedTool.id] ?? [] : [];
+    useEffect(() => {
+        if (selectionFocus.current.selection !== selection) selectionFocus.current = { selection, focused: false };
+        if (!selection || selectionFocus.current.focused) return;
+        let position: [number, number] | undefined;
+        if (selection.kind === 'vehicle') {
+            const van = devices.find(device => device.id === selection.id);
+            position = van && devicePositionAtTime(van, time);
+        } else if (selectedTool) {
+            position = toolMapPosition(catalog.events[selectedTool.id] ?? [], devices, time);
+        }
+        if (position && map.current) {
+            selectionFocus.current.focused = true;
+            map.current.flyTo({ center: position, zoom: 15, duration: 800 });
+        }
+    }, [selection, selectedTool, devices, catalog.events, time]);
+    function selectEvent(event: ToolEvent) {
+        playback.select(event.timestamp);
+        if (event.position) map.current?.flyTo({ center: event.position, zoom: 16, duration: 800 });
+    }
+    function selectItem(item: Selection) {
+        setSelection(item);
+        let position: [number, number] | undefined;
+        if (item?.kind === 'vehicle') {
+            const van = devices.find(device => device.id === item.id);
+            position = van && devicePositionAtTime(van, time);
+        } else if (item?.kind === 'tool') {
+            position = toolMapPosition(catalog.events[item.id] ?? [], devices, time);
+        }
+        if (position && map.current) {
+            selectionFocus.current = { selection: item, focused: true };
+            map.current.flyTo({ center: position, zoom: 15, duration: 800 });
+        }
+    }
+    const refreshAll = () => { void refresh(); void catalog.refresh(); };
+    const vehiclePositions = devices.flatMap(device => {
+        const position = devicePositionAtTime(device, time);
+        return position ? [position] : [];
+    });
+    const focusVehicles = () => {
+        const bounds = boundsForPositions(vehiclePositions);
+        if (bounds) map.current?.fitBounds(bounds, { padding: 120, maxZoom: 16, duration: 800 });
+    };
+    return <>
+        <FleetMap
+            ref={map} devices={devices} time={time} dark={dark}
+            toolId={selectedTool?.id} toolName={selectedTool?.name} toolEvents={selectedEvents}
+            onPitchEnd={pitch => setIs3D(pitch > 1)}
+        />
+        <a className="map-fix-link" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Fix the map</a>
+        <div className="map-controls">
+            <SelectionCard tools={catalog.tools} />
+            <MapToolbar
+                loading={loading || catalog.loading} error={[error, catalog.error].filter(Boolean).join(' ')}
+                hasVehicles={vehiclePositions.length > 0} is3D={is3D}
+                onTools={() => panels.setPanel('tools')} onFleet={() => panels.setPanel('fleet')} onTags={() => panels.setPanel('tags')}
+                onRefresh={refreshAll} onFocusVehicles={focusVehicles}
+                onZoomIn={() => map.current?.zoomIn()} onZoomOut={() => map.current?.zoomOut()}
+                onToggleView={() => {
+                    const next = !is3D;
+                    setIs3D(next);
+                    map.current?.easeTo({ pitch: next ? 60 : 0, duration: 500 });
+                }}
+            />
+        </div>
+        <FleetPanel
+            opened={panels.panel === 'fleet'} onClose={() => panels.setPanel(null)}
+            devices={visibleDevices} loading={loading} error={error}
+            onShow={id => selectItem({ kind: 'vehicle', id })}
+        />
+        <ToolsPanel
+            opened={panels.panel === 'tools'} onClose={() => panels.setPanel(null)}
+            tools={catalog.tools} events={catalog.events} failedIds={catalog.failedIds}
+            devices={devices} time={time} loading={catalog.loading} error={catalog.error}
+            onShow={id => selectItem({ kind: 'tool', id })}
+            onEvent={(id, event) => {
+                const item = { kind: 'tool' as const, id };
+                if (event.position) selectionFocus.current = { selection: item, focused: true };
+                setSelection(item);
+                selectEvent(event);
+            }}
+            onCreateTool={() => panels.setPanel('createTool')} onCreateTag={() => panels.createTag('tools')}
+        />
+        <TagsPanel
+            opened={panels.panel === 'tags'} onClose={() => panels.setPanel(null)}
+            tools={catalog.tools} sessionTags={sessionTags} onCreate={() => panels.createTag('tags')}
+        />
+        <ToolCreationPanel
+            opened={panels.panel === 'createTool'} onClose={() => panels.setPanel('tools')}
+            tools={catalog.tools} sessionTags={sessionTags} onRegisterTag={() => panels.createTag('createTool')}
+            onCreated={() => { panels.setPanel('tools'); void catalog.refresh(); }}
+        />
+        <TagCreationPanel
+            opened={panels.panel === 'createTag'} onClose={panels.closeTag}
+            onCreated={epc => { setSessionTags(tags => [...new Set([...tags, epc])]); panels.closeTag(); }}
+        />
+        <TimelineControl
+            time={time} live={playback.live} timestamps={timestamps} playing={playback.playing} speed={playback.speed}
+            onSelect={playback.select} onLive={playback.goLive} onTogglePlayback={playback.togglePlayback} onSpeed={playback.setSpeed}
+        />
+    </>;
+}

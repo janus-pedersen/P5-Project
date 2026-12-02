@@ -7,18 +7,28 @@ export const PacketSchema = z.object({
     counter: z.number().nonnegative()
 });
 
+/** A GPS position and optional measurements. */
+export const GpsPositionSchema = z.object({
+    coordinates: z.object({
+        latitude: z.number().min(-90).max(90),
+        longitude: z.number().min(-180).max(180)
+    }),
+    accuracy: z.number().nonnegative().optional(), // metres
+    heading: z.number().min(0).lt(360).optional(), // degrees clockwise from north
+    speed: z.number().nonnegative().optional() // metres per second
+});
+
+/** A position with the time at which the GPS fix was measured. */
+export const GpsFixSchema = GpsPositionSchema.extend({
+    timestamp: z.iso.datetime()
+});
+
 /**
  * Update the location of an edge device
  */
 export const GpsUpdatePacketSchema = PacketSchema.extend({
     type: z.literal('GPS_UPDATE'),
-    coordinates: z.object({
-        latitude: z.number(),
-        longitude: z.number()
-    }),
-    accuracy: z.number().optional(),
-    heading: z.number().optional(),
-    speed: z.number().optional()
+    ...GpsPositionSchema.shape
 });
 
 /**
@@ -35,7 +45,8 @@ export const ErrorMessagePacketSchema = PacketSchema.extend({
 export const RFIDTagEventPacketSchema = PacketSchema.extend({
     type: z.literal('RFID_TAG_EVENT'),
     tag: RFIDTagDataSchema,
-    event: z.enum(['ADDED', 'REMOVED'])
+    event: z.enum(['ADDED', 'REMOVED']),
+    gps: GpsFixSchema
 });
 
 /**
