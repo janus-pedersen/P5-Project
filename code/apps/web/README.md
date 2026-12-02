@@ -37,9 +37,11 @@ The repository's `.github/workflows/app.yml` runs the shared-package builds, API
 
 Add these GitHub repository secrets before the first deployment:
 
-- `CLOUDFLARE_API_TOKEN`: scoped to the account and zone, with permission to deploy both Workers, write to the D1 database, and update Worker routes for `rfidtool.app`.
+- `CLOUDFLARE_API_TOKEN`: scoped to the account and zone, with **Account → D1 → Edit**, permission to deploy both Workers, and permission to update Worker routes for `rfidtool.app`.
 - `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID containing the Workers and D1 database.
 
 The CI job uses Wrangler's `d1_migrations` history and the nested SQL files in `apps/server/drizzle`. Before enabling the first `main` deployment, inspect the remote database's migration history and run `pnpm --filter @rfidtool/server exec wrangler d1 migrations list DB --remote` to confirm that Wrangler's pending list matches the actual schema. In particular, if the remote database was previously migrated with Drizzle's separate migration tracking, reconcile the histories before using the automated migration step. CI does not generate migrations; commit generated migration files alongside schema changes.
+
+If the migration step fails with Cloudflare error `7403`, check that the token has D1 Edit access to the account that owns the database and that `CLOUDFLARE_ACCOUNT_ID` identifies that account. Update the GitHub secret if you created a new token, then rerun the failed workflow from the GitHub Actions page.
 
 Use backwards-compatible migrations, as the existing API continues running until the new Worker is deployed. The first deployment also transfers the catch-all route to the frontend as described above; configure a proxied DNS record and verify any mTLS/firewall rules before relying on device traffic through `/api`.
