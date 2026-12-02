@@ -3,7 +3,7 @@ export default {
         const url = new URL(request.url);
 
         // Redirect all `/api` requests to the server worker
-        if (url.pathname.startsWith('/api')) {
+        if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
             // Remove `/api` prefix
             url.pathname = url.pathname.replace(/^\/api(?=\/|$)/, '') || '/';
 

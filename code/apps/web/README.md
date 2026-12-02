@@ -2,6 +2,10 @@
 
 Run the web and server workers together from `code` with `pnpm dev` so the web Worker's `SERVER` service binding can forward `/api` requests. The app discovers registered devices using `GET /device` and loads each device's history with `GET /device/:cn/packets`. GPS_UPDATE packets form each route, sorted by packet timestamp. Use Refresh devices to reload the list and histories.
 
+In production, the frontend Worker owns `rfidtool.app/*` and forwards `/api` and `/api/*` to the server through the `SERVER` service binding, removing the `/api` prefix. Static assets and SPA navigation are served by the frontend Worker. The more-specific `/device`, `/device/*`, `/tool` and `/tool/*` routes remain on the server Worker for existing direct clients. Cloudflare must have a proxied DNS record for `rfidtool.app` for Worker routes to run.
+
+To transfer the existing catch-all route, deploy the server's updated route configuration first, then build and deploy the frontend Worker. There can be a short gap between those deployments when the catch-all route is not assigned. Existing direct device and tool paths remain routed to the server. Check any Cloudflare mTLS or firewall rules for the hostname and test certificate-authenticated requests before relying on the new `/api/device/*` path.
+
 The prototype uses the public FOSSGIS OSRM car service for road matching. Recorded routes appear as soon as the server data has loaded, and each matched route replaces its recorded route in the background. Successful matches are cached in browser storage for seven days and reused only when the device, service and matching inputs are unchanged. GPS traces are sent to that service and may be logged by its operator. Requests are serialized and spaced by at least 1.1 seconds within a page, and across same-origin tabs when Web Locks is available. When the service responds with HTTP 429, each affected batch is retried once after the indicated cooldown (up to five minutes), with a small random delay. If the retry fails, the recorded GPS remains visible; use Refresh to try again later. This is not a global rate limit across browsers, users, or devices: the public service permits at most one request per second and no heavy use. See its [usage and privacy information](https://routing.openstreetmap.de/about.html). Use this setup only for small-scale prototyping.
 
 To use a self-hosted OSRM server instead, set `VITE_OSRM_URL` to its browser-accessible URL when starting Vite, for example:
@@ -26,3 +30,16 @@ Run these commands from `code`. Keep the routing server running and the extracte
 The fleet panel searches loaded vans by device CN. The tools panel searches the loaded tools by name, description or tag EPC. The current tool-list endpoint returns at most ten tools, so the list and search cover only those loaded tools. The tag panel can show tags linked to those tools or registered during the current session; the API does not provide a complete tag list. Tool history uses the tool-packets endpoint for RFID add/remove events and matching snapshots. Markers represent attached GPS fixes, whose timestamps and accuracy can differ from the events. The UI shows last reports rather than claiming confirmed current inventory.
 
 Run the frontend checks from `code` with `pnpm --filter @rfidtool/web lint`, `pnpm --filter @rfidtool/web test` and `pnpm --filter @rfidtool/web build`.
+
+## CI and production deployment
+
+The repository's `.github/workflows/app.yml` runs the shared-package builds, API type-check and dry-run bundle, frontend lint/tests/build, and local D1 migrations on pull requests and pushes to `main`. A successful push to `main` then applies remote D1 migrations, deploys the API Worker, deploys the already-built frontend Worker, and checks `/` and `/api/`. Production deployments are serialized. There is no staging environment.
+
+Add these GitHub repository secrets before the first deployment:
+
+- `CLOUDFLARE_API_TOKEN`: scoped to the account and zone, with permission to deploy both Workers, write to the D1 database, and update Worker routes for `rfidtool.app`.
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID containing the Workers and D1 database.
+
+The CI job uses Wrangler's `d1_migrations` history and the nested SQL files in `apps/server/drizzle`. Before enabling the first `main` deployment, inspect the remote database's migration history and run `pnpm --filter @rfidtool/server exec wrangler d1 migrations list DB --remote` to confirm that Wrangler's pending list matches the actual schema. In particular, if the remote database was previously migrated with Drizzle's separate migration tracking, reconcile the histories before using the automated migration step. CI does not generate migrations; commit generated migration files alongside schema changes.
+
+Use backwards-compatible migrations, as the existing API continues running until the new Worker is deployed. The first deployment also transfers the catch-all route to the frontend as described above; configure a proxied DNS record and verify any mTLS/firewall rules before relying on device traffic through `/api`.

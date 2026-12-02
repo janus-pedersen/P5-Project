@@ -1,0 +1,84 @@
+name: App CI and deploy
+
+on:
+  pull_request:
+    paths:
+      - 'code/**'
+      - '.github/workflows/app.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'code/**'
+      - '.github/workflows/app.yml'
+
+permissions:
+  contents: read
+
+# Never interrupt a running migration or let two production deployments overlap.
+concurrency:
+  group: rfidtool-app-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: code
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: code/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build shared packages
+        run: |
+          pnpm --filter @rfidtool/contract build
+          pnpm --filter @rfidtool/database build
+      - name: Check API
+        run: |
+          pnpm --filter @rfidtool/server exec tsc --noEmit
+          pnpm --filter @rfidtool/server exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/rfidtool-server"
+      - name: Check frontend
+        run: |
+          pnpm --filter @rfidtool/web lint
+          pnpm --filter @rfidtool/web test
+          pnpm --filter @rfidtool/web build
+      - name: Verify migrations on a fresh local database
+        run: |
+          pnpm --filter @rfidtool/server exec wrangler d1 migrations apply DB --local --persist-to "$RUNNER_TEMP/rfidtool-d1"
+          pnpm --filter @rfidtool/server exec wrangler d1 migrations apply DB --local --persist-to "$RUNNER_TEMP/rfidtool-d1"
+
+      - name: Migrate production database
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @rfidtool/server exec wrangler d1 migrations apply DB --remote
+      - name: Deploy API Worker
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @rfidtool/server deploy
+      - name: Deploy frontend Worker
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @rfidtool/web exec wrangler deploy
+      - name: Smoke-test production
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors https://rfidtool.app/ --output "$RUNNER_TEMP/rfidtool-home.html"
+          grep -iq '<!doctype html' "$RUNNER_TEMP/rfidtool-home.html"
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors https://rfidtool.app/api/ --output "$RUNNER_TEMP/rfidtool-api.txt"
+          grep -qx 'Hello world!' "$RUNNER_TEMP/rfidtool-api.txt"

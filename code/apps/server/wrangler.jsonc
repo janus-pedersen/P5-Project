@@ -19,9 +19,11 @@
             "migrations_pattern": "drizzle/*/migration.sql"
         }
     ],
-    "route": {
-        "pattern": "rfidtool.app/*",
-        "zone_name": "rfidtool.app"
-    },
+    "routes": [
+        { "pattern": "rfidtool.app/device", "zone_name": "rfidtool.app" },
+        { "pattern": "rfidtool.app/device/*", "zone_name": "rfidtool.app" },
+        { "pattern": "rfidtool.app/tool", "zone_name": "rfidtool.app" },
+        { "pattern": "rfidtool.app/tool/*", "zone_name": "rfidtool.app" }
+    ],
     "upload_source_maps": true
 }
