@@ -42,6 +42,8 @@ Add these GitHub repository secrets before the first deployment:
 
 The CI job uses Wrangler's `d1_migrations` history and the nested SQL files in `apps/server/drizzle`. Before enabling the first `main` deployment, inspect the remote database's migration history and run `pnpm --filter @rfidtool/server exec wrangler d1 migrations list DB --remote` to confirm that Wrangler's pending list matches the actual schema. In particular, if the remote database was previously migrated with Drizzle's separate migration tracking, reconcile the histories before using the automated migration step. CI does not generate migrations; commit generated migration files alongside schema changes.
 
+Only mark a migration as applied in Wrangler after confirming that the corresponding Drizzle migration was applied and its recorded hash matches the committed SQL file. Leave all other migrations pending so the workflow can apply them in order.
+
 If the migration step fails with Cloudflare error `7403`, check that the token has D1 Edit access to the account that owns the database and that `CLOUDFLARE_ACCOUNT_ID` identifies that account. Update the GitHub secret if you created a new token, then rerun the failed workflow from the GitHub Actions page.
 
 Use backwards-compatible migrations, as the existing API continues running until the new Worker is deployed. The first deployment also transfers the catch-all route to the frontend as described above; configure a proxied DNS record and verify any mTLS/firewall rules before relying on device traffic through `/api`.
