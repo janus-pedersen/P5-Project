@@ -3,10 +3,13 @@ services:
   sensors:
     labels:
       - com.centurylinklabs.watchtower.enable=true
-    # TODO: Add the RFID reader's device, with a udev rule if it's connected over USB
-    devices:
-      - /dev/serial0:/dev/serial0
-      - /dev/i2c-1:/dev/i2c-1
+    # The container sees all devices, so it can start without the sensors and find them when they
+    # are plugged in, but it is only allowed to use the two types of serial ports below.
+    volumes:
+      - /dev:/dev
+    device_cgroup_rules:
+      - 'c 204:* rw' # The GPS, /dev/ttyAMA0
+      - 'c 188:* rw' # The RFID reader, /dev/ttyUSB*
 
   sync:
     labels:

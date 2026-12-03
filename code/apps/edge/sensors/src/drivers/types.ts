@@ -1,8 +1,3 @@
-export interface SensorDriver<T> {
-    start(onReading: (reading: T) => void): void;
-    stop(): void;
-}
-
 export interface GpsReading {
     latitude: number;
     longitude: number;
