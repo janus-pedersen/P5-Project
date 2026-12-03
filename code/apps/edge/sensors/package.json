@@ -5,11 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --sourcemap --outfile=dist/index.js",
-    "typecheck": "tsc"
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --external:serialport --sourcemap --outfile=dist/index.js",
+    "typecheck": "tsc",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@rfidtool/contract": "workspace:*",
+    "gps": "0.9.0",
+    "serialport": "13.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

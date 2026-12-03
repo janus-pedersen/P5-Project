@@ -4,5 +4,6 @@ packages:
   - packages/*
 
 allowBuilds:
+  '@serialport/bindings-cpp': false # it ships ready-built files
   esbuild: true
   workerd: true
