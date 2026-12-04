@@ -17,7 +17,8 @@ services:
     volumes:
       - /etc/rfidtool/certs:/etc/rfidtool/certs:ro
     environment:
-      CLOUD_SYNC_URL: https://rfidtool.app/device/sync
+      SERVER_URL: https://rfidtool.app/device/data
+      CERTS_DIR: /etc/rfidtool/certs
 
   # Keeps the two services above updated with the latest images
   watchtower:
