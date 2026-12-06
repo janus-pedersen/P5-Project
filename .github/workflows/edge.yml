@@ -1,0 +1,67 @@
+name: Edge CI and images
+
+# Tests and builds the edge containers, and on main publishes their images for the Raspberry Pi.
+# Watchtower on the Pi checks for new images every hour and restarts the containers with them.
+on:
+  pull_request:
+    paths:
+      - 'code/apps/edge/**'
+      - 'code/packages/contract/**'
+      - 'code/pnpm-lock.yaml'
+      - '.github/workflows/edge.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'code/apps/edge/**'
+      - 'code/packages/contract/**'
+      - 'code/pnpm-lock.yaml'
+      - '.github/workflows/edge.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: code
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.16.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: code/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "./apps/edge/*" typecheck
+      - run: pnpm --filter "./apps/edge/*" test
+
+  images:
+    needs: test
+    # The same type of processor as the Raspberry Pi
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        container: [sensors, sync]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: code
+          file: code/apps/edge/${{ matrix.container }}/Dockerfile
+          push: ${{ github.event_name == 'push' }}
+          tags: ghcr.io/janus-pedersen/rfidtool-edge-${{ matrix.container }}:latest
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}

@@ -13,6 +13,10 @@ A Raspberry Pi in the van with a GPS and an RFID reader, running two containers:
 
 Each packet's `counter` is its number in the database, which is never reused, so the server can skip packets it got twice.
 
+## Updates
+
+When code in `apps/edge` reaches `main`, GitHub builds new images for both containers. Watchtower on the Pi checks for new images every hour and restarts the containers with them. The packets in the database are kept.
+
 ## Commands
 
 ```sh
