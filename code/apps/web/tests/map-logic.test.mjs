@@ -202,3 +202,39 @@ test('matching follows roads, keeps parked vans still and rejects invented detou
         assert.deepEqual(stop.positions.at(-1), [10.012, 56]);
     } finally { globalThis.fetch = oldFetch; }
 });
+
+test('vans drive in the right-hand lane of two-way streets and parked vans never wander', async () => {
+    const oldFetch = globalThis.fetch;
+    const metres = 1 / 111320;
+    const east = metres / Math.cos(56 * Math.PI / 180);
+    let traversability = 'both';
+    // The matcher puts every fix it is sent onto a road along latitude 56.
+    globalThis.fetch = async (_url, init) => {
+        const body = JSON.parse(init.body);
+        const lons = body.shape.map(point => point.lon);
+        const westToEast = lons.at(-1) >= lons[0];
+        const road = westToEast ? [[9.99, 56], [10.03, 56]] : [[10.03, 56], [9.99, 56]];
+        const reply = traceReply(road, body.shape.map(point => [point.lon, 56]));
+        reply.edges[0].traversability = traversability;
+        return okReply(reply);
+    };
+    try {
+        const { matchRoute } = await loadModule('mapMatching', 'lanes');
+        const drive = (direction) => [0, 1, 2, 3].map(k => ({ position: [10 + direction * 0.002 * k, 56], timestamp: k * 10000, speed: 12, accuracy: 5 }));
+        const eastbound = await matchRoute('https://roads.example', drive(1));
+        assert.ok(eastbound.positions.every(position => Math.abs((56 - position[1]) / metres - 1.75) < 0.1), 'driving east keeps to the south side');
+        const westbound = await matchRoute('https://roads.example', drive(-1));
+        assert.ok(westbound.positions.every(position => Math.abs((position[1] - 56) / metres - 1.75) < 0.1), 'driving west keeps to the north side');
+        traversability = 'forward';
+        const oneWay = await matchRoute('https://roads.example', drive(1));
+        assert.ok(oneWay.positions.every(position => position[1] === 56), 'a one-way carriageway is already where the traffic is');
+
+        // Parked overnight in a yard; the GPS wanders up to 250 m away (with believable speeds) and comes back.
+        const yard = [10, 56 + 40 * metres];
+        const offsets = [[0, 0], [5, 3], [-4, -2], [80, 40], [160, 90], [250, 100], [120, 60], [3, -3], [-2, 4], [0, 1], [4, 2], [-3, 0]];
+        const night = offsets.map(([x, y], i) => ({ position: [yard[0] + x * east, yard[1] + y * metres], timestamp: i * 60000, speed: x > 50 ? 6 : 0.3, accuracy: 8 }));
+        const parked = await matchRoute('https://roads.example', night);
+        assert.equal(new Set(parked.positions.map(position => position?.join())).size, 1, 'the van stays on one spot all night');
+        assert.ok(parked.paths.every(path => path && path[0] === path[1] && path.length === 2), 'and never draws a trip');
+    } finally { globalThis.fetch = oldFetch; }
+});

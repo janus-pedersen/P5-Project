@@ -13,12 +13,12 @@ export interface MatchedRoute { positions: (Coordinate | null)[]; snapped: boole
 
 interface TraceResponse {
     shape?: string;
-    edges?: { begin_shape_index?: number; end_shape_index?: number }[];
+    edges?: { begin_shape_index?: number; end_shape_index?: number; traversability?: 'forward' | 'backward' | 'both' }[];
     matched_points?: { lon: number; lat: number; type: 'matched' | 'interpolated' | 'unmatched'; edge_index?: number; begin_route_discontinuity?: boolean; end_route_discontinuity?: boolean }[];
 }
 
 export const DEFAULT_MATCHING_URL = 'https://valhalla1.openstreetmap.de';
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const CACHE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 // Valhalla limits a trace to 16,000 points and 200 km; stay well inside both.
 const MAX_BATCH_POINTS = 2000;
@@ -34,11 +34,9 @@ const MOVEMENT_WINDOW_MS = 60 * 1000;
 // Parked fixes within this distance of the stop's centre belong to that stop.
 const STOP_RADIUS_METRES = 75;
 const STOP_MEMORY = 30;
-// A wander from a stop that stays this close and returns this quickly is still the stop.
-const EXCURSION_METRES = 250;
+// A wander from a stop that stays within this distance and ends this close to it is still the stop.
+const EXCURSION_METRES = 300;
 const EXCURSION_RETURN_METRES = 150;
-const EXCURSION_MS = 5 * 60 * 1000;
-const EXCURSION_SPEED = 3;
 // A stop this close to the road is in traffic or at the kerb, so it is drawn on the road.
 const STOP_SNAP_METRES = 15;
 // Fixes reporting a worse accuracy than this are not used to place the van.
@@ -46,6 +44,8 @@ const MAX_ACCURACY_METRES = 50;
 // Never move a fix further than this onto a road, nor less than this when accuracy is optimistic.
 const MAX_SNAP_METRES = 50;
 const MIN_SNAP_METRES = 25;
+// Half a lane: how far right of a two-way street's centre line vans are drawn.
+const LANE_OFFSET_METRES = 1.75;
 interface CacheEntry { signature: string; savedAt: number; matched: MatchedRoute }
 const memoryCache = new Map<string, CacheEntry>();
 
@@ -221,6 +221,33 @@ function pathLength(path: Coordinate[]): number {
     return total;
 }
 
+/**
+ * OpenStreetMap draws a two-way street as one centre line; vans drive in the right-hand lane.
+ * Shift the driven shape to the right of the direction of travel on two-way streets. One-way
+ * streets and each carriageway of a divided road are already drawn where the traffic is.
+ */
+function keepRight(shape: Coordinate[], edges: NonNullable<TraceResponse['edges']>): Coordinate[] {
+    const twoWay = shape.map(() => false);
+    for (const edge of edges) {
+        if (edge.traversability !== 'both') continue;
+        for (let i = edge.begin_shape_index ?? 0; i <= (edge.end_shape_index ?? -1) && i < shape.length; i++) twoWay[i] = true;
+    }
+    const metres = 6371008.8 * Math.PI / 180;
+    return shape.map((point, i) => {
+        if (!twoWay[i]) return point;
+        // Direction of travel through this vertex, ignoring repeated points.
+        let before = i, after = i;
+        while (before > 0 && shape[before][0] === point[0] && shape[before][1] === point[1]) before--;
+        while (after < shape.length - 1 && shape[after][0] === point[0] && shape[after][1] === point[1]) after++;
+        const scale = Math.cos(point[1] * Math.PI / 180);
+        const east = (shape[after][0] - shape[before][0]) * scale, north = shape[after][1] - shape[before][1];
+        const length = Math.hypot(east, north);
+        if (!length) return point;
+        // The right-hand normal of (east, north) is (north, -east).
+        return [point[0] + (north / length) * LANE_OFFSET_METRES / (metres * scale), point[1] - (east / length) * LANE_OFFSET_METRES / metres];
+    });
+}
+
 /** Split a trace into overlapping batches the public service accepts. */
 function batches(points: GpsPoint[]): [number, number][] {
     const result: [number, number][] = [];
@@ -246,7 +273,7 @@ async function matchFixes(url: URL, points: GpsPoint[], signal?: AbortSignal, on
             shape: batch.map(point => ({ lon: point.position[0], lat: point.position[1] })),
             costing: 'auto',
             shape_match: 'map_snap',
-            filters: { action: 'include', attributes: ['shape', 'edge.begin_shape_index', 'edge.end_shape_index', 'matched.point', 'matched.type', 'matched.edge_index', 'matched.begin_route_discontinuity', 'matched.end_route_discontinuity'] }
+            filters: { action: 'include', attributes: ['shape', 'edge.begin_shape_index', 'edge.end_shape_index', 'edge.traversability', 'matched.point', 'matched.type', 'matched.edge_index', 'matched.begin_route_discontinuity', 'matched.end_route_discontinuity'] }
         });
         const response = await fetchWithRetry(url, body, signal, onRetry);
         // A 400 means this stretch could not be matched (for example far from any road); keep it as recorded.
@@ -256,7 +283,7 @@ async function matchFixes(url: URL, points: GpsPoint[], signal?: AbortSignal, on
         const matchedPoints = result.matched_points;
         const edges = result.edges;
         if (!result.shape || !edges || !matchedPoints || matchedPoints.length !== batch.length) continue;
-        const shape = decodePolyline6(result.shape);
+        const shape = keepRight(decodePolyline6(result.shape), edges);
         if (shape.length < 2) continue;
         const cumulative = [0];
         for (let i = 1; i < shape.length; i++) cumulative.push(cumulative[i - 1] + distance(shape[i - 1], shape[i]));
@@ -365,31 +392,52 @@ function groupFixes(points: GpsPoint[]): { anchors: number[]; groups: Map<number
 }
 
 /**
- * A short wander that comes back to where the van stood (GPS drift, or nudging the van
- * along the kerb) is part of the stop, not a trip: merge it and the stop after it into the first stop.
+ * A parked van does not move, but its GPS can wander a couple of hundred metres (worse indoors
+ * or between buildings), sometimes with believable speeds. So a van only counts as having left a
+ * stop once it gets well away or settles somewhere else: a wander that comes back is merged into
+ * the stop, as is the latest wander that has not yet gone clearly away.
  */
 function absorbExcursions(points: GpsPoint[], anchors: number[], groups: Map<number, Group>) {
     const order = [...groups.keys()];
     const merged = new Map<number, number>();
-    for (let k = 0; k < order.length;) {
+    const absorb = (stop: Group, anchors: number[], following?: Group) => {
+        if (following) stop.members.push(...following.members);
+        for (const anchor of anchors) { merged.set(anchor, stop.anchor); groups.delete(anchor); }
+    };
+    // Fixes before the first stop that never got clearly away from it were already parked there.
+    const first = order.findIndex(anchor => groups.get(anchor)?.stop);
+    if (first > 0) {
+        const stop = groups.get(order[first]);
+        if (stop && order.slice(0, first).every(anchor => distance(centre(stop.members), points[anchor].position) <= EXCURSION_RETURN_METRES)) {
+            const start: Group = { anchor: order[0], stop: true, members: stop.members };
+            groups.set(order[0], start);
+            absorb(start, order.slice(1, first + 1));
+            order.splice(1, first);
+        }
+    }
+    const where = (anchor: number) => {
+        const group = groups.get(anchor);
+        return group?.stop ? centre(group.members) : points[anchor].position;
+    };
+    for (let k = 0; k < order.length; k++) {
         const stop = groups.get(order[k]);
-        const next = order.findIndex((anchor, j) => j > k && groups.get(anchor)?.stop);
-        if (!stop?.stop || next < 0) { k++; continue; }
-        const run = order.slice(k + 1, next);
+        if (!stop?.stop) continue;
         const here = centre(stop.members);
-        const following = groups.get(order[next]);
-        // Time spent wandering, not counting silences while the tracker slept.
-        let duration = 0;
-        for (let i = order[k + 1] ?? order[next]; i < order[next]; i++) duration += Math.min(points[i + 1].timestamp - points[i].timestamp, MAX_PATH_GAP_MS);
-        const speeds = run.flatMap(anchor => points[anchor].speed === undefined ? [] : [points[anchor].speed]);
-        // Driving to the next door has real speed; GPS drift around a parked van mostly does not.
-        const slow = speeds.length ? median(speeds) < EXCURSION_SPEED : false;
-        const returns = following && distance(here, centre(following.members)) <= (slow ? EXCURSION_RETURN_METRES : STOP_RADIUS_METRES);
-        const close = run.every(anchor => distance(here, points[anchor].position) <= EXCURSION_METRES);
-        if (!following || !returns || !close || duration > EXCURSION_MS || (run.length && !slow)) { k = next; continue; }
-        stop.members.push(...following.members);
-        for (const anchor of [...run, order[next]]) { merged.set(anchor, stop.anchor); groups.delete(anchor); }
-        order.splice(k + 1, next - k);
+        // Follow the wander (including pauses) while it stays near; remember the last time it came back.
+        let last = k, j = k + 1;
+        for (; j < order.length && distance(here, where(order[j])) <= EXCURSION_METRES; j++) {
+            if (groups.get(order[j])?.stop && distance(here, where(order[j])) <= EXCURSION_RETURN_METRES) last = j;
+        }
+        // The latest wander has not gone clearly away yet, so the van is still parked.
+        if (j === order.length && order.slice(last + 1).every(anchor => distance(here, where(anchor)) <= EXCURSION_RETURN_METRES)) last = order.length - 1;
+        if (last === k) continue;
+        const absorbed = order.slice(k + 1, last + 1);
+        for (const anchor of absorbed) {
+            const group = groups.get(anchor);
+            if (group?.stop && distance(here, centre(group.members)) <= EXCURSION_RETURN_METRES) stop.members.push(...group.members);
+        }
+        absorb(stop, absorbed);
+        order.splice(k + 1, absorbed.length);
     }
     for (let i = 0; i < anchors.length; i++) anchors[i] = merged.get(anchors[i]) ?? anchors[i];
 }
