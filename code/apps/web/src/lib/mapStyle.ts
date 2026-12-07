@@ -1,4 +1,4 @@
-import type { ExpressionSpecification, LayerSpecification, StyleSpecification, SymbolLayerSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 
 // Our own layers (aerial photo, 3D buildings) are inserted just before this hidden layer,
 // so they sit above roads and land but below every label.
@@ -20,11 +20,11 @@ export const DANISH_AERIAL = {
     attribution: 'Orthophoto: <a href="https://datafordeler.dk" target="_blank" rel="noreferrer">Klimadatastyrelsen, GeoDanmark</a>'
 };
 
-interface Palette { water: string; park: string; wood: string; industrial: string; label: string; halo: string; poi: string; work: string }
+interface Palette { water: string; park: string; wood: string; industrial: string; label: string; halo: string; poi: string }
 
 const palettes: Record<'light' | 'dark', Palette> = {
-    light: { water: '#c3d6e2', park: '#dde8d6', wood: '#d6e3cf', industrial: '#ebe7ee', label: '#7b7b7b', halo: '#ffffff', poi: '#6f6f6f', work: '#2f5f8a' },
-    dark: { water: '#16202a', park: '#18231a', wood: '#1a261c', industrial: '#1c1a20', label: '#8a8f94', halo: '#0c0c0c', poi: '#8a8f94', work: '#8db8e0' }
+    light: { water: '#c3d6e2', park: '#dde8d6', wood: '#d6e3cf', industrial: '#ebe7ee', label: '#7b7b7b', halo: '#ffffff', poi: '#6f6f6f' },
+    dark: { water: '#16202a', park: '#18231a', wood: '#1a261c', industrial: '#1c1a20', label: '#8a8f94', halo: '#0c0c0c', poi: '#8a8f94' }
 };
 
 function fill(layer: LayerSpecification, color: string): LayerSpecification {
@@ -45,13 +45,12 @@ function preferLocalNames(value: unknown): unknown {
 const localName: ExpressionSpecification = ['coalesce', ['get', 'name:da'], ['get', 'name']];
 const isPoint: ExpressionSpecification = ['match', ['geometry-type'], ['Point', 'MultiPoint'], true, false];
 // Icons come from OpenFreeMap's own sprite. It has no hardware or EV charger symbols, so those reuse the nearest one.
-const workIcon: ExpressionSpecification = ['match', ['get', 'class'], 'fuel', 'fuel', 'parking', 'parking', 'car', 'car', 'shop'];
-const landmarkClasses = ['hospital', 'school', 'college', 'town_hall', 'police', 'fire_station', 'grocery', 'pharmacy', 'post', 'library'];
+const workIcon: ExpressionSpecification = ['match', ['get', 'class'], 'fuel', 'fuel', 'parking', 'parking', 'shop'];
+// Street level: below this the icons crowd the map, especially with the camera tilted.
+const POI_MIN_ZOOM = 17;
 const merchantSubclasses = ['doityourself', 'hardware', 'paint', 'trade', 'wholesale'];
 
 function addedLayers(colors: Palette, dark: boolean): LayerSpecification[] {
-    const text = { 'text-color': colors.poi, 'text-halo-color': colors.halo, 'text-halo-width': 1.2 };
-    const poiLayout: SymbolLayerSpecification['layout'] = { 'text-field': localName, 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-max-width': 8, 'text-anchor': 'top', 'text-offset': [0, 0.7], 'text-optional': true };
     const layers: LayerSpecification[] = [
         {
             id: 'landuse-industrial', type: 'fill', source: 'openmaptiles', 'source-layer': 'landuse', minzoom: 12,
@@ -74,25 +73,24 @@ function addedLayers(colors: Palette, dark: boolean): LayerSpecification[] {
             paint: { 'text-color': colors.label, 'text-halo-color': colors.halo, 'text-halo-width': 1, 'text-opacity': ['interpolate', ['linear'], ['zoom'], 17, 0, 17.5, 0.8] }
         },
         {
-            // A handful of everyday landmarks to orient by, only when zoomed in close.
-            id: 'poi-landmark', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 16,
-            filter: ['all', isPoint, ['<=', ['get', 'rank'], 6], ['in', ['get', 'class'], ['literal', landmarkClasses]]],
-            layout: { ...poiLayout, 'icon-image': ['get', 'class'], 'icon-size': 0.8, 'text-font': ['Noto Sans Italic'] },
-            paint: { ...text, 'icon-opacity': 0.6 }
-        },
-        {
-            // Named car parks and car repair, only close up: OSM maps every small parking lot, which would bury the map.
-            id: 'poi-parking', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 17,
-            filter: ['all', isPoint, ['has', 'name'], ['any', ['==', ['get', 'class'], 'parking'], ['in', ['get', 'subclass'], ['literal', ['car_repair', 'car_parts']]]]],
-            layout: { ...poiLayout, 'icon-image': workIcon, 'icon-size': 0.7, 'text-size': 10 },
-            paint: { ...text, 'icon-opacity': 0.7 }
-        },
-        {
-            // Fuel and charging stations plus builder's merchants, the stops a trades van makes.
-            id: 'poi-work', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 14,
-            filter: ['all', isPoint, ['any', ['==', ['get', 'class'], 'fuel'], ['in', ['get', 'subclass'], ['literal', merchantSubclasses]]]],
-            layout: { ...poiLayout, 'icon-image': workIcon, 'icon-size': 0.9, 'text-field': ['step', ['zoom'], '', 15, localName] },
-            paint: { ...text, 'text-color': colors.work }
+            // Fuel and charging, builder's merchants and named car parks: the stops a trades van makes.
+            // Kept calm on purpose: only at street level, faded in, muted, and never hidden by collisions,
+            // so icons don't flicker in and out while panning. Names only appear when zoomed right in.
+            id: 'poi-work', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: POI_MIN_ZOOM,
+            filter: ['all', isPoint, ['any',
+                ['==', ['get', 'class'], 'fuel'],
+                ['in', ['get', 'subclass'], ['literal', merchantSubclasses]],
+                ['all', ['==', ['get', 'class'], 'parking'], ['has', 'name']]
+            ]],
+            layout: {
+                'icon-image': workIcon, 'icon-size': 0.7, 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+                'text-field': ['step', ['zoom'], '', POI_MIN_ZOOM + 1, localName], 'text-font': ['Noto Sans Regular'], 'text-size': 10, 'text-max-width': 8,
+                'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-optional': true
+            },
+            paint: {
+                'icon-opacity': ['interpolate', ['linear'], ['zoom'], POI_MIN_ZOOM, 0, POI_MIN_ZOOM + 0.5, 0.55],
+                'text-color': colors.poi, 'text-halo-color': colors.halo, 'text-halo-width': 1.2
+            }
         }
     );
     return layers;
