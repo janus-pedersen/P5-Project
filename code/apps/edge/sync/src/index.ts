@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 import { serve } from '@hono/node-server';
 import { PacketSchemas } from '@rfidtool/contract';
-import { desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, gt } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-sqlite';
 import { migrate } from 'drizzle-orm/node-sqlite/migrator';
 import { Hono } from 'hono';
@@ -24,12 +24,31 @@ function lastFix(): Fix | undefined {
     return fix;
 }
 
+/** The tags in the van from before the Pi was turned off: the last snapshot, and the events after it. */
+function tagsInVan(): { epc: string; rssi: number }[] {
+    const snapshot = db.select().from(packets).where(eq(packets.type, 'RFID_TAG_SNAPSHOT')).orderBy(desc(packets.id)).get();
+    const inVan = new Map<string, number>();
+    if (snapshot?.payload.type === 'RFID_TAG_SNAPSHOT') for (const { epc, rssi } of snapshot.payload.tags) inVan.set(epc, rssi);
+    const events = db
+        .select()
+        .from(packets)
+        .where(and(eq(packets.type, 'RFID_TAG_EVENT'), gt(packets.id, snapshot?.id ?? 0)))
+        .orderBy(asc(packets.id))
+        .all();
+    for (const { payload } of events) {
+        if (payload.type !== 'RFID_TAG_EVENT') continue;
+        if (payload.event === 'ADDED') inVan.set(payload.tag.epc, payload.tag.rssi);
+        else inVan.delete(payload.tag.epc);
+    }
+    return [...inVan].map(([epc, rssi]) => ({ epc, rssi }));
+}
+
 const tracker = new Tracker(packet => {
     // The server refuses a whole batch if one packet is wrong, so a wrong packet would block the rest
     const { error } = PacketSchemas.safeParse({ ...packet, counter: 0 });
     if (error) return console.error('Skipped a wrong packet:', JSON.stringify(packet), error.message);
     db.insert(packets).values({ type: packet.type, payload: packet }).run();
-}, lastFix());
+}, lastFix(), tagsInVan());
 
 const app = new Hono().post('/readings', async c => {
     const { readings } = await c.req.json<{ readings: Reading[] }>();
