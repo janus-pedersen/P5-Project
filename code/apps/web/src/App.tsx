@@ -33,6 +33,8 @@ export function App() {
     const playback = useTimelinePlayback(timestamps);
     const { time } = playback;
     const lastFitHistory = useRef('');
+    // Only the first load and the refresh button move the camera; background updates leave it where the user put it.
+    const fitPending = useRef(true);
     const lastFitSources = useRef<{ id: string; points: GpsPoint[] }[]>([]);
     const selectionFocus = useRef<{ selection: Selection; focused: boolean }>({ selection: null, focused: false });
     const visibleDevices = useMemo(() => devices.map(device => {
@@ -44,11 +46,12 @@ export function App() {
         if (devices.length === lastFitSources.current.length && devices.every((device, index) => device.id === lastFitSources.current[index].id && device.points === lastFitSources.current[index].points)) return;
         lastFitSources.current = devices.map(device => ({ id: device.id, points: device.points }));
         const points = devices.flatMap(device => device.points);
-        if (points.length && !selection) {
+        if (points.length && !selection && fitPending.current) {
             // Matching updates must not repeatedly move the camera after initial loading.
             const history = JSON.stringify(devices.map(device => [device.id, device.points.map(point => [point.timestamp, ...point.position])]));
             if (history === lastFitHistory.current) return;
             lastFitHistory.current = history;
+            fitPending.current = false;
             const bounds = boundsForPositions(points.map(point => point.position));
             if (bounds) map.current?.fitBounds(bounds, { padding: 120, maxZoom: 16, duration: 800 });
         }
@@ -88,7 +91,7 @@ export function App() {
             map.current.flyTo({ center: position, zoom: 15, duration: 800 });
         }
     }
-    const refreshAll = () => { void refresh(); void catalog.refresh(); };
+    const refreshAll = () => { fitPending.current = true; void refresh(); void catalog.refresh(); };
     const vehiclePositions = devices.flatMap(device => {
         const position = devicePositionAtTime(device, time);
         return position ? [position] : [];
