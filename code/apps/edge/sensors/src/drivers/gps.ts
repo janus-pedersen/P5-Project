@@ -13,7 +13,8 @@ const SECONDS_WITHOUT_SETTINGS = 10;
 export function readGps(
     port: SerialPort,
     onTime: (time: Date) => void,
-    onReading: (reading: GpsReading) => void
+    onReading: (reading: GpsReading) => void,
+    onMessage: () => void = () => undefined
 ): void {
     const gps = new GPS();
     let secondsWithoutEstimate = 0;
@@ -27,6 +28,7 @@ export function readGps(
 
     gps.on('RMC', ({ valid, raw, time, status, lat, lon, speed, track }) => {
         if (!valid) return;
+        onMessage();
         if (++secondsWithoutEstimate % SECONDS_WITHOUT_SETTINGS === 0) port.write(UBLOX_SETTINGS);
 
         // Without a date, the time is a guess from the clock of the Pi

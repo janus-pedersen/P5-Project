@@ -64,4 +64,5 @@ jobs:
           file: code/apps/edge/${{ matrix.container }}/Dockerfile
           push: ${{ github.event_name == 'push' }}
           tags: ghcr.io/janus-pedersen/rfidtool-edge-${{ matrix.container }}:latest
+          build-args: VERSION=${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}

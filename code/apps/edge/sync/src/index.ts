@@ -1,13 +1,15 @@
 import { readFileSync } from 'node:fs';
+import { uptime } from 'node:os';
 import { setTimeout } from 'node:timers/promises';
 import { serve } from '@hono/node-server';
 import { PacketSchemas } from '@rfidtool/contract';
-import { and, asc, desc, eq, gt } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-sqlite';
 import { migrate } from 'drizzle-orm/node-sqlite/migrator';
 import { Hono } from 'hono';
 import { Agent } from 'undici';
-import { packets } from './db/schema';
+import { type NewPacket, packets } from './db/schema';
+import { type SensorStatus, StatusReporter } from './status';
 import { type Fix, type Reading, Tracker } from './tracker';
 import { upload } from './upload';
 
@@ -43,16 +45,28 @@ function tagsInVan(): { epc: string; rssi: number }[] {
     return [...inVan].map(([epc, rssi]) => ({ epc, rssi }));
 }
 
-const tracker = new Tracker(packet => {
+function save(packet: NewPacket): void {
     // The server refuses a whole batch if one packet is wrong, so a wrong packet would block the rest
     const { error } = PacketSchemas.safeParse({ ...packet, counter: 0 });
     if (error) return console.error('Skipped a wrong packet:', JSON.stringify(packet), error.message);
     db.insert(packets).values({ type: packet.type, payload: packet }).run();
-}, lastFix(), tagsInVan());
+}
+
+const tracker = new Tracker(save, lastFix(), tagsInVan());
+
+const status = new StatusReporter(
+    // Set when GitHub builds the image
+    process.env.FIRMWARE_VERSION || 'dev',
+    save,
+    () => db.select({ n: count() }).from(packets).where(eq(packets.sent, false)).get()?.n ?? 0,
+    uptime
+);
+setInterval(() => status.check(), 5_000);
 
 const app = new Hono().post('/readings', async c => {
-    const { readings } = await c.req.json<{ readings: Reading[] }>();
-    for (const reading of readings) tracker.add(reading);
+    const body = await c.req.json<{ readings: Reading[]; status?: SensorStatus }>();
+    for (const reading of body.readings) tracker.add(reading);
+    if (body.status) status.sensorStatus(body.status);
     return c.body(null, 204);
 });
 serve({ fetch: app.fetch, port: 8080 });

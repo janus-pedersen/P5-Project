@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchDevice, fetchDeviceIds, type Device, type GpsPoint } from '../lib/devices';
+import { fetchDevice, fetchDeviceInfos, type Device, type DeviceInfo, type GpsPoint } from '../lib/devices';
 import { DEFAULT_MATCHING_URL, matchRouteCached } from '../lib/mapMatching';
 import { useAutoRefresh } from './useAutoRefresh';
 
@@ -8,6 +8,10 @@ const samePoints = (a: GpsPoint[], b: GpsPoint[]) => a.length === b.length && a.
     return point.timestamp === other.timestamp && point.position[0] === other.position[0] && point.position[1] === other.position[1]
         && point.heading === other.heading && point.accuracy === other.accuracy && point.speed === other.speed;
 });
+
+const sameInfo = (device: Device, info: DeviceInfo) => device.lastSeen === info.lastSeen && JSON.stringify(device.status) === JSON.stringify(info.status);
+/** Keeps the same object when nothing changed, so the map does not redraw. */
+const withInfo = (device: Device, info: DeviceInfo): Device => sameInfo(device, info) ? device : { ...device, lastSeen: info.lastSeen, status: info.status };
 
 export function useDevices() {
     const [devices, setDevices] = useState<Device[]>([]);
@@ -44,24 +48,26 @@ export function useDevices() {
         controller.current = request;
         if (!background) { setLoading(true); setError(''); }
         try {
-            const ids = await fetchDeviceIds(request.signal);
+            const infos = await fetchDeviceInfos(request.signal);
+            const ids = infos.map(info => info.id);
             const results = await Promise.allSettled(ids.map(id => fetchDevice(id, request.signal)));
             if (request.signal.aborted) return;
             const previous = new Map(current.current.map(device => [device.id, device]));
             const failed: string[] = [];
             const next = ids.flatMap((id, index) => {
                 const result = results[index];
+                const info = infos[index];
                 const old = previous.get(id);
                 if (result.status === 'rejected') {
                     failed.push(id);
                     // A temporary failure should not make a known vehicle disappear.
-                    return background && old ? [old] : [];
+                    return background && old ? [withInfo(old, info)] : [];
                 }
                 const failedMatch = old && !old.matching && !old.matched && old.points.length >= 2;
-                if (old && samePoints(old.points, result.value.points) && !(failedMatch && !background)) return [old];
+                if (old && samePoints(old.points, result.value.points) && !(failedMatch && !background)) return [withInfo(old, info)];
                 // Matches are indexed by point: keep the old one for the unchanged history while new fixes are matched.
                 const grew = old?.matched && result.value.points.length > old.points.length && samePoints(old.points, result.value.points.slice(0, old.points.length));
-                return [grew ? { ...result.value, matched: old.matched } : result.value];
+                return [withInfo(grew ? { ...result.value, matched: old.matched } : result.value, info)];
             });
             for (const [id, match] of matches.current) {
                 if (!next.some(device => device.id === id && device.points === match.points)) {

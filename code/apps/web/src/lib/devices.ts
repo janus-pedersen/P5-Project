@@ -1,15 +1,26 @@
-import { GpsUpdatePacketSchema } from '@rfidtool/contract';
+import { DeviceStatusPacketSchema, GpsUpdatePacketSchema } from '@rfidtool/contract';
 import type { MatchedRoute } from './mapMatching';
 import { api, decodePayload } from './api';
 
 export interface GpsPoint { position: [number, number]; timestamp: number; heading?: number; accuracy?: number; speed?: number }
-export interface Device { id: string; points: GpsPoint[]; matched?: MatchedRoute; matching?: boolean; matchError?: string }
+export type DeviceStatus = ReturnType<typeof DeviceStatusPacketSchema.parse>;
+/** What the server knows about a device besides its GPS history. */
+export interface DeviceInfo { id: string; lastSeen?: number; status?: DeviceStatus }
+export interface Device extends DeviceInfo { points: GpsPoint[]; matched?: MatchedRoute; matching?: boolean; matchError?: string }
 
-export async function fetchDeviceIds(signal?: AbortSignal): Promise<string[]> {
+/** The devices from GET /device, with when the server last heard from each and its last status. */
+export async function fetchDeviceInfos(signal?: AbortSignal): Promise<DeviceInfo[]> {
     const response = await api.device.$get({}, { init: { signal } });
     if (!response.ok) throw new Error(`Server returned ${response.status}`);
     const devices = await response.json();
-    return [...new Set(devices.map(device => device.cn))];
+    const infos = new Map<string, DeviceInfo>();
+    for (const device of devices) {
+        if (infos.has(device.cn)) continue;
+        const lastSeen = device.lastSeen ? Date.parse(device.lastSeen) : NaN;
+        const status = DeviceStatusPacketSchema.safeParse(device.status);
+        infos.set(device.cn, { id: device.cn, lastSeen: Number.isNaN(lastSeen) ? undefined : lastSeen, status: status.success ? status.data : undefined });
+    }
+    return [...infos.values()];
 }
 
 /** Read GPS_UPDATE packets returned by GET /device/:cn/packets. */

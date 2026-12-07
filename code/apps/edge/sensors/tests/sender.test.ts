@@ -91,3 +91,27 @@ test('waits for an answer before sending again, so the readings stay in order', 
     answer(new Response());
     await second;
 });
+
+const STATUS = { firmware: 'abc', gps: 'NO_FIX', rfid: 'OK' } as const;
+const body = (n: number) => JSON.parse(Object(fetchMock().mock.calls[n].arguments[1]).body);
+
+test('sends the status every time, also before the GPS gives the time, and keeps the readings', async () => {
+    sender.add('RFID', TAG);
+    await sender.send(STATUS);
+    assert.deepEqual(body(0), { readings: [], status: STATUS });
+
+    sender.setTime(NOON);
+    await sender.send(STATUS);
+    assert.equal(body(1).readings.length, 1);
+    assert.equal(body(1).status.timestamp, '2026-12-03T12:00:00.000Z');
+});
+
+test('does not send the status again after an error, but keeps the readings', async () => {
+    sender.setTime(NOON);
+    sender.add('RFID', TAG);
+    fetchMock().mock.mockImplementationOnce(async () => new Response(null, { status: 500 }), 0);
+    await sender.send(STATUS);
+    await sender.send();
+    assert.equal(body(1).readings.length, 1);
+    assert.equal(body(1).status, undefined);
+});
