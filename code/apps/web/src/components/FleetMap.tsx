@@ -13,17 +13,24 @@ import { useReducedMotion } from '@mantine/hooks';
 import { accuracyCircle, type AccuracyFeature } from '../lib/accuracyCircle';
 import { AccuracyOverlay } from './AccuracyOverlay';
 import { ToolEventMarkers } from './ToolEventMarkers';
-import type { TransformStyleFunction } from 'maplibre-gl';
+import type { Map as MaplibreMap, StyleSpecification } from 'maplibre-gl';
+import { useMapStyle } from '../hooks/useMapStyle';
+import { DANISH_AERIAL, LABELS_ANCHOR, WORLD_AERIAL } from '../lib/mapStyle';
 
-// OpenFreeMap also draws flat building footprints separately from our 3D layer.
-const fadeBuildingFootprints: TransformStyleFunction = (_previous, next) => ({
-    ...next,
-    layers: next.layers.map(layer => layer.id === 'building' && layer.type === 'fill'
-        ? { ...layer, minzoom: 14, paint: { ...layer.paint, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, 1] } }
-        : layer)
-});
+function labelsBelow(map: MaplibreMap): string | undefined {
+    if (map.getLayer(LABELS_ANCHOR)) return LABELS_ANCHOR;
+    return map.getLayersOrder().find(id => map.getLayer(id)?.type === 'symbol');
+}
 
-export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; dark: boolean; toolId?: string; toolName?: string; toolEvents: ToolEvent[]; onPitchEnd: (pitch: number) => void }>(function FleetMap({ devices, time, dark, toolId, toolName, toolEvents, onPitchEnd }, ref) {
+// Shown for the moment it takes to fetch the real style, so the map (and its ref) exists straight away.
+const EMPTY_STYLE: StyleSpecification = { version: 8, sources: {}, layers: [] };
+
+export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; dark: boolean; aerial: boolean; toolId?: string; toolName?: string; toolEvents: ToolEvent[]; onPitchEnd: (pitch: number) => void }>(function FleetMap({ devices, time, dark, aerial, toolId, toolName, toolEvents, onPitchEnd }, ref) {
+    const mapStyle = useMapStyle(dark);
+    // The layer our own layers go under, known once the map has actually applied the style. Normally our anchor;
+    // if our additions failed to load, the first label of the plain style, so photos never cover routes or labels.
+    const [beforeId, setBeforeId] = useState<string | undefined>(undefined);
+    const hasTiles = beforeId !== undefined;
     const { selection, setSelection } = useSelection();
     const reducedMotion = useReducedMotion();
     const [hoveredVan, setHoveredVan] = useState<string | null>(null);
@@ -42,10 +49,18 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
         if (feature) accuracyFeatures.push(feature);
     }
     return <Map ref={ref} projection="globe" renderWorldCopies={false} initialViewState={{ longitude: 9.921, latitude: 57.0486, zoom: 16, pitch: 60, bearing: -20 }}
-        mapStyle={`https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`} transformStyle={fadeBuildingFootprints} style={{ width: '100%', height: '100%' }} onPitchEnd={event => onPitchEnd(event.viewState.pitch)}>
+        mapStyle={mapStyle ?? EMPTY_STYLE} style={{ width: '100%', height: '100%' }} onPitchEnd={event => onPitchEnd(event.viewState.pitch)}
+        onStyleData={event => setBeforeId(labelsBelow(event.target))}>
         <TrackpadControls />
-        <Layer id="3d-buildings" source="openmaptiles" source-layer="building" type="fill-extrusion" minzoom={14}
-            paint={{ 'fill-extrusion-color': dark ? '#343e48' : '#d6dce0', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, 0.8] }} />
+        {hasTiles && aerial && <Source id="aerial-world" type="raster" tileSize={256} {...WORLD_AERIAL}>
+            <Layer id="aerial-world" type="raster" beforeId={beforeId} paint={{ 'raster-fade-duration': 150 }} />
+        </Source>}
+        {hasTiles && aerial && <Source id="aerial-denmark" type="raster" tileSize={256} {...DANISH_AERIAL}>
+            <Layer id="aerial-denmark" type="raster" beforeId={beforeId} paint={{ 'raster-fade-duration': 150 }} />
+        </Source>}
+        {/* The photo already shows roofs, and extruded blocks on top of it look wrong. */}
+        {hasTiles && !aerial && <Layer id="3d-buildings" source="openmaptiles" source-layer="building" type="fill-extrusion" minzoom={14} beforeId={beforeId}
+            paint={{ 'fill-extrusion-color': dark ? '#343e48' : '#d6dce0', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, 0.8] }} />}
         <AccuracyOverlay id="vehicle-gps-accuracy" features={accuracyFeatures} />
         <ToolEventMarkers key={toolId ?? 'no-tool'} events={toolEvents} time={time} toolName={toolName} />
         {routes.map(({ device, view }) => view.past.length > 0 && <Source key={device.id} id={`route-${device.id}`} type="geojson" data={{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: view.past } }}>

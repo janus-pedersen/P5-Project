@@ -20,6 +20,14 @@ import { usePanelNavigation } from './hooks/usePanelNavigation';
 import { useTimelinePlayback } from './hooks/useTimelinePlayback';
 import type { GpsPoint } from './lib/devices';
 
+const AERIAL_KEY = 'map-aerial';
+function readStoredAerial() {
+    try { return localStorage.getItem(AERIAL_KEY) === '1'; } catch { return false; }
+}
+function storeAerial(on: boolean) {
+    try { localStorage.setItem(AERIAL_KEY, on ? '1' : '0'); } catch { /* Private windows can block storage; the toggle still works. */ }
+}
+
 export function App() {
     const map = useRef<MapRef>(null);
     const dark = useComputedColorScheme('light') === 'dark';
@@ -28,6 +36,7 @@ export function App() {
     const { selection, setSelection } = useSelection();
     const panels = usePanelNavigation();
     const [is3D, setIs3D] = useState(true);
+    const [aerial, setAerial] = useState(() => readStoredAerial());
     const [sessionTags, setSessionTags] = useState<string[]>([]);
     const timestamps = useMemo(() => [...new Set([...devices.flatMap(device => device.points.map(point => point.timestamp)), ...Object.values(catalog.events).flatMap(events => events.map(event => event.timestamp))])].sort((a, b) => a - b), [devices, catalog.events]);
     const playback = useTimelinePlayback(timestamps);
@@ -102,7 +111,7 @@ export function App() {
     };
     return <>
         <FleetMap
-            ref={map} devices={devices} time={time} dark={dark}
+            ref={map} devices={devices} time={time} dark={dark} aerial={aerial}
             toolId={selectedTool?.id} toolName={selectedTool?.name} toolEvents={selectedEvents}
             onPitchEnd={pitch => setIs3D(pitch > 1)}
         />
@@ -112,6 +121,11 @@ export function App() {
             <MapToolbar
                 loading={loading || catalog.loading} error={[error, catalog.error].filter(Boolean).join(' ')}
                 hasVehicles={vehiclePositions.length > 0} is3D={is3D}
+                aerial={aerial} onToggleAerial={() => {
+                    const next = !aerial;
+                    setAerial(next);
+                    storeAerial(next);
+                }}
                 onTools={() => panels.setPanel('tools')} onFleet={() => panels.setPanel('fleet')} onTags={() => panels.setPanel('tags')}
                 onRefresh={refreshAll} onFocusVehicles={focusVehicles}
                 onZoomIn={() => map.current?.zoomIn()} onZoomOut={() => map.current?.zoomOut()}
