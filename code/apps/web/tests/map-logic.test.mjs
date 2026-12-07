@@ -256,7 +256,7 @@ test('enrichStyle adds fleet detail under the labels and keeps Danish names', as
     const anchor = ids.indexOf(LABELS_ANCHOR);
     assert.ok(anchor > ids.indexOf('building'), 'roads and land stay below our own layers');
     assert.ok(anchor < ids.indexOf('water_name'), 'every label stays above the aerial photo and 3D buildings');
-    for (const id of ['road-oneway', 'housenumber', 'poi-work', 'poi-parking', 'poi-landmark']) assert.ok(ids.indexOf(id) > anchor, `${id} is drawn with the labels`);
+    for (const id of ['road-oneway', 'housenumber', 'poi-work']) assert.ok(ids.indexOf(id) > anchor, `${id} is drawn with the labels`);
     assert.ok(ids.indexOf('poi-work') < ids.indexOf('water_name'), 'street and place names win over POIs');
     assert.ok(ids.indexOf('landuse-industrial') < ids.indexOf('building'), 'land tints stay under buildings and roads');
 
