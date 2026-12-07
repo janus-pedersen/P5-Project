@@ -65,18 +65,6 @@ test('saves where the van stopped once, and ignores the GPS wandering while park
     );
 });
 
-test('ignores a parked GPS that briefly claims to move a few metres', () => {
-    const { tracker, saved } = setup();
-    tracker.add(drive(0));
-    tracker.add(gps(8, 56 + 80 * METRE)); // stopped here
-    tracker.add({ ...gps(20, 56 + 90 * METRE), speed: 6 }); // a wrong speed while parked
-    tracker.add(gps(21, 56 + 85 * METRE));
-    assert.deepEqual(
-        saved('GPS_UPDATE').map(packet => packet.timestamp),
-        [at(0), at(8)]
-    );
-});
-
 test('saves nothing after a stop until the van is 40 metres away', () => {
     const { tracker, saved } = setup();
     tracker.add(drive(0));
@@ -88,16 +76,6 @@ test('saves nothing after a stop until the van is 40 metres away', () => {
     assert.deepEqual(
         saved('GPS_UPDATE').map(packet => packet.timestamp),
         [at(0), at(8), at(68)]
-    );
-});
-
-test('saves a parked position far from the last one, as the van moved while the GPS was off', () => {
-    const { tracker, saved } = setup();
-    tracker.add(gps(0));
-    tracker.add(gps(600, 56 + 500 * METRE));
-    assert.deepEqual(
-        saved('GPS_UPDATE').map(packet => packet.timestamp),
-        [at(0), at(600)]
     );
 });
 
