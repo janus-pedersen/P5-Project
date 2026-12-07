@@ -117,11 +117,15 @@ export function enrichStyle(style: StyleSpecification, dark: boolean): StyleSpec
     }
     const added = addedLayers(colors, dark);
     const anchor: LayerSpecification = { id: LABELS_ANCHOR, type: 'background', layout: { visibility: 'none' } };
+    // Land tints go under roads, water lines and buildings, so they never wash them out.
+    const firstAboveLand = base.findIndex(layer => 'source-layer' in layer && ['waterway', 'transportation', 'building', 'aeroway'].includes(layer['source-layer'] ?? ''));
+    const landEnd = firstAboveLand === -1 ? base.length : firstAboveLand;
     return {
         ...style,
         layers: [
-            ...base,
+            ...base.slice(0, landEnd),
             ...added.filter(layer => layer.type !== 'symbol'),
+            ...base.slice(landEnd),
             anchor,
             ...added.filter(layer => layer.type === 'symbol'),
             ...labels

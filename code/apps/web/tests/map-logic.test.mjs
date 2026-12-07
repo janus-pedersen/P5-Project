@@ -258,7 +258,7 @@ test('enrichStyle adds fleet detail under the labels and keeps Danish names', as
     assert.ok(anchor < ids.indexOf('water_name'), 'every label stays above the aerial photo and 3D buildings');
     for (const id of ['road-oneway', 'housenumber', 'poi-work', 'poi-parking', 'poi-landmark']) assert.ok(ids.indexOf(id) > anchor, `${id} is drawn with the labels`);
     assert.ok(ids.indexOf('poi-work') < ids.indexOf('water_name'), 'street and place names win over POIs');
-    assert.ok(ids.indexOf('landuse-industrial') < anchor);
+    assert.ok(ids.indexOf('landuse-industrial') < ids.indexOf('building'), 'land tints stay under buildings and roads');
 
     const layers = Object.fromEntries(enrichStyle(style, false).layers.map(layer => [layer.id, layer]));
     assert.doesNotMatch(JSON.stringify(layers['highway-name-minor'].layout), /name_en/);
