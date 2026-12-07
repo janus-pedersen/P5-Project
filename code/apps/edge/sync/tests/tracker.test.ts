@@ -19,24 +19,64 @@ function setup(lastFix?: Fix, inVan?: { epc: string; rssi: number }[]) {
     return { tracker, saved };
 }
 
-test('saves a position every 10 seconds, but only after moving 20 metres', () => {
+test('saves a position every 5 seconds while driving, but only after moving 20 metres', () => {
     const { tracker, saved } = setup();
-    tracker.add(gps(0));
-    tracker.add(gps(1, 56 + 30 * METRE)); // too soon
-    tracker.add(gps(10, 56 + 10 * METRE)); // too close
-    tracker.add(gps(11, 56 + 25 * METRE));
+    const moving = (seconds: number, metresNorth: number) => ({ ...gps(seconds, 56 + metresNorth * METRE), speed: 5 });
+    tracker.add(moving(0, 0));
+    tracker.add(moving(1, 30)); // too soon
+    tracker.add(moving(5, 10)); // too close
+    tracker.add(moving(6, 25));
     assert.deepEqual(
         saved('GPS_UPDATE').map(packet => packet.timestamp),
-        [at(0), at(11)]
+        [at(0), at(6)]
     );
     assert.deepEqual(saved('GPS_UPDATE')[0], {
         type: 'GPS_UPDATE',
         timestamp: at(0),
         coordinates: { latitude: 56, longitude: 10 },
         accuracy: undefined,
-        speed: 0,
+        speed: 5,
         heading: undefined
     });
+});
+
+test('saves a position at every turn, so the map can follow the road', () => {
+    const { tracker, saved } = setup();
+    const turn = (seconds: number, metresNorth: number, heading: number) => ({ ...gps(seconds, 56 + metresNorth * METRE), speed: 8, heading });
+    tracker.add(turn(0, 0, 0));
+    tracker.add(turn(1, 8, 0));
+    tracker.add(turn(2, 16, 30)); // turned 30 degrees, 16 metres on
+    tracker.add(turn(3, 24, 35)); // still turning, but only 8 metres on
+    assert.deepEqual(
+        saved('GPS_UPDATE').map(packet => packet.timestamp),
+        [at(0), at(2)]
+    );
+});
+
+test('saves where the van stopped once, and ignores the GPS wandering while parked', () => {
+    const { tracker, saved } = setup();
+    tracker.add(drive(0));
+    tracker.add(drive(5));
+    tracker.add(gps(8, 56 + 80 * METRE)); // stopped here
+    for (const seconds of every(20, 3600, 30)) tracker.add({ ...gps(seconds, 56 + (80 + (seconds % 90) - 45) * METRE), speed: 0.4 });
+    assert.deepEqual(
+        saved('GPS_UPDATE').map(packet => packet.timestamp),
+        [at(0), at(5), at(8)]
+    );
+});
+
+test('saves nothing after a stop until the van is 40 metres away', () => {
+    const { tracker, saved } = setup();
+    tracker.add(drive(0));
+    tracker.add(gps(8, 56 + 80 * METRE)); // stopped here
+    const away = (seconds: number, metres: number) => ({ ...gps(seconds, 56 + (80 + metres) * METRE), speed: 5 });
+    tracker.add(away(60, 20));
+    tracker.add(away(66, 35));
+    tracker.add(away(68, 45));
+    assert.deepEqual(
+        saved('GPS_UPDATE').map(packet => packet.timestamp),
+        [at(0), at(8), at(68)]
+    );
 });
 
 test('adds a tag still read after 10 seconds, and removes it 3 minutes after the van drove away', () => {

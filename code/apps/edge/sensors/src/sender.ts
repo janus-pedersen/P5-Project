@@ -6,6 +6,7 @@ const MAX_WAITING = 100_000;
 export class Sender {
     private waiting: { uptime: number; reading: object }[] = [];
     private startTime?: number;
+    private sending = false;
 
     constructor(private readonly url: string) {}
 
@@ -18,7 +19,18 @@ export class Sender {
         this.waiting.push({ uptime: performance.now(), reading: { type, ...reading } });
     }
 
+    /** Called every second; a send that is still waiting for an answer is not overlapped, so the order stays right. */
     async send(): Promise<void> {
+        if (this.sending) return;
+        this.sending = true;
+        try {
+            await this.sendWaiting();
+        } finally {
+            this.sending = false;
+        }
+    }
+
+    private async sendWaiting(): Promise<void> {
         const batch = this.waiting.slice(-MAX_WAITING);
         const startTime = this.startTime;
         if (startTime === undefined || batch.length === 0) {

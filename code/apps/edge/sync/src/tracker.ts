@@ -10,7 +10,14 @@ export type Reading = { timestamp: string } & (
 export type Fix = z.infer<typeof GpsFixSchema>;
 
 const GPS_DISTANCE = 20; // metres
-const GPS_GAP = 10_000;
+const GPS_GAP = 5_000;
+// Below this speed (metres per second) the van is standing still
+const STOPPED = 1;
+// A turn of this many degrees gets its own position, so the map can follow the road around corners
+const TURN_ANGLE = 20;
+const TURN_DISTANCE = 10; // metres
+// A parked GPS wanders and can claim to move, so a parked van has only left once it is this far away
+const LEAVE_DISTANCE = 40; // metres
 /** A tag must still be read this long after the first read, so a tag passing by the van is not added. */
 const TAG_CONFIRM_AFTER = 10_000;
 /** A tag read only for a moment is forgotten after this long. */
@@ -63,9 +70,7 @@ export class Tracker {
         if (reading.type === 'GPS') {
             const { latitude, longitude, accuracy, speed, heading } = reading;
             this.fix = { timestamp, coordinates: { latitude, longitude }, accuracy, speed, heading };
-            // Saves a position every 10 seconds while driving, but not while parked
-            const last = this.saved;
-            if (!last || (time - Date.parse(last.timestamp) >= GPS_GAP && metres(last, this.fix) >= GPS_DISTANCE)) {
+            if (this.shouldSave(this.fix)) {
                 this.saved = this.fix;
                 this.save({ type: 'GPS_UPDATE', ...this.fix });
             }
@@ -109,11 +114,31 @@ export class Tracker {
         }
     }
 
+    /**
+     * Saves a position every 5 seconds while driving, and at every turn, but none while parked:
+     * a parked GPS wanders, and those positions would look like trips. Where the van stopped is
+     * saved once when it arrives.
+     */
+    private shouldSave(fix: Fix): boolean {
+        const last = this.saved;
+        if (!last) return true;
+        const distance = metres(last, fix);
+        if (stopped(last)) return distance >= LEAVE_DISTANCE; // also when it moved while the GPS was off
+        if (stopped(fix)) return true; // arrived
+        const elapsed = Date.parse(fix.timestamp) - Date.parse(last.timestamp);
+        const turned = fix.heading !== undefined && last.heading !== undefined && angle(fix.heading, last.heading) >= TURN_ANGLE;
+        return (elapsed >= GPS_GAP && distance >= GPS_DISTANCE) || (turned && distance >= TURN_DISTANCE);
+    }
+
     private tagEvent(event: 'ADDED' | 'REMOVED', epc: string, rssi: number, timestamp: string, gps?: Fix): void {
         // The server needs a position, which a new device may not have yet. The next snapshot has the tag.
         if (!gps) return;
         this.save({ type: 'RFID_TAG_EVENT', timestamp, event, tag: { epc, rssi }, gps });
     }
+}
+
+function stopped(fix: Fix): boolean {
+    return fix.speed !== undefined && fix.speed < STOPPED;
 }
 
 /** The distance between two positions, which is precise enough for short distances. */
@@ -122,4 +147,10 @@ function metres(a: Fix, b: Fix): number {
     const x = (b.coordinates.longitude - a.coordinates.longitude) * Math.cos(a.coordinates.latitude * toRadians);
     const y = b.coordinates.latitude - a.coordinates.latitude;
     return Math.hypot(x, y) * toRadians * 6_371_000;
+}
+
+/** The difference between two headings in degrees, from 0 to 180. */
+function angle(a: number, b: number): number {
+    const difference = Math.abs(a - b) % 360;
+    return difference > 180 ? 360 - difference : difference;
 }

@@ -4,10 +4,17 @@ import { SerialPort, SerialPortMock } from 'serialport';
 import { readGps } from '../src/drivers/gps';
 import { keepOpen } from '../src/drivers/keepOpen';
 import { readRfid } from '../src/drivers/rfid';
+import { UBLOX_SETTINGS, ubx } from '../src/drivers/ublox';
 
 const RMC = '$GPRMC,134349.00,A,5704.1234,N,00955.5000,E,10.0,84.4,031226,,,A*55\r\n';
-const GSA = '$GPGSA,A,3,01,02,03,04,,,,,,,,,2.00,1.20,1.60*00\r\n';
 const NO_POSITION = '$GPRMC,134349.00,V,,,,,,,031226,,,N*71\r\n';
+const GST = withChecksum('GPGST,134349.00,2.1,3.0,2.0,45.0,3.0,4.0,5.0');
+
+function withChecksum(body: string): string {
+    let sum = 0;
+    for (const character of body) sum ^= character.charCodeAt(0);
+    return `$${body}*${sum.toString(16).toUpperCase().padStart(2, '0')}\r\n`;
+}
 
 const TAG = 'aa02220011cb3000526173706265727279320000123400dd';
 const OTHER_TAG = 'aa02220011c43000e280689400005008ca67e85c123400dd';
@@ -48,7 +55,7 @@ test('GPS: gives time, position, accuracy, speed and heading', async () => {
     const onReading = mock.fn();
     readGps(port, onTime, onReading);
     await open();
-    say(GSA + RMC);
+    say(RMC);
     await settle();
 
     assert.equal(onTime.mock.calls[0].arguments[0].toISOString(), '2026-12-03T13:43:49.000Z');
@@ -57,7 +64,7 @@ test('GPS: gives time, position, accuracy, speed and heading', async () => {
     assert.ok(Math.abs(longitude - 9.925) < 0.000001);
     assert.ok(Math.abs(speed - 5.144444) < 0.000001);
     assert.equal(heading, 84.4);
-    assert.equal(accuracy, 3);
+    assert.equal(accuracy, undefined); // no error estimate yet
 });
 
 test('GPS: gives only the time when there is no position', async () => {
@@ -87,6 +94,45 @@ test('GPS: ignores damaged and cut-off messages and times without a date', async
     say(RMC);
     await settle();
     assert.equal(onTime.mock.callCount(), 1);
+});
+
+test('GPS: sends the settings when the module is not sending error estimates', async () => {
+    readGps(port, () => undefined, () => undefined);
+    await open();
+    say((RMC + GST).repeat(10));
+    await settle();
+    assert.equal(mockPort.port?.recording.length, 0);
+    say(RMC.repeat(10));
+    await settle();
+    assert.equal(mockPort.port?.recording.toString('hex'), UBLOX_SETTINGS.toString('hex'));
+});
+
+test('GPS: builds UBX messages with the right checksum', () => {
+    // The published u-blox example for CFG-RATE at 5 Hz
+    assert.equal(ubx(0x06, 0x08, Buffer.from([0xc8, 0x00, 0x01, 0x00, 0x01, 0x00])).toString('hex'), 'b56206080600c80001000100de6a');
+});
+
+test('GPS: uses each error estimate from the module once as the accuracy', async () => {
+    const onReading = mock.fn();
+    readGps(port, () => undefined, onReading);
+    await open();
+    // The module sends GST after RMC, so a reading has the estimate from the second before
+    say(RMC + GST + RMC + RMC);
+    await settle();
+    assert.deepEqual(
+        onReading.mock.calls.map(call => call.arguments[0].accuracy),
+        [undefined, 5, undefined]
+    );
+});
+
+test('GPS: reads a message right after a binary reply from the module', async () => {
+    const onReading = mock.fn();
+    readGps(port, () => undefined, onReading);
+    await open();
+    // UBX-ACK-ACK for CFG-NAV5 contains a dollar sign byte
+    say(Buffer.concat([Buffer.from('b562050102000624325b', 'hex'), Buffer.from(RMC)]));
+    await settle();
+    assert.equal(onReading.mock.callCount(), 1);
 });
 
 test('RFID: asks for tags and gives every tag', async () => {
