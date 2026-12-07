@@ -8,26 +8,23 @@ To transfer the existing catch-all route, deploy the server's updated route conf
 
 When deploying manually from `code`, use `pnpm --filter @rfidtool/server run deploy` followed by `pnpm --filter @rfidtool/web run deploy`. The explicit `run` invokes the package scripts instead of pnpm's own `deploy` command.
 
-The prototype uses the public FOSSGIS OSRM car service for road matching. Recorded routes appear as soon as the server data has loaded, and each matched route replaces its recorded route in the background. Successful matches are cached in browser storage for seven days and reused only when the device, service and matching inputs are unchanged. GPS traces are sent to that service and may be logged by its operator. Requests are serialized and spaced by at least 1.1 seconds within a page, and across same-origin tabs when Web Locks is available. When the service responds with HTTP 429, each affected batch is retried once after the indicated cooldown (up to five minutes), with a small random delay. If the retry fails, the recorded GPS remains visible; use Refresh to try again later. This is not a global rate limit across browsers, users, or devices: the public service permits at most one request per second and no heavy use. See its [usage and privacy information](https://routing.openstreetmap.de/about.html). Use this setup only for small-scale prototyping.
+The prototype snaps GPS to roads with the public FOSSGIS [Valhalla](https://valhalla1.openstreetmap.de) service (`trace_attributes`, car profile). Recorded routes appear as soon as the server data has loaded, and the road-matched route replaces each one in the background. While a van moves, its marker drives along the matched road between fixes, including during timeline playback, and faces the road's direction. A stopped van stays at the spot where it stopped: slow fixes (under about 11 km/h) within 100 metres of the stop, and single wild fixes, are folded into it and not sent for matching, and its recorded spot is kept rather than moved to the nearest street. Fixes are moved onto a road by at most 25 to 50 metres depending on reported accuracy, road paths more than twice as long as the straight line between fixes (plus 50 metres) are dropped, and no road path is guessed across gaps longer than five minutes; in those cases the route falls back to a straight line.
 
-To use a self-hosted OSRM server instead, set `VITE_OSRM_URL` to its browser-accessible URL when starting Vite, for example:
+Successful matches are cached in browser storage for seven days and reused only when the device, service and recorded positions and times are unchanged. GPS traces are sent to that service and may be logged by its operator. A device's history is sent in one request (split every 2,000 fixes or 150 km). Requests are serialized and spaced by at least 1.1 seconds within a page, and across same-origin tabs when Web Locks is available. When the service responds with HTTP 429, each affected request is retried once after the indicated cooldown (up to five minutes), with a small random delay. If the retry fails, the recorded GPS remains visible; use Refresh to try again later. This is not a global rate limit across browsers, users, or devices. See the [FOSSGIS usage terms](https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/). Use this setup only for small-scale prototyping.
 
-```sh
-VITE_OSRM_URL=http://127.0.0.1:5000 pnpm --filter @rfidtool/web dev
-```
-
-For a local Denmark instance, download an OpenStreetMap extract and prepare it with OSRM (this takes disk space and time):
+To use a self-hosted Valhalla server instead, set `VITE_MATCHING_URL` to its browser-accessible URL when starting Vite, for example:
 
 ```sh
-mkdir -p osrm-data
-curl -L https://download.geofabrik.de/europe/denmark-latest.osm.pbf -o osrm-data/denmark-latest.osm.pbf
-docker run --rm -v "$PWD/osrm-data:/data" ghcr.io/project-osrm/osrm-backend osrm-extract -p /opt/car.lua /data/denmark-latest.osm.pbf
-docker run --rm -v "$PWD/osrm-data:/data" ghcr.io/project-osrm/osrm-backend osrm-partition /data/denmark-latest.osrm
-docker run --rm -v "$PWD/osrm-data:/data" ghcr.io/project-osrm/osrm-backend osrm-customize /data/denmark-latest.osrm
-docker run --rm -p 127.0.0.1:5000:5000 -v "$PWD/osrm-data:/data" ghcr.io/project-osrm/osrm-backend osrm-routed --algorithm mld /data/denmark-latest.osrm
+VITE_MATCHING_URL=http://127.0.0.1:8002 pnpm --filter @rfidtool/web dev
 ```
 
-Run these commands from `code`. Keep the routing server running and the extracted data outside version control. The configured service receives the GPS traces, so use a trusted service; deployed HTTPS sites require an HTTPS endpoint with appropriate CORS. Matches are estimates, and the original stored packets are unchanged. The app preserves split matches and falls back to recorded GPS points if matching fails. A single GPS point remains unsnapped because it cannot establish a route or direction.
+For a local Denmark instance (the first start downloads the extract and builds routing tiles, which takes disk space and time):
+
+```sh
+docker run --rm -p 127.0.0.1:8002:8002 -v "$PWD/valhalla-data:/custom_files" -e tile_urls=https://download.geofabrik.de/europe/denmark-latest.osm.pbf ghcr.io/valhalla/valhalla-scripted:latest
+```
+
+Run this from `code`. Keep the routing server running and the data outside version control. The configured service receives the GPS traces, so use a trusted service; deployed HTTPS sites require an HTTPS endpoint with appropriate CORS. Matches are estimates, and the original stored packets are unchanged.
 
 The fleet panel searches loaded vans by device CN. The tools panel searches the loaded tools by name, description or tag EPC. The current tool-list endpoint returns at most ten tools, so the list and search cover only those loaded tools. The tag panel can show tags linked to those tools or registered during the current session; the API does not provide a complete tag list. Tool history uses the tool-packets endpoint for RFID add/remove events and matching snapshots. Markers represent attached GPS fixes, whose timestamps and accuracy can differ from the events. The UI shows last reports rather than claiming confirmed current inventory.
 

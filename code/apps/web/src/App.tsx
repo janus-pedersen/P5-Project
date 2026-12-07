@@ -39,8 +39,8 @@ export function App() {
     const selectionFocus = useRef<{ selection: Selection; focused: boolean }>({ selection: null, focused: false });
     const visibleDevices = useMemo(() => devices.map(device => {
         const points = device.points.filter(point => point.timestamp <= time);
-        // A matched route for the full history would reveal positions after the selected time.
-        return points.length === device.points.length ? device : { ...device, points, matched: undefined };
+        // Matches are indexed by point, so they stay valid for the visible prefix.
+        return points.length === device.points.length ? device : { ...device, points };
     }), [devices, time]);
     useEffect(() => {
         if (devices.length === lastFitSources.current.length && devices.every((device, index) => device.id === lastFitSources.current[index].id && device.points === lastFitSources.current[index].points)) return;

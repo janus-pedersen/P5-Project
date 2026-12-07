@@ -1,4 +1,4 @@
-import type { Device, GpsPoint } from './devices';
+import type { Device } from './devices';
 
 type Coordinate = [number, number];
 const MAX_INTERPOLATION_GAP_MS = 5 * 60 * 1000;
@@ -9,6 +9,8 @@ export interface RouteAtTime {
     past: Coordinate[];
     future: Coordinate[];
     interpolated: boolean;
+    /** Whether the position lies on a road-matched point or path. */
+    snapped: boolean;
 }
 
 interface PlaybackPosition {
@@ -16,10 +18,60 @@ interface PlaybackPosition {
     position?: Coordinate;
     heading?: number;
     interpolated: boolean;
+    snapped: boolean;
+    /** Index of the leg being driven, and the path cut at the current position. */
+    leg?: { index: number; before: Coordinate[]; after: Coordinate[] };
+}
+
+function bearing(from: Coordinate, to: Coordinate): number | undefined {
+    const longitudeDelta = ((to[0] - from[0] + 540) % 360) - 180;
+    if (longitudeDelta === 0 && to[1] === from[1]) return undefined;
+    const radians = Math.PI / 180;
+    const lat1 = from[1] * radians, lat2 = to[1] * radians, delta = longitudeDelta * radians;
+    return (Math.atan2(Math.sin(delta) * Math.cos(lat2), Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(delta)) / radians + 360) % 360;
+}
+
+function lerp(from: Coordinate, to: Coordinate, ratio: number): Coordinate {
+    const longitudeDelta = ((to[0] - from[0] + 540) % 360) - 180;
+    return [((from[0] + longitudeDelta * ratio + 540) % 360) - 180, from[1] + (to[1] - from[1]) * ratio];
+}
+
+function displayPosition(device: Device, index: number): Coordinate {
+    return device.matched?.positions[index] ?? device.points[index].position;
+}
+
+/** The geometry driven from point `index` to the next: the road path when known, otherwise a straight line. */
+function leg(device: Device, index: number): Coordinate[] {
+    return device.matched?.paths[index] ?? [displayPosition(device, index), displayPosition(device, index + 1)];
+}
+
+/** Direction of travel at the end of a leg, ignoring repeated points. */
+function finalHeading(path: Coordinate[]): number | undefined {
+    for (let i = path.length - 2; i >= 0; i--) {
+        const heading = bearing(path[i], path[path.length - 1]);
+        if (heading !== undefined) return heading;
+    }
+    return undefined;
+}
+
+/** Cut a path at `ratio` of its length. */
+function cut(path: Coordinate[], ratio: number): { point: Coordinate; heading?: number; before: Coordinate[]; after: Coordinate[] } {
+    const lengths = path.slice(1).map((point, i) => Math.hypot((point[0] - path[i][0]) * Math.cos(point[1] * Math.PI / 180), point[1] - path[i][1]));
+    const total = lengths.reduce((sum, length) => sum + length, 0);
+    let remaining = total * ratio;
+    for (let i = 0; i < lengths.length; i++) {
+        if (remaining <= lengths[i] || i === lengths.length - 1) {
+            const point = lerp(path[i], path[i + 1], lengths[i] ? Math.min(1, remaining / lengths[i]) : 1);
+            return { point, heading: bearing(path[i], path[i + 1]), before: [...path.slice(0, i + 1), point], after: [point, ...path.slice(i + 1)] };
+        }
+        remaining -= lengths[i];
+    }
+    return { point: path[0], before: [path[0]], after: path };
 }
 
 /** Find the current position without constructing route geometry. Points must be sorted. */
-function playbackPosition(points: GpsPoint[], time: number): PlaybackPosition {
+function playbackPosition(device: Device, time: number): PlaybackPosition {
+    const { points } = device;
     let low = 0;
     let high = points.length;
     while (low < high) {
@@ -28,39 +80,46 @@ function playbackPosition(points: GpsPoint[], time: number): PlaybackPosition {
         else high = middle;
     }
     const count = low;
-    if (!count) return { count, interpolated: false };
+    if (!count) return { count, interpolated: false, snapped: false };
     const previous = points[count - 1];
     const next = points[count];
     const gap = next ? next.timestamp - previous.timestamp : 0;
-    if (!next || gap <= 0 || gap > MAX_INTERPOLATION_GAP_MS || time <= previous.timestamp) {
-        return { count, position: previous.position, interpolated: false };
+    const snapped = Boolean(device.matched?.snapped[count - 1]);
+    const path = next ? leg(device, count - 1) : [];
+    const standing = path.every(point => point[0] === path[0][0] && point[1] === path[0][1]);
+    if (!next || gap <= 0 || gap > MAX_INTERPOLATION_GAP_MS || time <= previous.timestamp || standing) {
+        // Standing at a fix: face the way the van last moved, along the road when matched.
+        let heading: number | undefined;
+        for (let index = count - 2; index >= 0 && heading === undefined; index--) heading = finalHeading(leg(device, index));
+        return { count, position: displayPosition(device, count - 1), heading, interpolated: false, snapped };
     }
-    const ratio = (time - previous.timestamp) / gap;
-    const longitudeDelta = ((next.position[0] - previous.position[0] + 540) % 360) - 180;
-    const longitude = ((previous.position[0] + longitudeDelta * ratio + 540) % 360) - 180;
-    const position: Coordinate = [longitude, previous.position[1] + (next.position[1] - previous.position[1]) * ratio];
-    let heading: number | undefined;
-    if (longitudeDelta !== 0 || next.position[1] !== previous.position[1]) {
-        const radians = Math.PI / 180;
-        const lat1 = previous.position[1] * radians, lat2 = next.position[1] * radians;
-        const delta = longitudeDelta * radians;
-        heading = (Math.atan2(Math.sin(delta) * Math.cos(lat2), Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(delta)) / radians + 360) % 360;
-    }
-    return { count, position, heading, interpolated: true };
+    const { point, heading, before, after } = cut(path, (time - previous.timestamp) / gap);
+    return { count, position: point, heading, interpolated: true, snapped: snapped && Boolean(device.matched?.snapped[count]), leg: { index: count - 1, before, after } };
 }
 
-/** Use the matched position only once the entire matched history is visible. */
+/** The van's position at a time, on the road when it could be matched. */
 export function devicePositionAtTime(device: Device, time: number): Coordinate | undefined {
-    const { position, count } = playbackPosition(device.points, time);
-    if (!position) return undefined;
-    return count === device.points.length ? device.matched?.position ?? position : position;
+    return playbackPosition(device, time).position;
+}
+
+function join(paths: Coordinate[][]): Coordinate[] {
+    const result: Coordinate[] = [];
+    for (const path of paths) {
+        const last = result[result.length - 1];
+        result.push(...(last && last[0] === path[0][0] && last[1] === path[0][1] ? path.slice(1) : path));
+    }
+    return result;
 }
 
 /** Never extrapolate, interpolate long gaps, or expose future points in the past route. */
-export function routeAtTime(points: GpsPoint[], time: number): RouteAtTime {
-    const { count, position, heading, interpolated } = playbackPosition(points, time);
-    const past = points.slice(0, count).map(point => point.position);
-    if (interpolated && position) past.push(position);
-    const future = count === 0 ? points.map(point => point.position) : count < points.length && position ? [position, ...points.slice(count).map(point => point.position)] : [];
-    return { position, heading, interpolated, past, future };
+export function routeAtTime(device: Device, time: number): RouteAtTime {
+    const { count, position, heading, interpolated, snapped, leg: current } = playbackPosition(device, time);
+    const legs = device.points.slice(1).map((_, index) => index);
+    const pathFor = (index: number) => leg(device, index);
+    if (!count) return { interpolated, snapped, past: [], future: device.points.length > 1 ? join(legs.map(pathFor)) : device.points.map(point => point.position) };
+    const finished = legs.slice(0, count - 1).map(pathFor);
+    const pending = legs.slice(count - 1).map(pathFor);
+    const past = current ? join([...finished, current.before]) : finished.length ? join(finished) : [displayPosition(device, 0)];
+    const future = current ? join([current.after, ...pending.slice(1)]) : pending.length ? join(pending) : [];
+    return { position, heading, interpolated, snapped, past, future };
 }

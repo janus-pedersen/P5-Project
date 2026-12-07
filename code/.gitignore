@@ -33,5 +33,6 @@ dist-ssr
 # local edge database
 apps/edge/sync/data
 
-# Locally prepared OSRM road data
+# Locally prepared road-matching data
 /osrm-data/
+/valhalla-data/

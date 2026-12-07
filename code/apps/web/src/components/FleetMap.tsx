@@ -29,15 +29,11 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
     const [hoveredVan, setHoveredVan] = useState<string | null>(null);
     const selectVan = useCallback((id: string) => setSelection(selection?.kind === 'vehicle' && selection.id === id ? null : { kind: 'vehicle', id }), [selection, setSelection]);
     const routes = devices.map(device => {
-        const view = routeAtTime(device.points, time);
+        const view = routeAtTime(device, time);
         const points = device.points.filter(point => point.timestamp <= time);
-        const matched = points.length === device.points.length ? device.matched : undefined;
-        return { device, view, points, matched };
+        return { device, view, points };
     });
-    const vans = routes.flatMap(({ device, view, points, matched }) => {
-        const position = matched?.position ?? view.position;
-        return position ? [{ id: device.id, position, heading: matched?.heading ?? view.heading ?? lastHeading(points) }] : [];
-    });
+    const vans = routes.flatMap(({ device, view, points }) => view.position ? [{ id: device.id, position: view.position, heading: view.heading ?? lastHeading(points) }] : []);
     const accuracyFeatures: AccuracyFeature[] = [];
     for (const { device, points } of routes) {
         const point = points.at(-1);
@@ -52,7 +48,7 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
             paint={{ 'fill-extrusion-color': dark ? '#343e48' : '#d6dce0', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, 0.8] }} />
         <AccuracyOverlay id="vehicle-gps-accuracy" features={accuracyFeatures} />
         <ToolEventMarkers key={toolId ?? 'no-tool'} events={toolEvents} time={time} toolName={toolName} />
-        {routes.map(({ device, view, matched }) => view.past.length > 1 && <Source key={device.id} id={`route-${device.id}`} type="geojson" data={{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: matched?.segments ?? [view.past] } }}>
+        {routes.map(({ device, view }) => view.past.length > 1 && <Source key={device.id} id={`route-${device.id}`} type="geojson" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: view.past } }}>
             <Layer id={`route-casing-${device.id}`} type="line" paint={{ 'line-color': dark ? '#17212b' : '#ffffff', 'line-width': 8, 'line-opacity': 0.9 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
             <Layer id={`route-line-${device.id}`} type="line" paint={{ 'line-color': deviceColor(device.id), 'line-width': 5 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
         </Source>)}
@@ -62,13 +58,13 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
             </Source>;
         })}
         <VanMarkers vans={vans} onHover={setHoveredVan} onSelect={selectVan} />
-        {routes.map(({ device, view, points, matched }) => {
-            const position = matched?.position ?? view.position;
+        {routes.map(({ device, view, points }) => {
+            const { position } = view;
             const point = points.at(-1);
             if (!position || !point) return null;
             const showCard = hoveredVan === device.id || (selection?.kind === 'vehicle' && selection.id === device.id);
             return <Marker key={`info-${device.id}`} longitude={position[0]} latitude={position[1]} anchor="bottom" offset={[0, -42]} style={{ zIndex: 3 }}>
-                <Transition mounted={showCard} transition="fade-up" duration={reducedMotion ? 0 : 160}>{style => <div style={style}><VanInfoCard id={device.id} point={point} interpolated={view.interpolated} matched={Boolean(matched?.position)} /></div>}</Transition>
+                <Transition mounted={showCard} transition="fade-up" duration={reducedMotion ? 0 : 160}>{style => <div style={style}><VanInfoCard id={device.id} point={point} interpolated={view.interpolated} matched={view.snapped} /></div>}</Transition>
             </Marker>;
         })}
     </Map>;
