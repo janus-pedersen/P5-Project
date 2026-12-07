@@ -2,12 +2,13 @@
 
 A Raspberry Pi in the van with a GPS and an RFID reader, running two containers:
 
-- **sensors** reads the GPS and the RFID reader, and sends the readings to sync every second, with the time from the GPS.
+- **sensors** reads the GPS and the RFID reader, and sends the readings to sync every second, with the time from the GPS. Each time the GPS port opens, it sets up the u-blox NEO-6M for driving: the automotive motion model, holding the position still below 0.8 m/s (so a parked van does not wander), EGNOS corrections, and GST messages, whose error estimate becomes the reading's accuracy. 2D fixes, which see too few satellites, are skipped.
 - **sync** turns the readings into packets for the server, keeps them in SQLite, and uploads them when the Pi has internet.
 
 ## What sync saves
 
-- A GPS position every 10 seconds while driving, and none while parked (when the van has moved less than 20 metres).
+- A GPS position every 5 seconds while driving (after moving at least 20 metres), and one at every turn of 20 degrees or more (at least 2 seconds and 10 metres apart), so the map can follow the road around corners.
+- Where the van stopped, once, when its speed drops below 1 m/s, and then none while parked, as a parked GPS wanders. A parked position more than 100 metres from the last one is saved, as the van moved while the GPS was off.
 - A tag as added after 2 reads, and as removed after 60 seconds without reads. An added tag has the newest position, and a removed tag has the position where it was last seen.
 - A snapshot of all tags a minute after the Pi starts, and then every hour.
 
