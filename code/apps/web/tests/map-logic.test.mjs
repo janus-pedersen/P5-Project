@@ -247,8 +247,9 @@ test('enrichStyle adds fleet detail under the labels and keeps Danish names', as
             { id: 'background', type: 'background' },
             { id: 'water_name', type: 'symbol', source: 'openmaptiles', 'source-layer': 'water_name', layout: { 'text-field': name } },
             { id: 'water', type: 'fill', source: 'openmaptiles', 'source-layer': 'water', paint: { 'fill-color': 'grey' } },
-            { id: 'landcover_wood', type: 'fill', source: 'openmaptiles', 'source-layer': 'landcover', paint: { 'fill-color': 'grey', 'fill-pattern': 'wood-pattern' } },
+            { id: 'landcover_wood', type: 'fill', source: 'openmaptiles', 'source-layer': 'landcover', paint: { 'fill-color': 'grey' } },
             { id: 'building', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', paint: {} },
+            { id: 'highway_minor', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', paint: { 'line-color': 'grey' } },
             { id: 'highway-name-minor', type: 'symbol', source: 'openmaptiles', 'source-layer': 'transportation_name', layout: { 'text-field': ['case', ['has', 'name:nonlatin'], 'x', name] } }
         ]
     };
@@ -263,10 +264,11 @@ test('enrichStyle adds fleet detail under the labels and keeps Danish names', as
     const layers = Object.fromEntries(enrichStyle(style, false).layers.map(layer => [layer.id, layer]));
     assert.doesNotMatch(JSON.stringify(layers['highway-name-minor'].layout), /name_en/);
     assert.notEqual(layers.water.paint['fill-color'], 'grey');
-    assert.equal(layers.landcover_wood.paint['fill-pattern'], undefined);
+    assert.equal(ids.indexOf('highway_minor_casing'), ids.indexOf('highway_minor') - 1, 'small streets get an outline right under them');
     assert.equal(layers.building.minzoom, 14);
     assert.equal(style.layers[4].minzoom, undefined, 'the fetched style is not mutated');
 
-    const darkIds = enrichStyle(style, true).layers.map(layer => layer.id);
-    assert.ok(!darkIds.includes('road-oneway'), 'the dark style keeps its own one-way arrows');
+    const dark = Object.fromEntries(enrichStyle(style, true).layers.map(layer => [layer.id, layer]));
+    assert.notEqual(dark.water.paint['fill-color'], layers.water.paint['fill-color'], 'dark mode gets its own colours');
+    assert.equal(style.layers[2].paint['fill-color'], 'grey', 'the fetched style is reused for both themes, so it must not change');
 });
