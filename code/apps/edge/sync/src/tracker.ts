@@ -16,8 +16,8 @@ const STOPPED = 1;
 // A turn of this many degrees gets its own position, so the map can follow the road around corners
 const TURN_ANGLE = 20;
 const TURN_DISTANCE = 10; // metres
-// A parked van that shows up this far away has moved while the GPS was off
-const JUMP_DISTANCE = 100; // metres
+// A parked GPS wanders and can claim to move, so a parked van has only left once it is this far away
+const LEAVE_DISTANCE = 40; // metres
 const TAG_READS = 2;
 const TAG_GONE_AFTER = 60_000;
 const FIRST_SNAPSHOT_AFTER = 60_000;
@@ -83,12 +83,10 @@ export class Tracker {
     private shouldSave(fix: Fix): boolean {
         const last = this.saved;
         if (!last) return true;
-        const elapsed = Date.parse(fix.timestamp) - Date.parse(last.timestamp);
         const distance = metres(last, fix);
-        if (stopped(fix)) {
-            // Saved once on arrival, and again only if it shows up far away (moved while the GPS was off)
-            return !stopped(last) || (elapsed >= GPS_GAP && distance >= JUMP_DISTANCE);
-        }
+        if (stopped(last)) return distance >= LEAVE_DISTANCE; // also when it moved while the GPS was off
+        if (stopped(fix)) return true; // arrived
+        const elapsed = Date.parse(fix.timestamp) - Date.parse(last.timestamp);
         const turned = fix.heading !== undefined && last.heading !== undefined && angle(fix.heading, last.heading) >= TURN_ANGLE;
         return (elapsed >= GPS_GAP && distance >= GPS_DISTANCE) || (turned && distance >= TURN_DISTANCE);
     }

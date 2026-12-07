@@ -3,8 +3,11 @@ import { ReadlineParser, type SerialPort } from 'serialport';
 import type { GpsReading } from './types';
 import { UBLOX_SETTINGS } from './ublox';
 
-/** Roughly how many metres of error one unit of HDOP gives on our GPS, when it gives no estimate. */
-const METRES_PER_HDOP = 2.5;
+/**
+ * The module sends an error estimate (GST) every second only once it has our settings. Without one
+ * for this many seconds it has started without them, or lost them in a power dip, so we send them again.
+ */
+const SECONDS_WITHOUT_SETTINGS = 10;
 
 /** Bad fixes (2D, or worse than 50 m) are marked invalid by the module itself, see ublox.ts. */
 export function readGps(
@@ -13,42 +16,40 @@ export function readGps(
     onReading: (reading: GpsReading) => void
 ): void {
     const gps = new GPS();
+    let secondsWithoutEstimate = 0;
     let errorMetres: number | undefined;
 
-    // The module forgets its settings without power, so send them every time the port opens
-    port.on('open', () => port.write(UBLOX_SETTINGS));
-
     gps.on('GST', ({ valid, latitudeError, longitudeError }) => {
-        if (valid && latitudeError !== null && longitudeError !== null) {
-            errorMetres = Math.hypot(latitudeError, longitudeError);
-        }
+        if (!valid) return;
+        secondsWithoutEstimate = 0;
+        errorMetres = latitudeError !== null && longitudeError !== null ? Math.hypot(latitudeError, longitudeError) : undefined;
     });
 
     gps.on('RMC', ({ valid, raw, time, status, lat, lon, speed, track }) => {
-        const date = raw.split(',')[9];
-        if (!valid || !time || !date) return;
+        if (!valid) return;
+        if (++secondsWithoutEstimate % SECONDS_WITHOUT_SETTINGS === 0) port.write(UBLOX_SETTINGS);
+
+        // Without a date, the time is a guess from the clock of the Pi
+        if (!time || !raw.split(',')[9]) return;
         onTime(time);
 
         if (status !== 'active' || lat === null || lon === null) return;
-        const hdop = gps.state.hdop;
         onReading({
             latitude: lat,
             longitude: lon,
-            accuracy: errorMetres ?? (hdop ? hdop * METRES_PER_HDOP : undefined),
+            accuracy: errorMetres,
             speed: speed === null ? undefined : speed / 3.6, // from km/h
             heading: track === null ? undefined : track % 360
         });
-        // Each estimate is used once, so a stale one is never used if GST stops
+        // GST can come after RMC, so this may be the last second's estimate; each is used only once
         errorMetres = undefined;
     });
 
     // The module's binary replies to our settings arrive between the text messages,
-    // so each message starts at its last '$' on the line
+    // so each message starts at its last '$' on the line (the parser ignores lines without one)
     port.pipe(new ReadlineParser({ encoding: 'latin1' })).on('data', (line: string) => {
-        const start = line.lastIndexOf('$');
-        if (start < 0) return;
         try {
-            gps.update(line.slice(start).replace(/\r$/, ''));
+            gps.update(line.slice(line.lastIndexOf('$')));
         } catch {
             // The message was cut off or damaged, so wait for the next one
         }

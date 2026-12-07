@@ -77,6 +77,20 @@ test('ignores a parked GPS that briefly claims to move a few metres', () => {
     );
 });
 
+test('saves nothing after a stop until the van is 40 metres away', () => {
+    const { tracker, saved } = setup();
+    tracker.add(drive(0));
+    tracker.add(gps(8, 56 + 80 * METRE)); // stopped here
+    const away = (seconds: number, metres: number) => ({ ...gps(seconds, 56 + (80 + metres) * METRE), speed: 5 });
+    tracker.add(away(60, 20));
+    tracker.add(away(66, 35));
+    tracker.add(away(68, 45));
+    assert.deepEqual(
+        saved('GPS_UPDATE').map(packet => packet.timestamp),
+        [at(0), at(8), at(68)]
+    );
+});
+
 test('saves a parked position far from the last one, as the van moved while the GPS was off', () => {
     const { tracker, saved } = setup();
     tracker.add(gps(0));

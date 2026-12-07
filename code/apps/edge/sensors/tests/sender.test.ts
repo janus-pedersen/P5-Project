@@ -73,3 +73,21 @@ test('keeps readings that arrive while sending', async () => {
         [['RFID'], ['GPS']]
     );
 });
+
+test('waits for an answer before sending again, so the readings stay in order', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    mock.method(globalThis, 'fetch', () => new Promise<Response>(resolve => (answer = resolve)));
+    sender.setTime(NOON);
+    sender.add('RFID', TAG);
+    const first = sender.send();
+    sender.add('RFID', TAG);
+    await sender.send();
+    assert.equal(fetchMock().mock.callCount(), 1);
+
+    answer(new Response());
+    await first;
+    const second = sender.send();
+    assert.equal(fetchMock().mock.callCount(), 2);
+    answer(new Response());
+    await second;
+});
