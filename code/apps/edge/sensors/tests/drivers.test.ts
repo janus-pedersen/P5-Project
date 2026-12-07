@@ -105,6 +105,17 @@ test('GPS: sets up the module for driving each time the port opens', async () =>
     assert.equal(mockPort.port?.recording.toString('hex'), UBLOX_SETTINGS.toString('hex'));
     // The UBX checksum matches the published u-blox example for CFG-RATE at 5 Hz
     assert.equal(ubx(0x06, 0x08, [0xc8, 0x00, 0x01, 0x00, 0x01, 0x00]).toString('hex'), 'b56206080600c80001000100de6a');
+
+    const hex = UBLOX_SETTINGS.toString('hex');
+    // CFG-NAV5: automotive, 10 degree elevation, PDOP 10.0, 50 m accuracy mask, hold below 0.8 m/s
+    const nav5 = hex.slice(hex.indexOf('b5620624') + 12, hex.indexOf('b5620624') + 12 + 72);
+    assert.equal(nav5.slice(0, 6), '530004');
+    assert.equal(nav5.slice(24, 26), '0a');
+    assert.equal(nav5.slice(28, 32), '6400');
+    assert.equal(nav5.slice(36, 40), '3200');
+    assert.equal(nav5.slice(44, 46), '50');
+    // CFG-SBAS: only the EGNOS satellites PRN 121, 123 and 136 (bits 1, 3 and 16)
+    assert.ok(hex.includes('b56206160800' + '01030300' + '0a000100'));
 });
 
 test('GPS: uses the error estimate from the module as the accuracy', async () => {
