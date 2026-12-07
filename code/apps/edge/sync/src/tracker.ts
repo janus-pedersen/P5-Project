@@ -18,23 +18,49 @@ const TURN_ANGLE = 20;
 const TURN_DISTANCE = 10; // metres
 // A parked GPS wanders and can claim to move, so a parked van has only left once it is this far away
 const LEAVE_DISTANCE = 40; // metres
-const TAG_READS = 2;
-const TAG_GONE_AFTER = 60_000;
+/** A tag must still be read this long after the first read, so a tag passing by the van is not added. */
+const TAG_CONFIRM_AFTER = 10_000;
+/** A tag read only for a moment is forgotten after this long. */
+const TAG_FORGET_AFTER = 60_000;
+/** The reader often misses a tag in the van for a minute or two, so it takes longer to count as gone. */
+const TAG_GONE_AFTER = 3 * 60_000;
+/** A tool can only be left behind if the van has driven away from where it was last seen. */
+const TAG_LEFT_DISTANCE = 100; // metres
+/**
+ * The Pi is turned on with the van, so a tool taken out while the van was off is missing at the start.
+ * A tag from before the start that is not read within this time is removed, without waiting to drive away.
+ */
+const TAG_MISSING_AT_START_AFTER = 2 * 60_000;
 const FIRST_SNAPSHOT_AFTER = 60_000;
 const SNAPSHOT_EVERY = 60 * 60_000;
 
+type Tag = {
+    rssi: number;
+    firstSeen?: number;
+    lastSeen?: number;
+    confirmed: boolean;
+    /** In the van before the start, and not read since. */
+    fromBefore?: boolean;
+    fix?: Fix;
+};
+
 /** Turns the readings into packets for the server. */
 export class Tracker {
-    private tags = new Map<string, { rssi: number; reads: number; lastSeen: number; fix?: Fix }>();
+    private tags = new Map<string, Tag>();
     private saved?: Fix;
     private nextSnapshot?: number;
 
-    /** The last position is used for tag events, also when the GPS has no signal. */
+    /**
+     * The last position is used for tag events, also when the GPS has no signal.
+     * The tags in the van from before a restart are given, so they are not added again.
+     */
     constructor(
         private readonly save: (packet: NewPacket) => void,
-        private fix?: Fix
+        private fix?: Fix,
+        inVan: { epc: string; rssi: number }[] = []
     ) {
         this.saved = fix;
+        for (const { epc, rssi } of inVan) this.tags.set(epc, { rssi, confirmed: true, fromBefore: true, fix });
     }
 
     add(reading: Reading): void {
@@ -49,28 +75,41 @@ export class Tracker {
                 this.save({ type: 'GPS_UPDATE', ...this.fix });
             }
         } else {
-            const tag = this.tags.get(reading.epc) ?? { rssi: reading.rssi, reads: 0, lastSeen: time };
+            const tag = this.tags.get(reading.epc) ?? { rssi: reading.rssi, confirmed: false };
+            tag.firstSeen ??= time;
+            tag.fromBefore = false;
             tag.rssi = reading.rssi;
             tag.lastSeen = time;
             tag.fix = this.fix;
-            tag.reads++;
             this.tags.set(reading.epc, tag);
-            // A single read may be a tag outside the van, so it must be read twice
-            if (tag.reads === TAG_READS) this.tagEvent('ADDED', reading.epc, tag.rssi, timestamp, this.fix);
+            if (!tag.confirmed && time - tag.firstSeen >= TAG_CONFIRM_AFTER) {
+                tag.confirmed = true;
+                this.tagEvent('ADDED', reading.epc, tag.rssi, timestamp, this.fix);
+            }
         }
 
         for (const [epc, tag] of this.tags) {
-            if (time - tag.lastSeen < TAG_GONE_AFTER) continue;
+            // The tags from before a restart count as seen when the readings start again
+            tag.lastSeen ??= time;
+            const unseen = time - tag.lastSeen;
+            if (!tag.confirmed) {
+                if (unseen >= TAG_FORGET_AFTER) this.tags.delete(epc);
+                continue;
+            }
+            // While the van is parked, a missing tag is most likely just not read, and the position is the same anyway
+            const drivenAway = !tag.fix || !this.fix || metres(tag.fix, this.fix) >= TAG_LEFT_DISTANCE;
+            const missingAtStart = tag.fromBefore && unseen >= TAG_MISSING_AT_START_AFTER;
+            if (!missingAtStart && (unseen < TAG_GONE_AFTER || !drivenAway)) continue;
             this.tags.delete(epc);
             // Uses the position where the tool was last seen, not where the van is now
-            if (tag.reads >= TAG_READS) this.tagEvent('REMOVED', epc, tag.rssi, timestamp, tag.fix ?? this.fix);
+            this.tagEvent('REMOVED', epc, tag.rssi, timestamp, tag.fix ?? this.fix);
         }
 
         // The first snapshot waits a minute, so all the tags have been read
         this.nextSnapshot ??= time + FIRST_SNAPSHOT_AFTER;
         if (time >= this.nextSnapshot) {
             this.nextSnapshot = time + SNAPSHOT_EVERY;
-            const tags = [...this.tags].filter(([, tag]) => tag.reads >= TAG_READS);
+            const tags = [...this.tags].filter(([, tag]) => tag.confirmed);
             this.save({ type: 'RFID_TAG_SNAPSHOT', timestamp, tags: tags.map(([epc, { rssi }]) => ({ epc, rssi })) });
         }
     }
