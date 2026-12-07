@@ -13,6 +13,15 @@ import { useReducedMotion } from '@mantine/hooks';
 import { accuracyCircle, type AccuracyFeature } from '../lib/accuracyCircle';
 import { AccuracyOverlay } from './AccuracyOverlay';
 import { ToolEventMarkers } from './ToolEventMarkers';
+import type { TransformStyleFunction } from 'maplibre-gl';
+
+// OpenFreeMap also draws flat building footprints separately from our 3D layer.
+const fadeBuildingFootprints: TransformStyleFunction = (_previous, next) => ({
+    ...next,
+    layers: next.layers.map(layer => layer.id === 'building' && layer.type === 'fill'
+        ? { ...layer, minzoom: 14, paint: { ...layer.paint, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, 1] } }
+        : layer)
+});
 
 export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; dark: boolean; toolId?: string; toolName?: string; toolEvents: ToolEvent[]; onPitchEnd: (pitch: number) => void }>(function FleetMap({ devices, time, dark, toolId, toolName, toolEvents, onPitchEnd }, ref) {
     const { selection, setSelection } = useSelection();
@@ -37,10 +46,10 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
         if (feature) accuracyFeatures.push(feature);
     }
     return <Map ref={ref} projection="globe" renderWorldCopies={false} initialViewState={{ longitude: 9.921, latitude: 57.0486, zoom: 16, pitch: 60, bearing: -20 }}
-        mapStyle={`https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`} style={{ width: '100%', height: '100%' }} onPitchEnd={event => onPitchEnd(event.viewState.pitch)}>
+        mapStyle={`https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`} transformStyle={fadeBuildingFootprints} style={{ width: '100%', height: '100%' }} onPitchEnd={event => onPitchEnd(event.viewState.pitch)}>
         <TrackpadControls />
         <Layer id="3d-buildings" source="openmaptiles" source-layer="building" type="fill-extrusion" minzoom={14}
-            paint={{ 'fill-extrusion-color': dark ? '#343e48' : '#d6dce0', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.8 }} />
+            paint={{ 'fill-extrusion-color': dark ? '#343e48' : '#d6dce0', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, 0.8] }} />
         <AccuracyOverlay id="vehicle-gps-accuracy" features={accuracyFeatures} />
         <ToolEventMarkers key={toolId ?? 'no-tool'} events={toolEvents} time={time} toolName={toolName} />
         {routes.map(({ device, view, matched }) => view.past.length > 1 && <Source key={device.id} id={`route-${device.id}`} type="geojson" data={{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: matched?.segments ?? [view.past] } }}>
