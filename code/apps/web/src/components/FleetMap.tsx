@@ -15,7 +15,8 @@ import { AccuracyOverlay } from './AccuracyOverlay';
 import { ToolEventMarkers } from './ToolEventMarkers';
 import type { Map as MaplibreMap, StyleSpecification } from 'maplibre-gl';
 import { useMapStyle } from '../hooks/useMapStyle';
-import { DANISH_AERIAL, LABELS_ANCHOR, WORLD_AERIAL } from '../lib/mapStyle';
+import { DANISH_AERIAL, LABELS_ANCHOR, WORLD_AERIAL, palettes } from '../lib/mapStyle';
+import { registerPoiIcons } from '../lib/mapIcons';
 
 function labelsBelow(map: MaplibreMap): string | undefined {
     if (map.getLayer(LABELS_ANCHOR)) return LABELS_ANCHOR;
@@ -50,6 +51,7 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
     }
     return <Map ref={ref} projection="globe" renderWorldCopies={false} initialViewState={{ longitude: 9.921, latitude: 57.0486, zoom: 16, pitch: 60, bearing: -20 }}
         mapStyle={mapStyle ?? EMPTY_STYLE} style={{ width: '100%', height: '100%' }} onPitchEnd={event => onPitchEnd(event.viewState.pitch)}
+        onLoad={event => registerPoiIcons(event.target)}
         onStyleData={event => setBeforeId(labelsBelow(event.target))}>
         <TrackpadControls />
         {hasTiles && aerial && <Source id="aerial-world" type="raster" tileSize={256} {...WORLD_AERIAL}>
@@ -60,7 +62,7 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
         </Source>}
         {/* The photo already shows roofs, and extruded blocks on top of it look wrong. */}
         {hasTiles && !aerial && <Layer id="3d-buildings" source="openmaptiles" source-layer="building" type="fill-extrusion" minzoom={14} beforeId={beforeId}
-            paint={{ 'fill-extrusion-color': dark ? '#343e48' : '#d6dce0', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, 0.8] }} />}
+            paint={{ 'fill-extrusion-color': palettes[dark ? 'dark' : 'light'].extrusion, 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, 0.8] }} />}
         <AccuracyOverlay id="vehicle-gps-accuracy" features={accuracyFeatures} />
         <ToolEventMarkers key={toolId ?? 'no-tool'} events={toolEvents} time={time} toolName={toolName} />
         {routes.map(({ device, view }) => view.past.length > 0 && <Source key={device.id} id={`route-${device.id}`} type="geojson" data={{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: view.past } }}>
