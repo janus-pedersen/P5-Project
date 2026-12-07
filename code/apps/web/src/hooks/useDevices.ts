@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchDevice, fetchDeviceIds, type Device, type GpsPoint } from '../lib/devices';
-import { DEFAULT_OSRM_URL, matchRouteCached } from '../lib/mapMatching';
+import { DEFAULT_MATCHING_URL, matchRouteCached } from '../lib/mapMatching';
 import { useAutoRefresh } from './useAutoRefresh';
 
 const samePoints = (a: GpsPoint[], b: GpsPoint[]) => a.length === b.length && a.every((point, index) => {
@@ -30,7 +30,7 @@ export function useDevices() {
             if (request.signal.aborted) return;
             update(list => list.map(item => item.id === device.id && item.points === device.points ? { ...item, ...changes } : item));
         };
-        const url = (import.meta.env.VITE_OSRM_URL as string | undefined) || DEFAULT_OSRM_URL;
+        const url = (import.meta.env.VITE_MATCHING_URL as string | undefined) || DEFAULT_MATCHING_URL;
         matchRouteCached(url, device.id, device.points, request.signal, () => patch({ matchError: 'Road matching is rate limited; retrying…' }))
             .then(matched => patch({ matched, matching: false, matchError: undefined }))
             .catch(() => patch({ matching: false, matchError: 'Road matching unavailable; showing recorded GPS points.' }));
@@ -59,7 +59,9 @@ export function useDevices() {
                 }
                 const failedMatch = old && !old.matching && !old.matched && old.points.length >= 2;
                 if (old && samePoints(old.points, result.value.points) && !(failedMatch && !background)) return [old];
-                return [result.value];
+                // Matches are indexed by point: keep the old one for the unchanged history while new fixes are matched.
+                const grew = old?.matched && result.value.points.length > old.points.length && samePoints(old.points, result.value.points.slice(0, old.points.length));
+                return [grew ? { ...result.value, matched: old.matched } : result.value];
             });
             for (const [id, match] of matches.current) {
                 if (!next.some(device => device.id === id && device.points === match.points)) {
@@ -68,7 +70,7 @@ export function useDevices() {
                 }
             }
             update(() => next);
-            for (const device of next) if (device.points.length >= 2 && !matches.current.has(device.id) && !device.matched) startMatching(device);
+            for (const device of next) if (device.points.length >= 2 && !matches.current.has(device.id) && device.matched?.positions.length !== device.points.length) startMatching(device);
             setError(failed.length ? `Could not load GPS history for: ${failed.join(', ')}.` : '');
         } catch (e) {
             if (!request.signal.aborted) setError(`Could not discover devices: ${e instanceof Error ? e.message : 'Unknown error'}`);

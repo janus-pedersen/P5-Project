@@ -10,4 +10,4 @@ The script adds 11 demo vans, 33 tagged tools, eight additional unassigned tags,
 
 Only the local Wrangler database is targeted. The script requires exactly one local database containing the expected tables, runs in a transaction, and preserves existing records. Rerunning it does not duplicate or shift the demo history. Starting with a fresh local database creates new timestamps relative to the time of seeding.
 
-The existing tool-list API returns at most ten tools, and it has no endpoint for listing all tags, so the current UI cannot display the entire seeded inventory or the unassigned tags. The frontend road-matches each route using its configured OSRM service; with the default public service's throttling, loading all routes may take some time.
+The existing tool-list API returns at most ten tools, and it has no endpoint for listing all tags, so the current UI cannot display the entire seeded inventory or the unassigned tags. The frontend road-matches each route using its configured Valhalla service, one request per van spaced about a second apart, so all routes appear on roads within a few seconds of loading.
