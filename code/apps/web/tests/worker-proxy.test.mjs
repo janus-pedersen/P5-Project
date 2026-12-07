@@ -29,3 +29,27 @@ test('only the API prefix is forwarded, including its bare root', async () => {
     assert.equal(response.status, 404);
     assert.equal(url, 'https://rfidtool.app/?test=1');
 });
+
+test('Danish aerial photo tiles are fetched with the server-side key and never leak it', async t => {
+    const requested = [];
+    t.mock.method(globalThis, 'fetch', async url => {
+        requested.push(String(url));
+        return String(url).includes('/20/') ? new Response('{"detail":"apikey=secret"}', { status: 401 }) : new Response('jpeg', { headers: { 'content-type': 'image/jpeg' } });
+    });
+    const env = { DATAFORDELER_API_KEY: 'secret', SERVER: { fetch: () => assert.fail('tiles must not reach the API') } };
+
+    const response = await worker.fetch(new Request('https://rfidtool.app/tiles/orto/17/69286/37870.jpg'), env);
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), 'jpeg');
+    assert.match(response.headers.get('cache-control'), /max-age=\d+/);
+    assert.match(requested[0], /DFD_GoogleMapsCompatible\/17\/37870\/69286\.jpg\?apikey=secret$/, 'WMTS wants row (y) before column (x)');
+
+    const failed = await worker.fetch(new Request('https://rfidtool.app/tiles/orto/20/1/1.jpg'), env);
+    assert.equal(failed.status, 502);
+    assert.doesNotMatch(await failed.text(), /secret/);
+
+    assert.equal((await worker.fetch(new Request('https://rfidtool.app/tiles/orto/21/1/1.jpg'), env)).status, 404, 'deeper than the service goes');
+    assert.equal((await worker.fetch(new Request('https://rfidtool.app/tiles/orto/2/9/1.jpg'), env)).status, 404, 'outside the tile grid');
+    assert.equal((await worker.fetch(new Request('https://rfidtool.app/tiles/orto/17/69286/37870.jpg'), { SERVER: env.SERVER })).status, 404, 'no key configured');
+    assert.equal(requested.length, 2);
+});

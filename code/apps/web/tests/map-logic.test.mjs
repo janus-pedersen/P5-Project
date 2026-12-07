@@ -238,3 +238,35 @@ test('vans drive in the right-hand lane of two-way streets and parked vans never
         assert.ok(parked.paths.every(path => path && path[0] === path[1] && path.length === 2), 'and never draws a trip');
     } finally { globalThis.fetch = oldFetch; }
 });
+
+test('enrichStyle adds fleet detail under the labels and keeps Danish names', async () => {
+    const { enrichStyle, LABELS_ANCHOR } = await loadModule('mapStyle');
+    const name = ['coalesce', ['get', 'name_en'], ['get', 'name']];
+    const style = {
+        version: 8, sources: {}, layers: [
+            { id: 'background', type: 'background' },
+            { id: 'water_name', type: 'symbol', source: 'openmaptiles', 'source-layer': 'water_name', layout: { 'text-field': name } },
+            { id: 'water', type: 'fill', source: 'openmaptiles', 'source-layer': 'water', paint: { 'fill-color': 'grey' } },
+            { id: 'landcover_wood', type: 'fill', source: 'openmaptiles', 'source-layer': 'landcover', paint: { 'fill-color': 'grey', 'fill-pattern': 'wood-pattern' } },
+            { id: 'building', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', paint: {} },
+            { id: 'highway-name-minor', type: 'symbol', source: 'openmaptiles', 'source-layer': 'transportation_name', layout: { 'text-field': ['case', ['has', 'name:nonlatin'], 'x', name] } }
+        ]
+    };
+    const ids = enrichStyle(style, false).layers.map(layer => layer.id);
+    const anchor = ids.indexOf(LABELS_ANCHOR);
+    assert.ok(anchor > ids.indexOf('building'), 'roads and land stay below our own layers');
+    assert.ok(anchor < ids.indexOf('water_name'), 'every label stays above the aerial photo and 3D buildings');
+    for (const id of ['road-oneway', 'housenumber', 'poi-work', 'poi-parking', 'poi-landmark']) assert.ok(ids.indexOf(id) > anchor, `${id} is drawn with the labels`);
+    assert.ok(ids.indexOf('poi-work') < ids.indexOf('water_name'), 'street and place names win over POIs');
+    assert.ok(ids.indexOf('landuse-industrial') < anchor);
+
+    const layers = Object.fromEntries(enrichStyle(style, false).layers.map(layer => [layer.id, layer]));
+    assert.doesNotMatch(JSON.stringify(layers['highway-name-minor'].layout), /name_en/);
+    assert.notEqual(layers.water.paint['fill-color'], 'grey');
+    assert.equal(layers.landcover_wood.paint['fill-pattern'], undefined);
+    assert.equal(layers.building.minzoom, 14);
+    assert.equal(style.layers[4].minzoom, undefined, 'the fetched style is not mutated');
+
+    const darkIds = enrichStyle(style, true).layers.map(layer => layer.id);
+    assert.ok(!darkIds.includes('road-oneway'), 'the dark style keeps its own one-way arrows');
+});
