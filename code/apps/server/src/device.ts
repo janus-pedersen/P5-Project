@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { db } from './lib/drizzle';
 import { zValidator } from '@hono/zod-validator';
-import { PayloadSchema } from '@rfidtool/contract';
+import { DeviceStatusPacketSchema, PayloadSchema } from '@rfidtool/contract';
+import { and, desc, eq, max } from 'drizzle-orm';
 import { packets, packet_tags, tags } from '@rfidtool/database/schema';
 import { cert } from './middleware/cert';
 import { secure } from './middleware/secure';
@@ -17,8 +18,32 @@ export const deviceRouter = new Hono<{ Bindings: CloudflareBindings }>()
         // Create new devices in the database
         return c.text('TODO');
     })
+    /** The devices, with when the server last heard from each, and its last status (firmware and health). */
     .get('/', async c => {
-        const results = await db(c).query.devices.findMany();
+        const devices = await db(c).query.devices.findMany();
+        const results = await Promise.all(
+            devices.map(async device => {
+                const [seen, status] = await db(c).batch([
+                    db(c)
+                        .select({ lastSeen: max(packets.recieved) })
+                        .from(packets)
+                        .where(eq(packets.deviceCn, device.cn)),
+                    db(c)
+                        .select({ payload: packets.payload })
+                        .from(packets)
+                        .where(and(eq(packets.deviceCn, device.cn), eq(packets.type, 'DEVICE_STATUS')))
+                        .orderBy(desc(packets.timestamp))
+                        .limit(1)
+                ]);
+                const parsed = DeviceStatusPacketSchema.safeParse(decodeJson(status[0]?.payload));
+                const lastSeen = seen[0]?.lastSeen;
+                return {
+                    ...device,
+                    lastSeen: lastSeen ? new Date(lastSeen).toISOString() : null,
+                    status: parsed.success ? parsed.data : null
+                };
+            })
+        );
         return c.json(results);
     })
     .post('/data', zValidator('json', PayloadSchema), cert, secure, async c => {
@@ -97,3 +122,13 @@ export const deviceRouter = new Hono<{ Bindings: CloudflareBindings }>()
         });
         return c.json(devicePackets);
     });
+
+/** The payload is stored as a JSON-encoded string inside the JSON column. */
+function decodeJson(value: unknown): unknown {
+    try {
+        for (let i = 0; i < 2 && typeof value === 'string'; i++) value = JSON.parse(value);
+        return value;
+    } catch {
+        return undefined;
+    }
+}

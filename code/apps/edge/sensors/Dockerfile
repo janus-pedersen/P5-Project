@@ -22,5 +22,8 @@ COPY --from=build /deploy/node_modules ./node_modules
 COPY --from=build /app/apps/edge/sensors/dist ./
 
 ENV NODE_ENV=production
+# The git commit, shown as the firmware in the fleet panel
+ARG VERSION=dev
+ENV FIRMWARE_VERSION=$VERSION
 
 CMD ["node", "--enable-source-maps", "index.js"]

@@ -23,5 +23,8 @@ COPY --from=build /app/apps/edge/sync/dist ./
 COPY --from=build /app/apps/edge/sync/drizzle ./drizzle
 
 ENV NODE_ENV=production
+# The git commit, shown as the firmware in the fleet panel
+ARG VERSION=dev
+ENV FIRMWARE_VERSION=$VERSION
 
 CMD ["node", "--enable-source-maps", "index.js"]

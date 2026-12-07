@@ -57,11 +57,43 @@ export const RFIDTagSnapshotSchema = PacketSchema.extend({
     tags: z.array(RFIDTagDataSchema)
 });
 
+/** What the GPS is doing: a fix, messages without a fix (no signal), or no messages at all. */
+export const GpsStateSchema = z.enum(['OK', 'NO_FIX', 'NO_DATA']);
+/** Whether the RFID reader is plugged in. */
+export const RfidStateSchema = z.enum(['OK', 'DISCONNECTED']);
+
+/** The software and sensors of an edge device. */
+export const DeviceStatusSchema = z.object({
+    /** The version (git commit) of the sync container, which sends the packets. */
+    firmware: z.string(),
+    /** Null when the sensors container has not answered for a while. */
+    sensors: z
+        .object({
+            firmware: z.string(),
+            gps: GpsStateSchema,
+            rfid: RfidStateSchema
+        })
+        .nullable(),
+    /** Packets waiting on the device to be uploaded. */
+    unsent: z.number().int().nonnegative(),
+    /** Seconds since the device was turned on. */
+    uptime: z.number().nonnegative()
+});
+
+/**
+ * Sent when the status changes, and every 15 minutes, so the server also knows the device is online.
+ */
+export const DeviceStatusPacketSchema = PacketSchema.extend({
+    type: z.literal('DEVICE_STATUS'),
+    ...DeviceStatusSchema.shape
+});
+
 export const PacketSchemas = z.union([
     GpsUpdatePacketSchema,
     RFIDTagEventPacketSchema,
     RFIDTagSnapshotSchema,
-    ErrorMessagePacketSchema
+    ErrorMessagePacketSchema,
+    DeviceStatusPacketSchema
 ]);
 
 export const PayloadSchema = z.object({
