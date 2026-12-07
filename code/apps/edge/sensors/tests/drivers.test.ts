@@ -9,7 +9,6 @@ import { UBLOX_SETTINGS, ubx } from '../src/drivers/ublox';
 const RMC = '$GPRMC,134349.00,A,5704.1234,N,00955.5000,E,10.0,84.4,031226,,,A*55\r\n';
 const GSA = '$GPGSA,A,3,01,02,03,04,,,,,,,,,2.00,1.20,1.60*00\r\n';
 const NO_POSITION = '$GPRMC,134349.00,V,,,,,,,031226,,,N*71\r\n';
-const GSA_2D = withChecksum('GPGSA,A,2,01,02,03,,,,,,,,,,2.00,1.20,1.60');
 const GST = withChecksum('GPGST,134349.00,2.1,3.0,2.0,45.0,3.0,4.0,5.0');
 
 function withChecksum(body: string): string {
@@ -104,12 +103,12 @@ test('GPS: sets up the module for driving each time the port opens', async () =>
     await settle();
     assert.equal(mockPort.port?.recording.toString('hex'), UBLOX_SETTINGS.toString('hex'));
     // The UBX checksum matches the published u-blox example for CFG-RATE at 5 Hz
-    assert.equal(ubx(0x06, 0x08, [0xc8, 0x00, 0x01, 0x00, 0x01, 0x00]).toString('hex'), 'b56206080600c80001000100de6a');
+    assert.equal(ubx(0x06, 0x08, Buffer.from([0xc8, 0x00, 0x01, 0x00, 0x01, 0x00])).toString('hex'), 'b56206080600c80001000100de6a');
 
     const hex = UBLOX_SETTINGS.toString('hex');
-    // CFG-NAV5: automotive, 10 degree elevation, PDOP 10.0, 50 m accuracy mask, hold below 0.8 m/s
+    // CFG-NAV5: automotive, 3D only, 10 degree elevation, PDOP 10.0, 50 m accuracy mask, hold below 0.8 m/s
     const nav5 = hex.slice(hex.indexOf('b5620624') + 12, hex.indexOf('b5620624') + 12 + 72);
-    assert.equal(nav5.slice(0, 6), '530004');
+    assert.equal(nav5.slice(0, 8), '57000402');
     assert.equal(nav5.slice(24, 26), '0a');
     assert.equal(nav5.slice(28, 32), '6400');
     assert.equal(nav5.slice(36, 40), '3200');
@@ -125,17 +124,6 @@ test('GPS: uses the error estimate from the module as the accuracy', async () =>
     say(GSA + GST + RMC);
     await settle();
     assert.equal(onReading.mock.calls[0].arguments[0].accuracy, 5);
-});
-
-test('GPS: skips 2D fixes, which see too few satellites', async () => {
-    const onTime = mock.fn();
-    const onReading = mock.fn();
-    readGps(port, onTime, onReading);
-    await open();
-    say(GSA_2D + RMC);
-    await settle();
-    assert.equal(onTime.mock.callCount(), 1);
-    assert.equal(onReading.mock.callCount(), 0);
 });
 
 test('GPS: reads a message right after a binary reply from the module', async () => {

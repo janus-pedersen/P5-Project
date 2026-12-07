@@ -15,7 +15,6 @@ const GPS_GAP = 5_000;
 const STOPPED = 1;
 // A turn of this many degrees gets its own position, so the map can follow the road around corners
 const TURN_ANGLE = 20;
-const TURN_GAP = 2_000;
 const TURN_DISTANCE = 10; // metres
 // A parked van that shows up this far away has moved while the GPS was off
 const JUMP_DISTANCE = 100; // metres
@@ -29,7 +28,6 @@ export class Tracker {
     private tags = new Map<string, { rssi: number; reads: number; lastSeen: number; fix?: Fix }>();
     private saved?: Fix;
     private nextSnapshot?: number;
-    private moving = false;
 
     /** The last position is used for tag events, also when the GPS has no signal. */
     constructor(
@@ -87,16 +85,12 @@ export class Tracker {
         if (!last) return true;
         const elapsed = Date.parse(fix.timestamp) - Date.parse(last.timestamp);
         const distance = metres(last, fix);
-        const stopped = fix.speed !== undefined && fix.speed < STOPPED;
-        if (stopped) {
-            const arrived = this.moving;
-            this.moving = false;
-            return arrived || (elapsed >= GPS_GAP && distance >= JUMP_DISTANCE);
+        if (stopped(fix)) {
+            // Saved once on arrival, and again only if it shows up far away (moved while the GPS was off)
+            return !stopped(last) || (elapsed >= GPS_GAP && distance >= JUMP_DISTANCE);
         }
-        if (fix.speed !== undefined) this.moving = true;
-        if (elapsed >= GPS_GAP && distance >= GPS_DISTANCE) return true;
         const turned = fix.heading !== undefined && last.heading !== undefined && angle(fix.heading, last.heading) >= TURN_ANGLE;
-        return turned && elapsed >= TURN_GAP && distance >= TURN_DISTANCE;
+        return (elapsed >= GPS_GAP && distance >= GPS_DISTANCE) || (turned && distance >= TURN_DISTANCE);
     }
 
     private tagEvent(event: 'ADDED' | 'REMOVED', epc: string, rssi: number, timestamp: string, gps?: Fix): void {
@@ -104,6 +98,10 @@ export class Tracker {
         if (!gps) return;
         this.save({ type: 'RFID_TAG_EVENT', timestamp, event, tag: { epc, rssi }, gps });
     }
+}
+
+function stopped(fix: Fix): boolean {
+    return fix.speed !== undefined && fix.speed < STOPPED;
 }
 
 /** The distance between two positions, which is precise enough for short distances. */
