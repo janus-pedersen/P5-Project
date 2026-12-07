@@ -111,6 +111,27 @@ test('does not add the tags from before a restart again, but removes them if the
     assert.deepEqual(events[0].gps, lastFix);
 });
 
+test('removes a tool taken out while the van was off 2 minutes after the start, before driving', () => {
+    const lastFix = { timestamp: at(-3600), coordinates: { latitude: 56, longitude: 10 } };
+    const { tracker, saved } = setup(lastFix, [
+        { epc: 'STILL_HERE', rssi: -50 },
+        { epc: 'LATE', rssi: -50 },
+        { epc: 'TAKEN', rssi: -60 }
+    ]);
+    for (const seconds of every(0, 600, 5)) {
+        tracker.add(gps(seconds));
+        tracker.add(rfid(seconds, 'STILL_HERE'));
+        if (seconds === 100) tracker.add(rfid(seconds, 'LATE'));
+    }
+
+    const events = saved('RFID_TAG_EVENT');
+    assert.deepEqual(
+        events.map(packet => [packet.event, packet.tag.epc, packet.timestamp]),
+        [['REMOVED', 'TAKEN', at(120)]]
+    );
+    assert.deepEqual(events[0].gps, lastFix);
+});
+
 test('forgets a tag that was read only once', () => {
     const { tracker, saved } = setup();
     tracker.add(gps(0));

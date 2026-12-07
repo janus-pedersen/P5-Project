@@ -19,10 +19,23 @@ const TAG_FORGET_AFTER = 60_000;
 const TAG_GONE_AFTER = 3 * 60_000;
 /** A tool can only be left behind if the van has driven away from where it was last seen. */
 const TAG_LEFT_DISTANCE = 100; // metres
+/**
+ * The Pi is turned on with the van, so a tool taken out while the van was off is missing at the start.
+ * A tag from before the start that is not read within this time is removed, without waiting to drive away.
+ */
+const TAG_MISSING_AT_START_AFTER = 2 * 60_000;
 const FIRST_SNAPSHOT_AFTER = 60_000;
 const SNAPSHOT_EVERY = 60 * 60_000;
 
-type Tag = { rssi: number; firstSeen?: number; lastSeen?: number; confirmed: boolean; fix?: Fix };
+type Tag = {
+    rssi: number;
+    firstSeen?: number;
+    lastSeen?: number;
+    confirmed: boolean;
+    /** In the van before the start, and not read since. */
+    fromBefore?: boolean;
+    fix?: Fix;
+};
 
 /** Turns the readings into packets for the server. */
 export class Tracker {
@@ -40,7 +53,7 @@ export class Tracker {
         inVan: { epc: string; rssi: number }[] = []
     ) {
         this.saved = fix;
-        for (const { epc, rssi } of inVan) this.tags.set(epc, { rssi, confirmed: true, fix });
+        for (const { epc, rssi } of inVan) this.tags.set(epc, { rssi, confirmed: true, fromBefore: true, fix });
     }
 
     add(reading: Reading): void {
@@ -59,6 +72,7 @@ export class Tracker {
         } else {
             const tag = this.tags.get(reading.epc) ?? { rssi: reading.rssi, confirmed: false };
             tag.firstSeen ??= time;
+            tag.fromBefore = false;
             tag.rssi = reading.rssi;
             tag.lastSeen = time;
             tag.fix = this.fix;
@@ -79,7 +93,8 @@ export class Tracker {
             }
             // While the van is parked, a missing tag is most likely just not read, and the position is the same anyway
             const drivenAway = !tag.fix || !this.fix || metres(tag.fix, this.fix) >= TAG_LEFT_DISTANCE;
-            if (unseen < TAG_GONE_AFTER || !drivenAway) continue;
+            const missingAtStart = tag.fromBefore && unseen >= TAG_MISSING_AT_START_AFTER;
+            if (!missingAtStart && (unseen < TAG_GONE_AFTER || !drivenAway)) continue;
             this.tags.delete(epc);
             // Uses the position where the tool was last seen, not where the van is now
             this.tagEvent('REMOVED', epc, tag.rssi, timestamp, tag.fix ?? this.fix);
