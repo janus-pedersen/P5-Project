@@ -272,3 +272,15 @@ test('enrichStyle adds fleet detail under the labels and keeps Danish names', as
     assert.notEqual(dark.water.paint['fill-color'], layers.water.paint['fill-color'], 'dark mode gets its own colours');
     assert.equal(style.layers[2].paint['fill-color'], 'grey', 'the fetched style is reused for both themes, so it must not change');
 });
+
+test('tool event dots at the same spot are pulled apart so each can be clicked', async () => {
+    const { spreadOffsets } = await loadModule('markerSpread');
+    const points = [{ x: 100, y: 100 }, { x: 100, y: 100 }, { x: 104, y: 102 }, { x: 300, y: 300 }];
+    const offsets = spreadOffsets(points, 18);
+    assert.deepEqual(offsets[3], [0, 0], 'a lone dot stays on its spot');
+    const placed = points.slice(0, 3).map((point, index) => [point.x + offsets[index][0], point.y + offsets[index][1]]);
+    for (let a = 0; a < placed.length; a++) {
+        for (let b = a + 1; b < placed.length; b++) assert.ok(Math.hypot(placed[a][0] - placed[b][0], placed[a][1] - placed[b][1]) >= 16, `dots ${a} and ${b} still overlap`);
+    }
+    assert.ok(offsets.slice(0, 3).every(([x, y]) => Math.hypot(x, y) <= 16), 'dots stay close to where they happened');
+});
