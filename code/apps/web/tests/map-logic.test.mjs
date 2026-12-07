@@ -45,12 +45,15 @@ test('route playback interpolates safely without revealing future points', async
     assert.equal(middle.interpolated, true);
     assert.ok(Math.abs(middle.position[0] - 10.005) < 1e-9);
     assert.ok(Math.abs(middle.position[1] - 56.005) < 1e-9);
-    assert.deepEqual(middle.past.at(-1), middle.position);
-    assert.deepEqual(middle.future[0], middle.position);
+    assert.deepEqual(middle.past.at(-1).at(-1), middle.position);
+    assert.deepEqual(middle.future[0][0], middle.position);
     assert.deepEqual(devicePositionAtTime({ id: 'van', points }, 6000), middle.position);
     const gap = route([points[0], { ...points[1], timestamp: 600001 }], 300000);
     assert.deepEqual(gap.position, points[0].position);
     assert.equal(gap.interpolated, false);
+    assert.deepEqual(gap.future, [], 'no line is drawn across a long silence');
+    const trips = route([points[0], { ...points[1], timestamp: 2000 }, { position: [10.05, 56.05], timestamp: 900000 }, { position: [10.06, 56.06], timestamp: 901000 }], 901000);
+    assert.equal(trips.past.length, 2, 'trips before and after a silence are separate lines');
     const duplicate = route([points[0], { position: [11, 57], timestamp: 1000 }, points[1]], 1000);
     assert.deepEqual(duplicate.position, [11, 57], 'the last fix at a duplicate timestamp wins');
     const dateline = route([{ position: [179, 0], timestamp: 0 }, { position: [-179, 0], timestamp: 10000 }], 5000);
@@ -66,10 +69,10 @@ test('playback follows the matched road between fixes', async () => {
     const middle = routeAtTime(device, 5000);
     assert.ok(Math.abs(middle.position[0] - 10.001) < 1e-6 && Math.abs(middle.position[1] - 56.001) < 1e-6, 'halfway in time is halfway along the road');
     assert.equal(middle.snapped, true);
-    assert.deepEqual(middle.past[0], [10, 56]);
-    assert.deepEqual(middle.past.at(-1), middle.position);
-    assert.deepEqual(middle.future.at(0), middle.position);
-    assert.deepEqual(middle.future.at(-1), [10.002, 56]);
+    assert.deepEqual(middle.past[0][0], [10, 56]);
+    assert.deepEqual(middle.past[0].at(-1), middle.position);
+    assert.deepEqual(middle.future[0][0], middle.position);
+    assert.deepEqual(middle.future[0].at(-1), [10.002, 56]);
     const parked = routeAtTime(device, 15000);
     assert.deepEqual(parked.position, [10.002, 56], 'a van standing still stays on the road');
     assert.ok(parked.heading > 90 && parked.heading < 180, 'it keeps facing the way it drove in');
@@ -154,7 +157,7 @@ test('matching follows roads, keeps parked vans still and rejects invented detou
     const bodies = [];
     globalThis.fetch = async (_url, init) => { bodies.push(JSON.parse(init.body)); return okReply(reply); };
     try {
-        const { matchRoute } = await loadModule('mapMatching', 'roads');
+        const { matchRoute, distance } = await loadModule('mapMatching', 'roads');
         // Two moving fixes about 125 m apart, on a road that bends between them.
         const moving = [{ position: [10, 56.00005], timestamp: 0, speed: 12 }, { position: [10.002, 56.00005], timestamp: 10000, speed: 12 }];
         reply = traceReply([[10, 56], [10.001, 56.0003], [10.002, 56]], [[10, 56], [10.002, 56]]);
@@ -173,22 +176,29 @@ test('matching follows roads, keeps parked vans still and rejects invented detou
         const far = await matchRoute('https://roads.example', moving.map(point => ({ ...point, accuracy: 5 })));
         assert.deepEqual(far.positions, [null, null]);
 
-        // Parked: slow fixes wobbling around one spot stay at the first fix and are not sent to the matcher.
+        // Parked in a yard 30 m from a road, wobbling, with one wild fix, then driving off along the road.
+        const metres = 1 / 111320;
+        const yard = [10, 56 + 30 * metres];
+        const wobble = [[0, 0], [3, -2], [-4, 1], [2, 4], [0, 150], [-3, -3], [4, 0], [-1, 2], [1, -4], [2, 1]];
         const parked = [
-            { position: [10, 56], timestamp: 0, speed: 0.2 },
-            { position: [10.0003, 56.0002], timestamp: 10000, speed: 0.5 },
-            { position: [10.0025, 56], timestamp: 20000, speed: 0.4 },
-            { position: [10.0001, 55.9998], timestamp: 30000, speed: 0.3 },
-            { position: [10.005, 56], timestamp: 40000, speed: 12 }
+            ...wobble.map(([east, north], i) => ({ position: [yard[0] + east * metres / Math.cos(56 * Math.PI / 180), yard[1] + north * metres], timestamp: i * 10000, speed: 0.3, accuracy: 5 })),
+            ...[0, 1, 2, 3, 4, 5].map(k => ({ position: [10.002 + 0.002 * k, 56 + 5 * metres], timestamp: 100000 + k * 10000, speed: 12, accuracy: 5 }))
         ];
         bodies.length = 0;
-        reply = traceReply([[10, 56], [10.005, 56]], [[10, 56], [10.005, 56]]);
+        // The matcher puts every fix it is sent onto the road along latitude 56.
+        globalThis.fetch = async (_url, init) => {
+            const body = JSON.parse(init.body);
+            bodies.push(body);
+            return okReply(traceReply([[9.99, 56], [10.03, 56]], body.shape.map(point => [point.lon, 56])));
+        };
         const stop = await matchRoute('https://roads.example', parked);
-        assert.equal(bodies[0].shape.length, 2, 'only the stop and the moving fix are matched');
-        assert.deepEqual(stop.positions.slice(1, 4), [[10, 56], [10, 56], [10, 56]], 'wobble and a single wild fix stay at the stop');
-        assert.deepEqual(stop.snapped.slice(0, 4), [false, false, false, false], 'a stopped van keeps its recorded spot');
-        assert.deepEqual(stop.paths[0], [[10, 56], [10, 56]]);
-        assert.deepEqual(stop.paths[3][0], [10, 56], 'the drive away starts at the stop');
-        assert.deepEqual(stop.paths[3].at(-1), [10.005, 56]);
+        assert.ok(bodies[0].shape.length < parked.length - 5, 'the stop is matched once, not fix by fix');
+        const spot = stop.positions[0];
+        assert.ok(spot && distance(spot, yard) < 5, 'the stop is drawn at the centre of its fixes');
+        assert.deepEqual(stop.positions.slice(0, 7), Array(7).fill(spot), 'wobble and the wild fix stay at the stop');
+        assert.equal(stop.snapped[0], false, 'a van parked in a yard is not moved onto the street');
+        assert.deepEqual(stop.paths[0], [spot, spot]);
+        assert.equal(stop.snapped.at(-1), true, 'the drive is on the road');
+        assert.deepEqual(stop.positions.at(-1), [10.012, 56]);
     } finally { globalThis.fetch = oldFetch; }
 });
