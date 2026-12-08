@@ -172,7 +172,8 @@ export function App() {
         />
         <TagsPanel
             opened={panels.panel === 'tags'} onClose={() => panels.setPanel(null)}
-            tools={catalog.tools} sessionTags={sessionTags} onCreate={() => panels.createTag('tags')}
+            tools={catalog.tools} events={catalog.events} failedIds={catalog.failedIds} time={time} loading={catalog.loading}
+            sessionTags={sessionTags} onCreate={() => panels.createTag('tags')}
         />
         <ToolCreationPanel
             opened={panels.panel === 'createTool'} onClose={() => panels.setPanel('tools')}
