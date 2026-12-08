@@ -7,3 +7,16 @@ allowBuilds:
   '@serialport/bindings-cpp': false # it ships ready-built files
   esbuild: true
   workerd: true
+
+minimumReleaseAgeExclude:
+  - '@oxlint/binding-darwin-x64@1.97.0'
+  - '@oxlint/binding-freebsd-x64@1.97.0'
+  - '@oxlint/binding-linux-ppc64-gnu@1.97.0'
+  - '@oxlint/binding-linux-riscv64-gnu@1.97.0'
+  - '@oxlint/binding-linux-riscv64-musl@1.97.0'
+  - '@oxlint/binding-linux-s390x-gnu@1.97.0'
+  - '@oxlint/binding-linux-x64-gnu@1.97.0'
+  - '@oxlint/binding-linux-x64-musl@1.97.0'
+  - '@oxlint/binding-openharmony-arm64@1.97.0'
+  - '@oxlint/binding-win32-x64-msvc@1.97.0'
+  - oxlint@1.97.0

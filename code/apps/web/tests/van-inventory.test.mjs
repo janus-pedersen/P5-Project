@@ -1,12 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import ts from 'typescript';
 
 async function loadModule(name) {
-    const source = await readFile(new URL(`../src/lib/${name}.ts`, import.meta.url), 'utf8');
-    const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-    return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+    return import(`../src/lib/${name}.ts`);
 }
 
 const { vanInventory, isInVan } = await loadModule('vanInventory');

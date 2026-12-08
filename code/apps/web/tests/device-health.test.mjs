@@ -1,11 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import ts from 'typescript';
 
-const source = await readFile(new URL('../src/lib/deviceHealth.ts', import.meta.url), 'utf8');
-const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { deviceHealth, shortVersion } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { deviceHealth, shortVersion } = await import('../src/lib/deviceHealth.ts');
 
 const NOW = Date.parse('2026-12-07T12:00:00Z');
 const status = (sensors, unsent = 0) => ({ type: 'DEVICE_STATUS', timestamp: '2026-12-07T11:55:00Z', counter: 1, firmware: 'a'.repeat(40), sensors, unsent, uptime: 3600 });
