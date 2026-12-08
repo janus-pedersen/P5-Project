@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Alert, Badge, Button, Drawer, Group, ScrollArea, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core';
-import { MapPin, Search, Wrench } from 'lucide-react';
+import { Alert, Badge, Button, Drawer, ScrollArea, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core';
+import { Search, Wrench } from 'lucide-react';
 import type { Device } from '../lib/devices';
 import { deviceHealth, shortVersion, type HealthLevel } from '../lib/deviceHealth';
 import { useSelection } from '../selection/SelectionContext';
@@ -29,9 +29,9 @@ function Health({ device }: { device: Device }) {
     </Tooltip>;
 }
 
-interface Props { opened: boolean; onClose: () => void; devices: Device[]; loading: boolean; error: string; onShow: (id: string) => void; onTools: (id: string) => void }
+interface Props { opened: boolean; onClose: () => void; devices: Device[]; loading: boolean; error: string; onTools: (id: string) => void }
 
-export function FleetPanel({ opened, onClose, devices, loading, error, onShow, onTools }: Props) {
+export function FleetPanel({ opened, onClose, devices, loading, error, onTools }: Props) {
     const [query, setQuery] = useState('');
     const { selection, setSelection } = useSelection();
     const filtered = devices.filter(device => device.id.toLowerCase().includes(query.trim().toLowerCase()));
@@ -48,7 +48,7 @@ export function FleetPanel({ opened, onClose, devices, loading, error, onShow, o
             return <SelectableRow key={device.id} selected={selected} onSelect={select}><Table.Td><Text size="sm" fw={600}>{device.id}</Text></Table.Td>
                 <Table.Td><Text size="sm" c={last ? undefined : 'dimmed'}>{last ? new Date(last.timestamp).toLocaleString() : 'No GPS fix'}</Text>{device.matchError ? <Text size="xs" c="dimmed">{device.matchError}</Text> : device.matching && <Text size="xs" c="dimmed">Matching roads…</Text>}</Table.Td>
                 <Table.Td><Firmware device={device} /></Table.Td><Table.Td><Health device={device} /></Table.Td>
-                <Table.Td onClick={event => event.stopPropagation()}><Group gap={4} wrap="nowrap"><Button size="xs" variant="subtle" leftSection={<Wrench size={14} />} onClick={() => onTools(device.id)}>Tools</Button><Button size="xs" variant="subtle" leftSection={<MapPin size={14} />} disabled={!last} onClick={() => { onClose(); onShow(device.id); }}>View on map</Button></Group></Table.Td></SelectableRow>;
+                <Table.Td onClick={event => event.stopPropagation()}><Button size="xs" variant="subtle" leftSection={<Wrench size={14} />} onClick={() => onTools(device.id)}>Tools</Button></Table.Td></SelectableRow>;
         })}</Table.Tbody></Table></ScrollArea>
         {!loading && !filtered.length && <Text c="dimmed" size="sm" mt="md">No matching vehicles.</Text>}
         {loading && <Text c="dimmed" size="sm" mt="md">Loading vehicles…</Text>}
