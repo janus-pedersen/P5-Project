@@ -15,10 +15,14 @@ interface Props { vans: Presence<Van>[]; appearMs: number; onHover: (id: string 
 
 // Grows a touch past full size before settling, so a van arriving reads as a small pop rather than a fade.
 const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
+// A second click this soon after clicking a van counts as double-clicking that van.
+const DOUBLE_CLICK_MS = 500;
 
 export const VanMarkers = memo(function VanMarkers({ vans, appearMs, onHover, onSelect, onDoubleClick }: Props) {
     const { current: map } = useMap();
     const overlay = useRef<MapLibreOverlay | null>(null);
+    const latest = useRef(vans);
+    latest.current = vans;
     useEffect(() => {
         if (!map) return;
         const control = new MapLibreOverlay({
@@ -76,7 +80,6 @@ export const VanMarkers = memo(function VanMarkers({ vans, appearMs, onHover, on
                         sizeMaxPixels: Math.max(10, pixelsPerMetre),
                         pickable: true,
                         onHover: info => onHover(info.object && !info.object.leaving ? info.object.id : null),
-                        onClick: info => { if (info.object && !info.object.leaving) onSelect(info.object.item); },
                         _lighting: 'pbr'
                     })
                 ]
@@ -88,21 +91,40 @@ export const VanMarkers = memo(function VanMarkers({ vans, appearMs, onHover, on
             map.off('zoom', update);
             cancelAnimationFrame(frame);
         };
-    }, [map, vans, appearMs, onHover, onSelect]);
-    // Double-clicking a van zooms in on it, instead of the map's usual zoom towards the pointer.
+    }, [map, vans, appearMs, onHover]);
+    // Clicking a van selects it; double-clicking (or double-tapping) zooms in on it.
+    // The first click starts gliding the van to the middle, so the second one may land where the van was:
+    // it still counts, and the map's own zoom towards the pointer is held off meanwhile.
     useEffect(() => {
         if (!map) return;
+        const instance = map.getMap();
+        let last: { id: string; at: number } | null = null;
+        let timer = 0;
         const handle = (event: MapLayerMouseEvent) => {
             const entry = overlay.current?.pickObject({ x: event.point.x, y: event.point.y, radius: 4 })?.object as Presence<Van> | undefined;
-            if (!entry || entry.leaving) return;
-            event.preventDefault();
-            onDoubleClick(entry.item);
+            const hit = entry && !entry.leaving ? entry.item : null;
+            const now = performance.now();
+            if (last && now - last.at < DOUBLE_CLICK_MS && (!hit || hit.id === last.id)) {
+                const id = last.id;
+                last = null;
+                const van = latest.current.find(item => item.id === id && !item.leaving)?.item;
+                if (van) onDoubleClick(van);
+                return;
+            }
+            last = hit ? { id: hit.id, at: now } : null;
+            if (!hit) return;
+            onSelect(hit);
+            instance.doubleClickZoom.disable();
+            clearTimeout(timer);
+            timer = window.setTimeout(() => instance.doubleClickZoom.enable(), DOUBLE_CLICK_MS);
         };
-        map.on('dblclick', handle);
+        map.on('click', handle);
         return () => {
-            map.off('dblclick', handle);
+            map.off('click', handle);
+            clearTimeout(timer);
+            instance.doubleClickZoom.enable();
         };
-    }, [map, onDoubleClick]);
+    }, [map, onSelect, onDoubleClick]);
     return null;
 }, (previous, next) => previous.onHover === next.onHover && previous.onSelect === next.onSelect && previous.onDoubleClick === next.onDoubleClick && previous.appearMs === next.appearMs && previous.vans.length === next.vans.length && previous.vans.every((entry, index) => {
     const other = next.vans[index];
