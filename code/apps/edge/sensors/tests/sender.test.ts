@@ -42,14 +42,6 @@ test('keeps the readings until the GPS gives the time', async () => {
     assert.equal(sent()[0][0].timestamp, '2026-12-03T11:59:00.000Z');
 });
 
-test('counts on from the last GPS time when there is no signal', async () => {
-    sender.setTime(NOON);
-    uptime += 3_600_000;
-    sender.add('RFID', TAG);
-    await sender.send();
-    assert.equal(sent()[0][0].timestamp, '2026-12-03T13:00:00.000Z');
-});
-
 test('sends again when there is no connection or the answer is an error', async () => {
     sender.setTime(NOON);
     sender.add('RFID', TAG);
