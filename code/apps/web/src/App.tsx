@@ -104,6 +104,12 @@ export function App() {
     const { openVan } = panels;
     // Stable, so the 3D van layer is not rebuilt on every render.
     const openVanPanel = useCallback((id: string) => { setSelection({ kind: 'vehicle', id }); openVan(id); }, [setSelection, openVan]);
+    // The van panel shows the selected van itself, so the map card and bottom chip would only repeat it.
+    const vanPanelOpen = panels.panel === 'van' && selection?.kind === 'vehicle' && selection.id === panels.vanId;
+    const closeVanPanel = () => {
+        panels.setPanel(null);
+        if (selection?.kind === 'vehicle') setSelection(null);
+    };
     const refreshAll = () => { fitPending.current = true; void refresh(); void catalog.refresh(); };
     const vehiclePositions = devices.flatMap(device => {
         const position = devicePositionAtTime(device, time);
@@ -117,10 +123,10 @@ export function App() {
         <FleetMap
             ref={map} devices={devices} time={time} dark={dark} aerial={aerial}
             toolId={selectedTool?.id} toolName={selectedTool?.name} toolEvents={selectedEvents}
-            onPitchEnd={pitch => setIs3D(pitch > 1)} onVanClick={openVanPanel}
+            onPitchEnd={pitch => setIs3D(pitch > 1)} onVanClick={openVanPanel} panelVanId={vanPanelOpen ? panels.vanId : null}
         />
         <div className="map-controls">
-            <SelectionCard tools={catalog.tools} />
+            <SelectionCard tools={catalog.tools} hidden={vanPanelOpen} />
             <MapToolbar
                 loading={loading || catalog.loading} error={[error, catalog.error].filter(Boolean).join(' ')}
                 hasVehicles={vehiclePositions.length > 0} is3D={is3D}
@@ -145,7 +151,7 @@ export function App() {
             onTools={openVanPanel}
         />
         <VanPanel
-            opened={panels.panel === 'van'} onClose={() => panels.setPanel(null)} vanId={panels.vanId}
+            opened={panels.panel === 'van'} onClose={closeVanPanel} vanId={panels.vanId}
             tools={catalog.tools} events={catalog.events} failedIds={catalog.failedIds} time={time} loading={catalog.loading}
             onChanged={catalog.refresh}
         />

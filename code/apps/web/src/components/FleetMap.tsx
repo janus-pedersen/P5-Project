@@ -29,7 +29,7 @@ const EMPTY_STYLE: StyleSpecification = { version: 8, sources: {}, layers: [] };
 // Shown inside the map's info button, next to the data credits.
 const FIX_THE_MAP = '<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Fix the map</a>';
 
-export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; dark: boolean; aerial: boolean; toolId?: string; toolName?: string; toolEvents: ToolEvent[]; onPitchEnd: (pitch: number) => void; onVanClick: (id: string) => void }>(function FleetMap({ devices, time, dark, aerial, toolId, toolName, toolEvents, onPitchEnd, onVanClick }, ref) {
+export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; dark: boolean; aerial: boolean; toolId?: string; toolName?: string; toolEvents: ToolEvent[]; onPitchEnd: (pitch: number) => void; onVanClick: (id: string) => void; panelVanId?: string | null }>(function FleetMap({ devices, time, dark, aerial, toolId, toolName, toolEvents, onPitchEnd, onVanClick, panelVanId }, ref) {
     const mapStyle = useMapStyle(dark);
     // The layer our own layers go under, known once the map has actually applied the style. Normally our anchor;
     // if our additions failed to load, the first label of the plain style, so photos never cover routes or labels.
@@ -82,7 +82,8 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
             const { position } = view;
             const point = points.at(-1);
             if (!position || !point) return null;
-            const showCard = hoveredVan === device.id || (selection?.kind === 'vehicle' && selection.id === device.id);
+            // While the van's side panel is open it already names the van, so the card only appears on hover.
+            const showCard = hoveredVan === device.id || (selection?.kind === 'vehicle' && selection.id === device.id && panelVanId !== device.id);
             return <Marker key={`info-${device.id}`} longitude={position[0]} latitude={position[1]} anchor="bottom" offset={[0, -42]} style={{ zIndex: 3 }}>
                 <Transition mounted={showCard} transition="fade-up" duration={reducedMotion ? 0 : 160}>{style => <div style={style}><VanInfoCard id={device.id} point={point} interpolated={view.interpolated} matched={view.snapped} /></div>}</Transition>
             </Marker>;
