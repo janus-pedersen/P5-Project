@@ -143,7 +143,7 @@ export function App() {
         <FleetPanel
             opened={panels.panel === 'fleet'} onClose={() => panels.setPanel(null)}
             devices={visibleDevices} loading={loading} error={error}
-            onShow={id => selectItem({ kind: 'vehicle', id })} onTools={openVanPanel}
+            onTools={openVanPanel}
         />
         <VanPanel
             opened={panels.panel === 'van'} onClose={() => panels.setPanel(null)} vanId={panels.vanId}
