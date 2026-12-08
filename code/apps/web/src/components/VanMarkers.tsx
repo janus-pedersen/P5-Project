@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react';
-import { useMap } from 'react-map-gl/maplibre';
+import { useMap, type MapLayerMouseEvent } from 'react-map-gl/maplibre';
 import { MapLibreOverlay } from '@deck.gl/maplibre';
 import { ScenegraphLayer } from '@deck.gl/mesh-layers';
 import { AmbientLight, DirectionalLight, LightingEffect } from '@deck.gl/core';
@@ -10,9 +10,9 @@ export interface Van {
     heading: number;
 }
 
-interface Props { vans: Van[]; onHover: (id: string | null) => void; onSelect: (id: string) => void }
+interface Props { vans: Van[]; onHover: (id: string | null) => void; onSelect: (van: Van) => void; onDoubleClick: (van: Van) => void }
 
-export const VanMarkers = memo(function VanMarkers({ vans, onHover, onSelect }: Props) {
+export const VanMarkers = memo(function VanMarkers({ vans, onHover, onSelect, onDoubleClick }: Props) {
     const { current: map } = useMap();
     const overlay = useRef<MapLibreOverlay | null>(null);
     useEffect(() => {
@@ -58,7 +58,7 @@ export const VanMarkers = memo(function VanMarkers({ vans, onHover, onSelect }: 
                         sizeMaxPixels: Math.max(10, pixelsPerMetre),
                         pickable: true,
                         onHover: info => onHover(info.object?.id ?? null),
-                        onClick: info => { if (info.object) onSelect(info.object.id); },
+                        onClick: info => { if (info.object) onSelect(info.object); },
                         _lighting: 'pbr'
                     })
                 ]
@@ -70,8 +70,22 @@ export const VanMarkers = memo(function VanMarkers({ vans, onHover, onSelect }: 
             map.off('zoom', update);
         };
     }, [map, vans, onHover, onSelect]);
+    // Double-clicking a van zooms in on it, instead of the map's usual zoom towards the pointer.
+    useEffect(() => {
+        if (!map) return;
+        const handle = (event: MapLayerMouseEvent) => {
+            const van = overlay.current?.pickObject({ x: event.point.x, y: event.point.y, radius: 4 })?.object as Van | undefined;
+            if (!van) return;
+            event.preventDefault();
+            onDoubleClick(van);
+        };
+        map.on('dblclick', handle);
+        return () => {
+            map.off('dblclick', handle);
+        };
+    }, [map, onDoubleClick]);
     return null;
-}, (previous, next) => previous.onHover === next.onHover && previous.onSelect === next.onSelect && previous.vans.length === next.vans.length && previous.vans.every((van, index) => {
+}, (previous, next) => previous.onHover === next.onHover && previous.onSelect === next.onSelect && previous.onDoubleClick === next.onDoubleClick && previous.vans.length === next.vans.length && previous.vans.every((van, index) => {
     const other = next.vans[index];
     return van.id === other.id && van.heading === other.heading && van.position[0] === other.position[0] && van.position[1] === other.position[1];
 }));
