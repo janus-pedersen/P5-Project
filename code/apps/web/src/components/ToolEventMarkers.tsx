@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useReducedMotion } from '@mantine/hooks';
+import { APPEAR_MS, usePresence } from '../hooks/usePresence';
 import { Marker } from 'react-map-gl/maplibre';
 import { ImageOff } from 'lucide-react';
 import { accuracyCircle } from '../lib/accuracyCircle';
@@ -13,7 +15,9 @@ export function ToolEventMarkers({ events, time, toolName }: Props) {
     const [hoveredEvent, setHoveredEvent] = useState<string | null>(null);
     const [focusedEvent, setFocusedEvent] = useState<string | null>(null);
     const visible = events.flatMap(event => event.position && event.timestamp <= time ? [{ ...event, position: event.position }] : []);
-    const offsets = useSpreadOffsets(visible.map(event => event.position));
+    // Dots pop in as the timeline reaches them and fade out when it moves back past them.
+    const shown = usePresence(visible, event => event.id, useReducedMotion() ? 0 : APPEAR_MS);
+    const offsets = useSpreadOffsets(shown.map(({ item }) => item.position));
     const accuracy = visible.flatMap(event => {
         if (!event.position || event.accuracy == null || ![hoveredEvent, focusedEvent, openEvent].includes(event.id)) return [];
         const feature = accuracyCircle(event.position, event.accuracy, event.kind === 'REMOVED' ? '#e03131' : '#2c974f');
@@ -21,11 +25,11 @@ export function ToolEventMarkers({ events, time, toolName }: Props) {
     });
     return <>
         <AccuracyOverlay id="tool-gps-accuracy" features={accuracy} />
-        {visible.map((event, index) => {
+        {shown.map(({ item: event, leaving }, index) => {
             const action = event.kind === 'REMOVED' ? 'Removed' : event.kind === 'ADDED' ? 'Added' : 'Detected';
             const tooltipId = `tool-event-${event.id}`;
             return <Marker key={event.id} longitude={event.position[0]} latitude={event.position[1]} anchor="center" offset={offsets[index]} style={{ zIndex: 4 }}>
-                <div className={`tool-event-point${openEvent === event.id ? ' tool-event-point-open' : ''}`} onMouseEnter={() => setHoveredEvent(event.id)} onMouseLeave={() => setHoveredEvent(null)}>
+                <div className={`tool-event-point ${leaving ? 'map-leave' : 'map-appear'}${openEvent === event.id && !leaving ? ' tool-event-point-open' : ''}`} onMouseEnter={() => setHoveredEvent(event.id)} onMouseLeave={() => setHoveredEvent(null)}>
                     <button type="button" className={`tool-event-dot tool-event-dot-${event.kind.toLowerCase()}`} aria-label={`${toolName ?? 'Tool'} ${action.toLowerCase()} · ${event.deviceId}`} aria-expanded={openEvent === event.id} aria-describedby={tooltipId} onFocus={() => setFocusedEvent(event.id)} onBlur={() => setFocusedEvent(null)} onClick={() => setOpenEvent(current => current === event.id ? null : event.id)} />
                     <div id={tooltipId} className="map-callout tool-event-marker" role="tooltip">
                         <span className="tool-event-image" aria-hidden="true"><ImageOff size={16} /></span>
