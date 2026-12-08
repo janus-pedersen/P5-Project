@@ -23,6 +23,12 @@ function labelsBelow(map: MaplibreMap): string | undefined {
     return map.getLayersOrder().find(id => map.getLayer(id)?.type === 'symbol');
 }
 
+// The credits sit behind the map's "i" button. MapLibre opens them at first and only closes them once the map is
+// dragged, so close them straight away; clicking the button still shows them.
+function collapseAttribution(map: MaplibreMap) {
+    map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+}
+
 // Shown for the moment it takes to fetch the real style, so the map (and its ref) exists straight away.
 const EMPTY_STYLE: StyleSpecification = { version: 8, sources: {}, layers: [] };
 
@@ -52,9 +58,9 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
         if (feature) accuracyFeatures.push(feature);
     }
     return <Map ref={ref} projection="globe" renderWorldCopies={false} initialViewState={{ longitude: 9.921, latitude: 57.0486, zoom: 16, pitch: 60, bearing: -20 }}
-        attributionControl={{ customAttribution: FIX_THE_MAP }}
+        attributionControl={{ customAttribution: FIX_THE_MAP, compact: true }}
         mapStyle={mapStyle ?? EMPTY_STYLE} style={{ width: '100%', height: '100%' }} onPitchEnd={event => onPitchEnd(event.viewState.pitch)}
-        onLoad={event => registerPoiIcons(event.target)}
+        onLoad={event => { registerPoiIcons(event.target); collapseAttribution(event.target); }}
         onStyleData={event => setBeforeId(labelsBelow(event.target))}>
         <TrackpadControls />
         {hasTiles && aerial && <Source id="aerial-world" type="raster" tileSize={256} {...WORLD_AERIAL}>
