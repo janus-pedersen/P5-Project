@@ -1,13 +1,14 @@
-import { ActionIcon, Button, Group, Menu, Paper, Progress, Slider, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Button, Group, Menu, Paper, Progress, SegmentedControl, Slider, Text, Tooltip } from '@mantine/core';
 import { Check, Gauge, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import type { TimeRange } from '../lib/timeRange';
 
-interface Props { time: number; live: boolean; timestamps: number[]; playing: boolean; speed: number; onSelect: (time: number) => void; onLive: () => void; onTogglePlayback: () => void; onSpeed: (speed: number) => void }
+interface Props { time: number; live: boolean; timestamps: number[]; playing: boolean; speed: number; range: TimeRange; onRange: (range: TimeRange) => void; onSelect: (time: number) => void; onLive: () => void; onTogglePlayback: () => void; onSpeed: (speed: number) => void }
 
 function formatTime(time: number) {
     return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' }).format(time);
 }
 
-export function TimelineControl({ time, live, timestamps, playing, speed, onSelect, onLive, onTogglePlayback, onSpeed }: Props) {
+export function TimelineControl({ time, live, timestamps, playing, speed, range, onRange, onSelect, onLive, onTogglePlayback, onSpeed }: Props) {
     const available = timestamps.filter(timestamp => timestamp <= (live ? time : Date.now()));
     const index = Math.max(0, available.findLastIndex(timestamp => timestamp <= time));
     const canScrub = available.length > 1;
@@ -29,9 +30,13 @@ export function TimelineControl({ time, live, timestamps, playing, speed, onSele
                     onChange={value => { if (value >= available.length) onLive(); else if (available[value] !== undefined) onSelect(available[value]); }}
                     label={value => value >= available.length ? 'Live' : formatTime(available[value])} />
                 </div>
-                <Text size="xs" c="dimmed" mt={4} className="playback-time">{live ? 'Live · ' : ''}{formatTime(time)}</Text>
+                <Text size="xs" c="dimmed" mt={4} className="playback-time">{live ? 'Live · ' : ''}{formatTime(time)}{!available.length && range === 'day' ? ' · Nothing in the last 24 hours' : ''}</Text>
             </div>
             <Group gap={4} wrap="nowrap">
+                <Tooltip label={range === 'day' ? 'Showing the last 24 hours' : 'Showing all history'}>
+                    <SegmentedControl aria-label="How much history to show" size="xs" radius="md" value={range} onChange={value => onRange(value as TimeRange)}
+                        data={[{ value: 'day', label: '24 h' }, { value: 'all', label: 'All' }]} />
+                </Tooltip>
                 <Menu position="bottom-end" shadow="md" withinPortal>
                     <Menu.Target><Button aria-label={`Playback speed: ${speed}×`} variant="subtle" color="gray" size="compact-sm" leftSection={<Gauge size={17} />}>{speed}×</Button></Menu.Target>
                     <Menu.Dropdown><Menu.Label>Playback speed</Menu.Label>{[1, 5, 20, 60, 300].map(value =>

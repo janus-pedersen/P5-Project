@@ -20,6 +20,7 @@ import { SelectionCard } from './components/SelectionCard';
 import { usePanelNavigation } from './hooks/usePanelNavigation';
 import { useTimelinePlayback } from './hooks/useTimelinePlayback';
 import type { GpsPoint } from './lib/devices';
+import { DAY_MS, deviceSince, eventsSince, type TimeRange } from './lib/timeRange';
 
 const AERIAL_KEY = 'map-aerial';
 function readStoredAerial() {
@@ -27,6 +28,23 @@ function readStoredAerial() {
 }
 function storeAerial(on: boolean) {
     try { localStorage.setItem(AERIAL_KEY, on ? '1' : '0'); } catch { /* Private windows can block storage; the toggle still works. */ }
+}
+const RANGE_KEY = 'timeline-range';
+function readStoredRange(): TimeRange {
+    try { return localStorage.getItem(RANGE_KEY) === 'all' ? 'all' : 'day'; } catch { return 'day'; }
+}
+function storeRange(range: TimeRange) {
+    try { localStorage.setItem(RANGE_KEY, range); } catch { /* The switch still works for this visit. */ }
+}
+
+/** The current time, moved on once a minute so the last-24-hours window slides without re-rendering every second. */
+function useMinuteClock() {
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+        return () => window.clearInterval(timer);
+    }, []);
+    return now;
 }
 
 export function App() {
@@ -39,9 +57,23 @@ export function App() {
     const [is3D, setIs3D] = useState(true);
     const [aerial, setAerial] = useState(() => readStoredAerial());
     const [sessionTags, setSessionTags] = useState<string[]>([]);
-    const timestamps = useMemo(() => [...new Set([...devices.flatMap(device => device.points.map(point => point.timestamp)), ...Object.values(catalog.events).flatMap(events => events.map(event => event.timestamp))])].sort((a, b) => a - b), [devices, catalog.events]);
+    const [range, setRange] = useState<TimeRange>(() => readStoredRange());
+    const now = useMinuteClock();
+    const rangeStart = range === 'day' ? now - DAY_MS : -Infinity;
+    // What the map and timeline show: everything, or only the last 24 hours. Panels keep the full history.
+    const mapDevices = useMemo(() => range === 'all' ? devices : devices.map(device => deviceSince(device, rangeStart)), [devices, range, rangeStart]);
+    const mapEvents = useMemo(() => range === 'all' ? catalog.events : eventsSince(catalog.events, rangeStart), [catalog.events, range, rangeStart]);
+    const timestamps = useMemo(() => [...new Set([...mapDevices.flatMap(device => device.points.map(point => point.timestamp)), ...Object.values(mapEvents).flatMap(events => events.map(event => event.timestamp))])].sort((a, b) => a - b), [mapDevices, mapEvents]);
     const playback = useTimelinePlayback(timestamps);
     const { time } = playback;
+    // Replaying a moment that has just left the window: return to live rather than show an empty map.
+    useEffect(() => {
+        if (!playback.live && time < rangeStart) playback.goLive();
+    }, [playback, time, rangeStart]);
+    function changeRange(next: TimeRange) {
+        setRange(next);
+        storeRange(next);
+    }
     const lastFitHistory = useRef('');
     // Only the first load and the refresh button move the camera; background updates leave it where the user put it.
     const fitPending = useRef(true);
@@ -57,17 +89,19 @@ export function App() {
         lastFitSources.current = devices.map(device => ({ id: device.id, points: device.points }));
         const points = devices.flatMap(device => device.points);
         if (points.length && !selection && fitPending.current) {
+            // Frame what the map shows, unless nothing falls inside the last 24 hours.
+            const shown = points.filter(point => point.timestamp >= rangeStart);
             // Matching updates must not repeatedly move the camera after initial loading.
             const history = JSON.stringify(devices.map(device => [device.id, device.points.map(point => [point.timestamp, ...point.position])]));
             if (history === lastFitHistory.current) return;
             lastFitHistory.current = history;
             fitPending.current = false;
-            const bounds = boundsForPositions(points.map(point => point.position));
+            const bounds = boundsForPositions((shown.length ? shown : points).map(point => point.position));
             if (bounds) map.current?.fitBounds(bounds, { padding: 120, maxZoom: 16, duration: 800 });
         }
     }, [devices]);
     const selectedTool = selection?.kind === 'tool' ? catalog.tools.find(tool => tool.id === selection.id) : selection?.kind === 'tag' ? catalog.tools.find(tool => tool.epc === selection.id) : undefined;
-    const selectedEvents = selectedTool ? catalog.events[selectedTool.id] ?? [] : [];
+    const selectedEvents = selectedTool ? mapEvents[selectedTool.id] ?? [] : [];
     useEffect(() => {
         if (selectionFocus.current.selection !== selection) selectionFocus.current = { selection, focused: false };
         if (!selection || selectionFocus.current.focused) return;
@@ -111,7 +145,7 @@ export function App() {
         if (selection?.kind === 'vehicle') setSelection(null);
     };
     const refreshAll = () => { fitPending.current = true; void refresh(); void catalog.refresh(); };
-    const vehiclePositions = devices.flatMap(device => {
+    const vehiclePositions = mapDevices.flatMap(device => {
         const position = devicePositionAtTime(device, time);
         return position ? [position] : [];
     });
@@ -121,7 +155,7 @@ export function App() {
     };
     return <>
         <FleetMap
-            ref={map} devices={devices} time={time} dark={dark} aerial={aerial}
+            ref={map} devices={mapDevices} time={time} dark={dark} aerial={aerial}
             toolId={selectedTool?.id} toolName={selectedTool?.name} toolEvents={selectedEvents}
             onPitchEnd={pitch => setIs3D(pitch > 1)} onVanClick={openVanPanel} panelVanId={vanPanelOpen ? panels.vanId : null}
         />
@@ -190,6 +224,7 @@ export function App() {
         />
         <TimelineControl
             time={time} live={playback.live} timestamps={timestamps} playing={playback.playing} speed={playback.speed}
+            range={range} onRange={changeRange}
             onSelect={playback.select} onLive={playback.goLive} onTogglePlayback={playback.togglePlayback} onSpeed={playback.setSpeed}
         />
     </>;
