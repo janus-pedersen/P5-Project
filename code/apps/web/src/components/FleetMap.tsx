@@ -41,7 +41,7 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
     // if our additions failed to load, the first label of the plain style, so photos never cover routes or labels.
     const [beforeId, setBeforeId] = useState<string | undefined>(undefined);
     const hasTiles = beforeId !== undefined;
-    const { selection } = useSelection();
+    const { selection, setSelection } = useSelection();
     const reducedMotion = useReducedMotion();
     const [hoveredVan, setHoveredVan] = useState<string | null>(null);
     const routes = devices.map(device => {
@@ -89,9 +89,10 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
             const point = points.at(-1);
             if (!position || !point) return null;
             // While the van's side panel is open it already names the van, so the card only appears on hover.
-            const showCard = hoveredVan === device.id || (selection?.kind === 'vehicle' && selection.id === device.id && panelVanId !== device.id);
+            const selected = selection?.kind === 'vehicle' && selection.id === device.id;
+            const showCard = hoveredVan === device.id || (selected && panelVanId !== device.id);
             return <Marker key={`info-${device.id}`} longitude={position[0]} latitude={position[1]} anchor="bottom" offset={[0, -42]} style={{ zIndex: 3 }}>
-                <Transition mounted={showCard} transition="fade-up" duration={reducedMotion ? 0 : 160}>{style => <div style={style}><VanInfoCard id={device.id} point={point} interpolated={view.interpolated} matched={view.snapped} /></div>}</Transition>
+                <Transition mounted={showCard} transition="fade-up" duration={reducedMotion ? 0 : 160}>{style => <div style={style}><VanInfoCard id={device.id} point={point} interpolated={view.interpolated} matched={view.snapped} onClose={selected ? () => setSelection(null) : undefined} /></div>}</Transition>
             </Marker>;
         })}
     </Map>;

@@ -1,13 +1,16 @@
-import { Group, Text } from '@mantine/core';
-import { Gauge, MapPin } from 'lucide-react';
+import { ActionIcon, Group, Text } from '@mantine/core';
+import { Gauge, MapPin, X } from 'lucide-react';
 import type { GpsPoint } from '../lib/devices';
 
-interface Props { id: string; point: GpsPoint; interpolated: boolean; matched: boolean }
+interface Props { id: string; point: GpsPoint; interpolated: boolean; matched: boolean; onClose?: () => void }
 
-export function VanInfoCard({ id, point, interpolated, matched }: Props) {
+export function VanInfoCard({ id, point, interpolated, matched, onClose }: Props) {
     const fixTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(point.timestamp);
     return <div className="map-callout van-info-card">
-        <Text fw={700} size="sm" truncate>{id}</Text>
+        <Group gap={4} wrap="nowrap" justify="space-between">
+            <Text fw={700} size="sm" truncate>{id}</Text>
+            {onClose && <ActionIcon className="map-callout-close" variant="subtle" color="gray" size="sm" mr={-6} aria-label="Deselect" onClick={onClose}><X size={14} /></ActionIcon>}
+        </Group>
         <Text size="xs" c="dimmed">{interpolated ? 'Estimated position' : matched ? 'Road-matched position' : 'Last recorded position'}</Text>
         <Text size="xs" c="dimmed">GPS fix · {fixTime}</Text>
         {(point.speed != null || point.accuracy != null) && <Group gap="sm" mt={4} wrap="nowrap">
