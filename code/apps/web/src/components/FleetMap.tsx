@@ -26,6 +26,23 @@ function collapseAttribution(map: MaplibreMap) {
 // Shown for the moment it takes to fetch the real style, so the map (and its ref) exists straight away.
 const EMPTY_STYLE: StyleSpecification = { version: 8, sources: {}, layers: [] };
 
+// Where the map opens: where it was last left, so the first tiles drawn are the ones you will look at, rather than
+// a fixed spot the camera then jumps away from.
+const VIEW_KEY = 'map-view';
+const DEFAULT_VIEW = { longitude: 9.921, latitude: 57.0486, zoom: 16, pitch: 60, bearing: -20 };
+type View = typeof DEFAULT_VIEW;
+function readStoredView(): View {
+    try {
+        const view = JSON.parse(localStorage.getItem(VIEW_KEY) ?? 'null') as Partial<View> | null;
+        return view && Object.keys(DEFAULT_VIEW).every(key => Number.isFinite(view[key as keyof View])) ? view as View : DEFAULT_VIEW;
+    } catch { return DEFAULT_VIEW; }
+}
+function storeView(map: MaplibreMap) {
+    const { lng, lat } = map.getCenter();
+    const view: View = { longitude: lng, latitude: lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+    try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* Private windows can block storage; the map opens at the default spot. */ }
+}
+
 // Shown inside the map's info button, next to the data credits.
 const FIX_THE_MAP = '<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Fix the map</a>';
 
@@ -63,7 +80,9 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
         if (feature) accuracyFeatures.push(feature);
     }
     // Tilting past 60° (the most MapLibre allows by default) brings the horizon and sky into view.
-    return <Map ref={ref} projection="globe" renderWorldCopies={false} maxPitch={80} initialViewState={{ longitude: 9.921, latitude: 57.0486, zoom: 16, pitch: 60, bearing: -20 }}
+    const [initialView] = useState(readStoredView);
+    // `reuseMaps` keeps the map, with its style and tiles, when you leave the page, so coming back shows it at once.
+    return <Map ref={ref} reuseMaps projection="globe" renderWorldCopies={false} maxPitch={80} initialViewState={initialView} onMoveEnd={event => storeView(event.target)}
         attributionControl={{ customAttribution: FIX_THE_MAP, compact: true }}
         mapStyle={mapStyle ?? EMPTY_STYLE} style={{ width: '100%', height: '100%' }} onPitchEnd={event => onPitchEnd(event.viewState.pitch)}
         onLoad={event => { registerPoiIcons(event.target); collapseAttribution(event.target); onReady?.(); }}>
