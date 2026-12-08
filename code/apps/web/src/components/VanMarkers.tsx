@@ -3,6 +3,7 @@ import { useMap, type MapLayerMouseEvent } from 'react-map-gl/maplibre';
 import { MapLibreOverlay } from '@deck.gl/maplibre';
 import { ScenegraphLayer } from '@deck.gl/mesh-layers';
 import { AmbientLight, DirectionalLight, LightingEffect } from '@deck.gl/core';
+import { presenceAmount, presenceProgress, type Presence } from '../hooks/usePresence';
 
 export interface Van {
     id: string;
@@ -10,9 +11,12 @@ export interface Van {
     heading: number;
 }
 
-interface Props { vans: Van[]; onHover: (id: string | null) => void; onSelect: (van: Van) => void; onDoubleClick: (van: Van) => void }
+interface Props { vans: Presence<Van>[]; appearMs: number; onHover: (id: string | null) => void; onSelect: (van: Van) => void; onDoubleClick: (van: Van) => void }
 
-export const VanMarkers = memo(function VanMarkers({ vans, onHover, onSelect, onDoubleClick }: Props) {
+// Grows a touch past full size before settling, so a van arriving reads as a small pop rather than a fade.
+const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
+
+export const VanMarkers = memo(function VanMarkers({ vans, appearMs, onHover, onSelect, onDoubleClick }: Props) {
     const { current: map } = useMap();
     const overlay = useRef<MapLibreOverlay | null>(null);
     useEffect(() => {
@@ -36,10 +40,20 @@ export const VanMarkers = memo(function VanMarkers({ vans, onHover, onSelect, on
     }, [map]);
     useEffect(() => {
         if (!map) return;
+        let frame = 0;
         const update = () => {
+            frame = 0;
+            const now = performance.now();
+            // While a van is appearing or leaving, redraw every frame until it has settled.
+            if (vans.some(van => presenceProgress(van, now, appearMs) < 1)) frame = requestAnimationFrame(update);
+            const scale = (van: Presence<Van>) => {
+                const t = presenceProgress(van, now, appearMs);
+                const size = van.leaving ? (1 - t) ** 2 : easeOutBack(t);
+                return [size, size, size] as [number, number, number];
+            };
             // Scenegraph pixel limits apply per model unit (one metre here).
             // Never cap below the projected physical size, even at high zoom.
-            const pixelsPerMetre = vans.reduce((max, van) => {
+            const pixelsPerMetre = vans.reduce((max, { item: van }) => {
                 const latitude = (Math.min(85, Math.abs(van.position[1])) * Math.PI) / 180;
                 return Math.max(
                     max,
@@ -48,17 +62,21 @@ export const VanMarkers = memo(function VanMarkers({ vans, onHover, onSelect, on
             }, 0);
             overlay.current?.setProps({
                 layers: [
-                    new ScenegraphLayer<Van>({
+                    new ScenegraphLayer<Presence<Van>>({
                         id: 'vans',
                         data: vans,
                         scenegraph: '/models/delivery.glb',
-                        getPosition: d => d.position,
-                        getOrientation: d => [0, 180 - d.heading, 90],
+                        getPosition: d => d.item.position,
+                        getOrientation: d => [0, 180 - d.item.heading, 90],
+                        // Even at its smallest a van is drawn a few pixels wide, so it also fades in and out.
+                        getScale: scale,
+                        getColor: d => [255, 255, 255, Math.round(255 * presenceAmount(d, now, appearMs))],
+                        updateTriggers: { getScale: now, getColor: now },
                         sizeMinPixels: 6,
                         sizeMaxPixels: Math.max(10, pixelsPerMetre),
                         pickable: true,
-                        onHover: info => onHover(info.object?.id ?? null),
-                        onClick: info => { if (info.object) onSelect(info.object); },
+                        onHover: info => onHover(info.object && !info.object.leaving ? info.object.id : null),
+                        onClick: info => { if (info.object && !info.object.leaving) onSelect(info.object.item); },
                         _lighting: 'pbr'
                     })
                 ]
@@ -68,16 +86,17 @@ export const VanMarkers = memo(function VanMarkers({ vans, onHover, onSelect, on
         map.on('zoom', update);
         return () => {
             map.off('zoom', update);
+            cancelAnimationFrame(frame);
         };
-    }, [map, vans, onHover, onSelect]);
+    }, [map, vans, appearMs, onHover, onSelect]);
     // Double-clicking a van zooms in on it, instead of the map's usual zoom towards the pointer.
     useEffect(() => {
         if (!map) return;
         const handle = (event: MapLayerMouseEvent) => {
-            const van = overlay.current?.pickObject({ x: event.point.x, y: event.point.y, radius: 4 })?.object as Van | undefined;
-            if (!van) return;
+            const entry = overlay.current?.pickObject({ x: event.point.x, y: event.point.y, radius: 4 })?.object as Presence<Van> | undefined;
+            if (!entry || entry.leaving) return;
             event.preventDefault();
-            onDoubleClick(van);
+            onDoubleClick(entry.item);
         };
         map.on('dblclick', handle);
         return () => {
@@ -85,7 +104,8 @@ export const VanMarkers = memo(function VanMarkers({ vans, onHover, onSelect, on
         };
     }, [map, onDoubleClick]);
     return null;
-}, (previous, next) => previous.onHover === next.onHover && previous.onSelect === next.onSelect && previous.onDoubleClick === next.onDoubleClick && previous.vans.length === next.vans.length && previous.vans.every((van, index) => {
+}, (previous, next) => previous.onHover === next.onHover && previous.onSelect === next.onSelect && previous.onDoubleClick === next.onDoubleClick && previous.appearMs === next.appearMs && previous.vans.length === next.vans.length && previous.vans.every((entry, index) => {
     const other = next.vans[index];
-    return van.id === other.id && van.heading === other.heading && van.position[0] === other.position[0] && van.position[1] === other.position[1];
+    const [van, otherVan] = [entry.item, other.item];
+    return entry.id === other.id && entry.leaving === other.leaving && entry.since === other.since && van.heading === otherVan.heading && van.position[0] === otherVan.position[0] && van.position[1] === otherVan.position[1];
 }));

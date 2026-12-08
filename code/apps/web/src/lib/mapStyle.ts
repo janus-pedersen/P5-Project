@@ -58,8 +58,8 @@ export const palettes: Record<'light' | 'dark', Palette> = {
     }
 };
 
-// Place names are hidden from this zoom in, which is street level.
-const PLACE_MAX_ZOOM = 16;
+// Place names start fading out at this zoom and are gone by street level (zoom 16).
+const PLACE_MAX_ZOOM = 15.5;
 
 const paint = (layer: LayerSpecification, values: Record<string, unknown>) => ({ ...layer, paint: { ...layer.paint, ...values } }) as LayerSpecification;
 
@@ -89,7 +89,7 @@ function recolour(layer: LayerSpecification, c: Palette): LayerSpecification {
     if (id.startsWith('boundary')) return paint(layer, { 'line-color': c.boundary });
     if (id.startsWith('highway-name')) return paint(layer, { 'text-color': c.street, 'text-halo-color': c.halo, 'text-halo-width': 1.6, 'text-halo-blur': 0 });
     // Route numbers help when zoomed out, but at street level they are clutter.
-    if (id.startsWith('highway-shield') || id === 'road_shield_us') return { ...layer, maxzoom: 14 };
+    if (id.startsWith('highway-shield') || id === 'road_shield_us') return { ...layer, maxzoom: 13.5 };
     // Water names are smaller and halo-less, so they read as part of the water rather than another label.
     if (id.startsWith('water') && layer.type === 'symbol') return { ...paint(layer, { 'text-color': c.waterLabel, 'text-halo-width': 0 }), layout: { ...layer.layout, 'text-size': ['interpolate', ['linear'], ['zoom'], 0, 10, 8, 12] } } as LayerSpecification;
     // Town and neighbourhood names place you when zoomed out; at street level the street names do that job,
@@ -167,6 +167,47 @@ function widenRoads(layers: LayerSpecification[]): LayerSpecification[] {
         const inner = layer.id.endsWith('_casing') ? curves.get(layer.id.replace(/_casing$/, '_inner')) ?? curves.get(layer.id.replace(/_casing$/, '')) : undefined;
         return paint(layer, { 'line-width': realWidth(curve, inner) });
     });
+}
+
+// How many zoom levels a layer takes to fade in after its minzoom, or out before its maxzoom.
+const EDGE_FADE = 0.5;
+const OPACITY: Partial<Record<LayerSpecification['type'], string[]>> = {
+    fill: ['fill-opacity'], line: ['line-opacity'], symbol: ['text-opacity', 'icon-opacity'], 'fill-extrusion': ['fill-extrusion-opacity'],
+    raster: ['raster-opacity'], circle: ['circle-opacity'], heatmap: ['heatmap-opacity'], hillshade: []
+};
+
+/**
+ * Fades a layer in over half a zoom level from its minzoom, and out over half a level past its maxzoom (which is moved
+ * out by as much). Without this, rail, one-way arrows, street names and the rest pop in and out of existence the moment
+ * the zoom crosses their limit. Fading out past the limit, rather than before it, lets a layer that hands over to
+ * another at that zoom (zoomed-out "subtle" roads to full roads) cross-fade with it instead of both dipping at once.
+ */
+function fadeAtZoomEdges(layer: LayerSpecification): LayerSpecification {
+    const properties = OPACITY[layer.type];
+    const low = layer.minzoom && layer.minzoom > 0 ? layer.minzoom : undefined;
+    const high = layer.maxzoom !== undefined && layer.maxzoom <= MAX_MAP_ZOOM ? layer.maxzoom : undefined;
+    if (!properties?.length || (low === undefined && high === undefined)) return layer;
+    const width = Math.min(EDGE_FADE, ((high ?? Infinity) - (low ?? -Infinity)) / 2);
+    const end = high === undefined ? undefined : high + width;
+    const fade = (zoom: number) => Math.max(0, Math.min(1, low === undefined ? 1 : (zoom - low) / width, end === undefined ? 1 : (end - zoom) / width));
+    const edges = [...(low === undefined ? [] : [low, low + width]), ...(high === undefined || end === undefined ? [] : [high, end])];
+    const values: Record<string, unknown> = {};
+    for (const property of properties) {
+        const current = (layer.paint as Record<string, unknown> | undefined)?.[property] ?? 1;
+        const curve = typeof current === 'number' ? { first: 0, at: () => current } : zoomCurve(current);
+        let stops: (number | ExpressionSpecification)[];
+        if (curve) {
+            // The layer's own zoom fade, if any, times the edge fade, sampled at every point where either one bends.
+            const own = Array.isArray(current) ? (current as unknown[]).slice(3).filter((_, i) => i % 2 === 0) as number[] : [];
+            const zooms = [...new Set([...edges, ...own])].filter(zoom => (low === undefined || zoom >= low) && (end === undefined || zoom <= end)).sort((a, b) => a - b);
+            stops = zooms.flatMap(zoom => [zoom, Math.round(curve.at(zoom) * fade(zoom) * 1000) / 1000]);
+        } else if (!JSON.stringify(current).includes('"zoom"') && Array.isArray(current)) {
+            // A data-driven opacity: shown as is between the fades.
+            stops = edges.flatMap(zoom => [zoom, fade(zoom) === 1 ? current as ExpressionSpecification : 0]);
+        } else continue; // A zoom expression we can't safely combine with: left as it is.
+        values[property] = ['interpolate', ['linear'], ['zoom'], ...stops];
+    }
+    return { ...paint(layer, values), ...(end === undefined ? {} : { maxzoom: end }) } as LayerSpecification;
 }
 
 // Danish streets read better in Danish: the upstream styles prefer English names.
@@ -305,6 +346,6 @@ export function enrichStyle(style: StyleSpecification, dark: boolean, aerial = f
             anchor,
             ...symbols,
             ...labels
-        ])
+        ]).map(fadeAtZoomEdges)
     };
 }

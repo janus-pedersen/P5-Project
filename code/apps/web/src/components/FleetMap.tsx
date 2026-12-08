@@ -14,6 +14,7 @@ import { AccuracyOverlay } from './AccuracyOverlay';
 import { ToolEventMarkers } from './ToolEventMarkers';
 import type { Map as MaplibreMap, StyleSpecification } from 'maplibre-gl';
 import { useMapStyle } from '../hooks/useMapStyle';
+import { APPEAR_MS, usePresence } from '../hooks/usePresence';
 import { registerPoiIcons } from '../lib/mapIcons';
 
 // The credits sit behind the map's "i" button. MapLibre opens them at first and only closes them once the map is
@@ -50,7 +51,10 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
         const points = device.points.filter(point => point.timestamp <= time);
         return { device, view, points };
     });
+    const appearMs = reducedMotion ? 0 : APPEAR_MS;
     const vans = routes.flatMap(({ device, view, points }) => view.position ? [{ id: device.id, position: view.position, heading: view.heading ?? lastHeading(points) }] : []);
+    // Vans that just appeared grow in, and vans that are gone (out of the time window, say) fade out.
+    const vanPresence = usePresence(vans, van => van.id, appearMs);
     const accuracyFeatures: AccuracyFeature[] = [];
     for (const { device, points } of routes) {
         const point = points.at(-1);
@@ -76,10 +80,10 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
             </Source>;
         })}
         {/* A soft glow in the van's colour under each van, so vans are easy to find when zoomed out and the model is tiny. */}
-        {vans.map(van => <Marker key={`glow-${van.id}`} longitude={van.position[0]} latitude={van.position[1]} pitchAlignment="map" rotationAlignment="map" style={{ pointerEvents: 'none' }}>
-            <div className="van-glow" style={{ '--van-color': deviceColor(van.id) } as CSSProperties} />
+        {vanPresence.map(({ id, item: van, leaving }) => <Marker key={`glow-${id}`} longitude={van.position[0]} latitude={van.position[1]} pitchAlignment="map" rotationAlignment="map" style={{ pointerEvents: 'none' }}>
+            <div className={`van-glow ${leaving ? 'map-leave' : 'map-appear'}`} style={{ '--van-color': deviceColor(id) } as CSSProperties} />
         </Marker>)}
-        <VanMarkers vans={vans} onHover={setHoveredVan} onSelect={onVanClick} onDoubleClick={onVanDoubleClick} />
+        <VanMarkers vans={vanPresence} appearMs={appearMs} onHover={setHoveredVan} onSelect={onVanClick} onDoubleClick={onVanDoubleClick} />
         {routes.map(({ device, view, points }) => {
             const { position } = view;
             const point = points.at(-1);
