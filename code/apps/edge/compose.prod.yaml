@@ -17,7 +17,7 @@ services:
     volumes:
       - /etc/rfidtool/certs:/etc/rfidtool/certs:ro
     environment:
-      SERVER_URL: https://rfidtool.app/api/device/data
+      SERVER_URL: https://rfidtool.app/device/data
       CERTS_DIR: /etc/rfidtool/certs
 
   # Keeps the two services above updated with the latest images
