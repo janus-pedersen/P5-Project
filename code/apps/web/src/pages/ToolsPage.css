@@ -24,7 +24,7 @@
 .tools-table .mantine-Table-th { font-size: var(--mantine-font-size-xs); color: var(--mantine-color-dimmed); white-space: nowrap; }
 .tools-table .mantine-Table-td { vertical-align: middle; white-space: nowrap; }
 .tools-name { min-width: 0; flex: 1; }
-.tools-name-line { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.tools-name-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tools-name-text { flex: 0 1 auto; min-width: 4em; }
 .tools-tag { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .tools-tag svg { flex: none; }
