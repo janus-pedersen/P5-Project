@@ -307,6 +307,27 @@ test('enrichStyle adds fleet detail under the labels and keeps Danish names', as
     const dark = Object.fromEntries(enrichStyle(style, true).layers.map(layer => [layer.id, layer]));
     assert.notEqual(dark.water.paint['fill-color'], layers.water.paint['fill-color'], 'dark mode gets its own colours');
     assert.equal(style.layers[2].paint['fill-color'], 'grey', 'the fetched style is reused for both themes, so it must not change');
+    const shown = (layers, id) => layers.find(layer => layer.id === id).layout.visibility === 'visible';
+    const street = enrichStyle(style, false, false);
+    const photo = enrichStyle(style, true, true);
+    for (const id of ['aerial-world', 'aerial-denmark', '3d-buildings']) assert.ok(street.layers.findIndex(layer => layer.id === id) < anchor, `${id} stays under the labels`);
+    assert.ok(shown(street.layers, '3d-buildings') && !shown(street.layers, 'aerial-denmark'), 'the street map has 3D buildings and no photo');
+    assert.ok(!shown(photo.layers, '3d-buildings') && shown(photo.layers, 'aerial-denmark'), 'the photo replaces the 3D buildings');
+    assert.ok(photo.sources['aerial-denmark'] && photo.sources['aerial-world'], 'both photo sources are in the style');
+    assert.notEqual(street.sky['sky-color'], photo.sky['sky-color'], 'the sky follows the theme');
+    assert.ok(street.light && street.transition.duration > 0, 'buildings are lit and theme changes fade');
+});
+
+test('place names step aside at street level and water names stay quiet', async () => {
+    const { enrichStyle } = await loadModule('mapStyle');
+    const label = (id, sourceLayer) => ({ id, type: 'symbol', source: 'openmaptiles', 'source-layer': sourceLayer, layout: { 'text-field': ['get', 'name'], 'text-size': 14 }, paint: {} });
+    const style = { version: 8, sources: {}, layers: [label('label_city', 'place'), label('label_other', 'place'), label('label_country_1', 'place'), label('water_name_line_label', 'water_name')] };
+    const layers = Object.fromEntries(enrichStyle(style, false).layers.map(layer => [layer.id, layer]));
+    assert.equal(layers.label_city.maxzoom, 16);
+    assert.equal(layers.label_other.maxzoom, 16);
+    assert.equal(layers.label_country_1.maxzoom, undefined, 'country names are only seen zoomed out anyway');
+    assert.equal(layers.water_name_line_label.paint['text-halo-width'], 0);
+    assert.notEqual(layers.water_name_line_label.layout['text-size'], 14, 'water names are smaller');
 });
 
 test('up close, roads are drawn at their real width so lane-following tracks land on them', async () => {

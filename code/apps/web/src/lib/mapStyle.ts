@@ -1,7 +1,7 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 
-// Our own layers (aerial photo, 3D buildings) are inserted just before this hidden layer,
-// so they sit above roads and land but below every label.
+// Our own layers (aerial photo, 3D buildings) sit just before this hidden layer,
+// so they are above roads and land but below every label.
 export const LABELS_ANCHOR = 'labels-anchor';
 
 // Both themes are drawn from OpenFreeMap's positron layers and recoloured here: the upstream
@@ -29,10 +29,11 @@ export const POI_ICON = { fuel: 'poi-fuel', charging: 'poi-charging', merchant: 
 
 export interface Palette {
     land: string; residential: string; water: string; waterLine: string; waterLabel: string; park: string; wood: string; industrial: string;
-    building: string; buildingOutline: string; extrusion: string;
+    building: string; buildingOutline: string; extrusion: string; extrusionTall: string;
     motorway: string; motorwayCasing: string; major: string; majorCasing: string; minor: string; minorCasing: string; path: string;
     rail: string; railDash: string; aeroway: string; boundary: string;
-    street: string; place: string; halo: string; housenumber: string; poiLabel: string;
+    street: string; place: string; neighbourhood: string; halo: string; housenumber: string; poiLabel: string;
+    sky: string; horizon: string; sunlight: string;
 }
 
 // Light follows CARTO Voyager and Google Maps: warm off-white land, white streets, soft green and blue.
@@ -41,19 +42,24 @@ export interface Palette {
 export const palettes: Record<'light' | 'dark', Palette> = {
     light: {
         land: '#f5f3ee', residential: '#f1eee8', water: '#b9d6e3', waterLine: '#a9cbdb', waterLabel: '#5a87a0', park: '#d6e8cc', wood: '#cde2c1', industrial: '#ece8ef',
-        building: '#e6e1d9', buildingOutline: '#d9d2c7', extrusion: '#dfd9cf',
+        building: '#e6e1d9', buildingOutline: '#d9d2c7', extrusion: '#e3ddd3', extrusionTall: '#e9e6e1',
         motorway: '#f7d68f', motorwayCasing: '#e3ba6a', major: '#ffffff', majorCasing: '#dad4c9', minor: '#ffffff', minorCasing: '#e3ded4', path: '#e4dfd5',
         rail: '#cdc8bf', railDash: '#f5f3ee', aeroway: '#e8e5df', boundary: '#b8b2c8',
-        street: '#5f6672', place: '#39424e', halo: '#ffffff', housenumber: '#8d8a84', poiLabel: '#5f6672'
+        street: '#5f6672', place: '#39424e', neighbourhood: '#7d838c', halo: '#ffffff', housenumber: '#8d8a84', poiLabel: '#5f6672',
+        sky: '#a9cbe6', horizon: '#eef2f3', sunlight: '#fffcf7'
     },
     dark: {
         land: '#232a34', residential: '#242b36', water: '#16212e', waterLine: '#1b2938', waterLabel: '#6a88a4', park: '#25352b', wood: '#223127', industrial: '#282d37',
-        building: '#2c333e', buildingOutline: '#343c48', extrusion: '#3a4350',
+        building: '#2c333e', buildingOutline: '#343c48', extrusion: '#3e4756', extrusionTall: '#4a5466',
         motorway: '#86765a', motorwayCasing: '#1a2029', major: '#556071', majorCasing: '#1b212a', minor: '#3d4653', minorCasing: '#1d232c', path: '#343c48',
         rail: '#46505d', railDash: '#232a34', aeroway: '#2b323d', boundary: '#4f5768',
-        street: '#aab3c0', place: '#e2e7ee', halo: '#232a34', housenumber: '#7e8794', poiLabel: '#b7c0cc'
+        street: '#aab3c0', place: '#e2e7ee', neighbourhood: '#8b95a3', halo: '#232a34', housenumber: '#7e8794', poiLabel: '#b7c0cc',
+        sky: '#0e151f', horizon: '#34404f', sunlight: '#c9d6ea'
     }
 };
+
+// Place names are hidden from this zoom in, which is street level.
+const PLACE_MAX_ZOOM = 16;
 
 const paint = (layer: LayerSpecification, values: Record<string, unknown>) => ({ ...layer, paint: { ...layer.paint, ...values } }) as LayerSpecification;
 
@@ -84,7 +90,12 @@ function recolour(layer: LayerSpecification, c: Palette): LayerSpecification {
     if (id.startsWith('highway-name')) return paint(layer, { 'text-color': c.street, 'text-halo-color': c.halo, 'text-halo-width': 1.6, 'text-halo-blur': 0 });
     // Route numbers help when zoomed out, but at street level they are clutter.
     if (id.startsWith('highway-shield') || id === 'road_shield_us') return { ...layer, maxzoom: 14 };
-    if (id.startsWith('water') && layer.type === 'symbol') return paint(layer, { 'text-color': c.waterLabel, 'text-halo-color': c.water, 'text-halo-width': 1 });
+    // Water names are smaller and halo-less, so they read as part of the water rather than another label.
+    if (id.startsWith('water') && layer.type === 'symbol') return { ...paint(layer, { 'text-color': c.waterLabel, 'text-halo-width': 0 }), layout: { ...layer.layout, 'text-size': ['interpolate', ['linear'], ['zoom'], 0, 10, 8, 12] } } as LayerSpecification;
+    // Town and neighbourhood names place you when zoomed out; at street level the street names do that job,
+    // and a big "Aalborg" in the middle of the streets only gets in the way of the vans.
+    if (id === 'label_other') return { ...paint(layer, { 'text-color': c.neighbourhood, 'text-halo-color': c.halo, 'text-halo-width': 1.4, 'text-halo-blur': 0 }), maxzoom: PLACE_MAX_ZOOM } as LayerSpecification;
+    if (/^label_(city|town|village)/.test(id)) return { ...paint(layer, { 'text-color': c.place, 'text-halo-color': c.halo, 'text-halo-width': 1.6 }), maxzoom: PLACE_MAX_ZOOM } as LayerSpecification;
     if (id.startsWith('label_') || id === 'airport') return paint(layer, { 'text-color': c.place, 'text-halo-color': c.halo, 'text-halo-width': 1.6 });
     return layer;
 }
@@ -223,8 +234,34 @@ function addedLayers(c: Palette): [LayerSpecification, LayerSpecification, ...La
     ];
 }
 
-/** Turns OpenFreeMap's positron style into our fleet map style, in light or dark colours. */
-export function enrichStyle(style: StyleSpecification, dark: boolean): StyleSpecification {
+/**
+ * The aerial photos and 3D buildings. They are part of the style, rather than added by the map component, so that
+ * switching theme fades their colours along with the rest of the map instead of removing and re-adding them.
+ * The photo already shows roofs, and extruded blocks on top of it look wrong, so only one of the two is shown.
+ */
+function overlayLayers(c: Palette, aerial: boolean): LayerSpecification[] {
+    const photo = aerial ? 'visible' : 'none';
+    return [
+        { id: 'aerial-world', type: 'raster', source: 'aerial-world', layout: { visibility: photo }, paint: { 'raster-fade-duration': 150 } },
+        { id: 'aerial-denmark', type: 'raster', source: 'aerial-denmark', layout: { visibility: photo }, paint: { 'raster-fade-duration': 150 } },
+        {
+            id: '3d-buildings', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14,
+            layout: { visibility: aerial ? 'none' : 'visible' },
+            paint: {
+                // Taller buildings are a touch lighter, so towers stand out from the low blocks around them.
+                'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 8], 8, c.extrusion, 40, c.extrusionTall],
+                'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8],
+                'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+                'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, 0.9],
+                // Walls darken towards the ground, which reads as soft shade at street level.
+                'fill-extrusion-vertical-gradient': true
+            }
+        }
+    ];
+}
+
+/** Turns OpenFreeMap's positron style into our fleet map style, in light or dark colours, with or without the aerial photo. */
+export function enrichStyle(style: StyleSpecification, dark: boolean, aerial = false): StyleSpecification {
     const colors = palettes[dark ? 'dark' : 'light'];
     const base: LayerSpecification[] = [];
     const labels: LayerSpecification[] = [];
@@ -243,12 +280,28 @@ export function enrichStyle(style: StyleSpecification, dark: boolean): StyleSpec
     const [tint, casing, ...symbols] = added;
     return {
         ...style,
+        sources: {
+            ...style.sources,
+            'aerial-world': { type: 'raster', tileSize: 256, ...WORLD_AERIAL },
+            'aerial-denmark': { type: 'raster', tileSize: 256, ...DANISH_AERIAL }
+        },
+        // Sun from the south-west, fixed to the map, so a building keeps its lit and shaded sides as the camera turns.
+        light: { anchor: 'map', position: [1.5, 210, 40], color: colors.sunlight, intensity: 0.5 },
+        // Seen when the map is tilted far enough to reach the horizon, and as a glow around the globe when zoomed out.
+        sky: {
+            'sky-color': colors.sky, 'horizon-color': colors.horizon, 'fog-color': colors.land,
+            'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.8, 'fog-ground-blend': 0.6,
+            'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 1, 6, 0]
+        },
+        // Colour changes, like switching theme, fade over half a second.
+        transition: { duration: 500, delay: 0 },
         layers: widenRoads([
             ...base.slice(0, landEnd),
             tint,
             ...base.slice(landEnd, Math.max(landEnd, minor)),
             casing,
             ...base.slice(Math.max(landEnd, minor)),
+            ...overlayLayers(colors, aerial),
             anchor,
             ...symbols,
             ...labels

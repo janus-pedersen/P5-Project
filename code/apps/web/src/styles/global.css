@@ -36,7 +36,11 @@ html, body, #root { width: 100%; height: 100%; margin: 0; }
 .live-progress { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .playback-track-live .mantine-Slider-track::before, .playback-track-live .mantine-Slider-bar { background: transparent; }
 .playback-track-live .mantine-Slider-thumb { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .live-progress .mantine-Progress-section { animation: none; } .tool-event-marker { transition: none; } }
+/* Lies flat on the map under a van: a soft glow with a ring that slowly spreads out from it. */
+.van-glow { position: relative; width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--van-color) 55%, transparent) 0%, color-mix(in srgb, var(--van-color) 22%, transparent) 45%, transparent 70%); }
+.van-glow::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--van-color); opacity: 0; animation: van-pulse 2.6s ease-out infinite; }
+@keyframes van-pulse { 0% { transform: scale(0.3); opacity: 0.8; } 100% { transform: scale(1.25); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .live-progress .mantine-Progress-section { animation: none; } .tool-event-marker { transition: none; } .van-glow::after { animation: none; opacity: 0.45; transform: scale(0.75); } }
 .playback-time { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) {
     .playback-bar { flex-wrap: wrap; gap: 6px; }
