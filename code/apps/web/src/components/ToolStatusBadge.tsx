@@ -1,4 +1,4 @@
-import { Badge, Tooltip, type MantineColor } from '@mantine/core';
+import { Tooltip, type MantineColor } from '@mantine/core';
 import { CircleCheck, CircleHelp, CircleX, Shuffle, TagIcon, Truck, EyeOff } from 'lucide-react';
 import type { ToolStatus, ToolStatusKind } from '../lib/toolStatus';
 import { fullWhen } from '../lib/format';
@@ -30,9 +30,13 @@ export function statusSentence(status: ToolStatus): string {
     }
 }
 
+/** The status as a single coloured icon, in the same colours as the counts above the list; the words show on hover and to screen readers. */
 export function ToolStatusBadge({ status }: { status: ToolStatus }) {
     const { color, label, icon: Icon } = LOOK[status.kind];
-    return <Tooltip label={statusSentence(status)} multiline maw={280}>
-        <Badge color={color} variant="light" leftSection={<Icon size={12} />} style={{ cursor: 'default' }}>{label}</Badge>
+    const iconColor = color === 'gray' ? 'var(--mantine-color-dimmed)' : `var(--mantine-color-${color}-filled)`;
+    return <Tooltip label={<><b>{label}</b><br />{statusSentence(status)}</>} multiline maw={280}>
+        <span role="img" aria-label={`${label}: ${statusSentence(status)}`} style={{ display: 'inline-flex', color: iconColor, cursor: 'default' }}>
+            <Icon size={20} aria-hidden />
+        </span>
     </Tooltip>;
 }
