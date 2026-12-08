@@ -1,0 +1,36 @@
+% I vores backend har vi 
+
+% - Mono-repo 
+% - Brug af packet tag 
+% - Opsætning af tabeller 
+% - Datasøgning 
+%     - Søge efter værktøj > finde tag > finde packets 
+
+\subsection{Backend}
+This section will go into details regarding the actual implementation of the backend server. What libraries and packages were used, and how we went about deploying it to the cloud.
+
+\subsubsection{Monorepo}
+All of the coded related to this project lies in a monorepo, with both the code for the backend, edge device, and frontend. 
+
+- app / package structure
+- shared libraries
+
+\subsubsection{Cloud} % Web Framework?
+As mentioned earlier in the design section (see \autoref{sec:conciderations}), Cloudflare Workers were chosen as the primary cloud compute, and web server for the backend. This allowed the implementation to be more focused on the actual code and logic rather than infrastructure and systems design.
+
+To facilitate local development and easy testing, Cloudflare's CLI tool "Wrangler" was used. It emulates their infrastructure locally, which makes it possible to test databases, workers and such with the same configurations as you would when deploying it.
+
+The primary framework used to implement the web-server is Hono (ref), it's built on web standards and supports many different runtimes, this makes it very universal such that it can either run on many different cloud providers, as well as local alternatives. The responsibility of Hono is to route different requests to different handlers, with certain middleware for certain endpoints. 
+
+An examples of this is making sure that a request to upload data from the edge-device is coming from an authenticated device, and not a third part trying to emulate a device. This runs through a reusable middleware function, that verifies the provided \acrshort{mtls} information, and handles any cases in which it isn't valid. That way, the final endpoint only has to handle the happy-path, if the certificate is valid.
+
+\subsubsection{Database}
+- Cloudflare D1
+- Drizzle ORM
+
+\subsubsection{CI/CD}
+To aid with faster iteration and deployment, a ci/cd pipeline was developed to automatically build and deploy a new version of the backend whenever new code was pushed to the repository. This was achieved with Github Actions, that together with the Wrangler CLI helped speed up development and testing dramatically. 
+
+\textbf{EXAMPLE OF PIPELINE JOB}
+
+Cloudflare has the ability to automatically setup ci/cd from a Github repository, but due to the fact that the repository is used both for the code, and for this very report, it showed to be more robust to re-implement a new pipeline manually. This was especially the case when database migrations were also introduced to the pipeline, as the database was changing quite a lot in the beginning, it was very helpful to be able to update the database with new feature and new tables automatically without a greater manual.

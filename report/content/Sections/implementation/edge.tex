@@ -1,0 +1,20 @@
+
+\subsection{Edge Device}
+To create the edge device an Raspberry PI was shosen as it is an eazy dev bord and have support for docker, wifi and usb out of the box and gave us the abilety to read the edge device in the same launge as the rest of the system (TypeScript)
+\subsubsection{Docker Compose}
+Docker compose are used to manage the docker containers and togheter with watstwoer automatily update the containers each 1h when there are a new upadfte on github
+\subsubsection{Sensor Connectivity}
+To coolect the relevent data two sensors are used a GPS module and RFID reader. They are conecte to the container that clooects date cuntinues 5 times a sec for the RFID sensor and each 5 sec for the GPS.
+
+The GPS sensor code has some advanced logic that telles it when it should save that reading, like how mouch it moved, speed and angle.
+
+GPS has special requirements for placement as it need line of sight to a GPS satilite.
+
+THe RFID sensor have some limitations in range and what matirials it can pirce, there are cunducted test to show that in (SEE TESTS)
+\subsubsection{Sensor Data}
+The data from the sensors moved from the sensors container to the sync contaienr that stores the data for 30 days in a local sqlite thru drizzel
+\subsubsection{Data Synchronization}
+To make sure the data from the eagde device are tiem synced enven when there is no internet and it has been offfline for an extende amount of time the GPS time are used.
+
+\subsubsection{CI/CD}
+Just like on the backedne CI/CD are also used on the edge device CI test and build the changes and CD publish the containers to github container reposetory if all checks sucess then whatstower on the eagde dviece download the newest relise form there.

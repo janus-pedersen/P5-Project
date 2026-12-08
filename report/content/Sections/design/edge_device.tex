@@ -1,0 +1,43 @@
+\subsection{Edge device}
+In the following section the design process of the edge device will be highlighted. In addition to this, considerations and choices in regards to individual pieces of hardware as well as visions in terms of how the edge device will interact with the other parts of the system will be explained. 
+
+\subsubsection{Hardware}
+In regards to choosing the hardware for the project it was necessary to consider the main device. There were thoughts regarding if the edge device should be microcontroller or \acrfull{sbc} based. A pro in regards to microcontroller is how lightweight it is, which then would drive costs down, leading it to be more accesible for smaller companies. However, since the device should have low power usage and there is no need for it to send data to the cloud constantly, a \acrshort{sbc}-based approach was chosen. In addition to the features mentioned, the \acrshort{sbc} is able to have its own database, for storing the sensor data and then only send that data when deemed necessary. In terms of the device being somewhat low cost, taking into considerations that the rfid reader is somewhat expensive, it was decided that the extra cost of having an \acrshort{sbc} rather than a microcontroller would not outweigh the positives in terms of the positive features from implementing an \acrshort{sbc}-based approach. The \acrshort{sbc} chosen to be the base of the edge device was the Raspberry Pi 5. 
+
+\paragraph{Sensors}
+For the sensors on the edge device, it was necessary to sense location as well as sense movement(?), this is needed in order to have the live location of the vehicle as well as being able to detect if external forces are pushing/tampering with the vehicle. The \acrshort{gps} sensor chosen for the project was the 'Ublox NEO-6M \acrshorts{gps} Satellit Module'. One of the features of this module was its ability to run a UBX protocol, which operates in binary in contrary to the standard \acrshort{nmea} protocol that operates with \acrshort{ascii}. Using the binary-based UBX protocol would reduce some overhead, which is why it was chosen. As well as giving the location of the vehicle, the \acrshort{gps} module can also aid correct time tracking in the event that the Raspberry pi is without power. 
+ 
+\paragraph{UHRFRID}
+\acrfull{uhfrfid} was chosen for this project due to the ultra high frequency features, which enables a sensing range of a couple of meters. This enables for the antenna to sense in the entirety of the van. \acrshort{uhfrfid} was chosen instead of the alternative \acrshort{ble} because of the internal battery of the \acrshort{ble} beacons, which could lead to trouble in detecting the assets in case the battry runs out. Furthermore, when including a battery, there is a need for more work for the people taking care of the system, as these batteries would need to be exchanged or charged. This would leads to a bigger workload for the people using the product, in which the projects aim to easy the workload would go to waste. 
+
+\subsubsection{The use of containers}
+In regards to the edge, containers were used to separate the code according to functionality and thus being able to update the code one place without it affecting code belonging to a different functionality. The edge uses two main containers: one for the sensors  (\acrshort{gps}, accelerometer and \acrshort{uhfrfid}) and one for the local database and the communication with the cloud. The term 'communication with the cloud' refers to the structure in which the sensors send data to the second container, which then sends the data to the cloud. Besides the two main containers, the edge also has a container for a dependency called watchtower. Watchtower automates Docker container base image updates by notifying when there are updates in the containers for the cloud, in which watchtower gets the newest update and get rids of the old. In the event that the download of the new update crashes, then Watchtower goes back to the update before. 
+
+    \subsubsection{Interaction with the rest of the system}
+\begin{itemize}
+\item kommunikation bliver lavet som en rest API, fordi detgør at vi kan lave de to containere uafhængigt afhinanden.
+\item snak om hvorvidt den skal notterer (scan) efer 24 timer eller om den skal opdaterer mere, hvortil man så skal compute om amn har et givent værktøj
+    \item hvordan håndterer man hvis man kører over et bump, værktøj rykker en smule, ikke alt bliver scannet, men så går der noget tid, hvor igen bump, værktøj flytter sig, andet værktøj scannes ikke eller alt værktøj scannes igen
+    \item en counter, så man ved hvor lang tid siden noget værktøj ikke er set
+    \item at vi gerne vil have notits om ændringer fremfor liste af scannede elementer
+    \item et kæmpe objekt med alle de pakker der er sket siden sidst
+    \item client laver ikke databehandling, den sender data til serveren, som behandler det
+    \item en database med løst defineret kolonner, så den ikke er helt fast låst, men lidt fluffy og rummelig
+    \end{itemize}
+
+\subsection{Cloud}
+hører nok til i overall:
+node.js
+\begin{itemize}
+    \item så vi kan skrive typescript, shared contaxt, typesafe, hele i ét programeringssprog
+\end{itemize}
+docker og ikke kubernetes
+watchtower
+
+finde ud af hvilke diagrammer og hvor henne
+\begin{itemize}
+    \item sekvens diagram
+    \item et diagram som det på tavlen, der viser hvordan de forskellige containere i edgen fungerer
+\end{itemize}
+
+noter der nok skal slettes senere: accelerometer giver data gennem en 16-bit ADC og giver en integer som output, der derefter kan konverteres til for eksempel m/s. 
