@@ -100,14 +100,16 @@ function ToolRow({ tool, status }: Row) {
     const onMap = status.kind === 'lost' ? !!status.lostAt : !!status.vanId;
     return <Table.Tr>
         <Table.Td>
-            <Group gap="sm" wrap="nowrap" align="flex-start">
-                <ToolIcon name={tool.name} description={tool.description} size={38} />
+            <Group gap="sm" wrap="nowrap">
+                <ToolIcon name={tool.name} description={tool.description} size={28} />
                 <div className="tools-name">
-                    <Text size="sm" fw={600} truncate>{tool.name}</Text>
-                    {tool.description && <Text size="xs" c="dimmed" lineClamp={1}>{tool.description}</Text>}
-                    <Text size="xs" c="dimmed" className="tools-tag" title={tool.epc ? 'RFID tag code' : undefined}>
-                        <Tag size={11} aria-hidden /> {tool.epc ? <span className="tools-mono">{tool.epc}</span> : 'No tag'}
-                    </Text>
+                    {/* Name and tag share one line so every row stays one line tall; the description shows on hover. */}
+                    <div className="tools-name-line">
+                        <Text size="sm" fw={600} truncate className="tools-name-text" title={tool.description || undefined}>{tool.name}</Text>
+                        <Text size="xs" c="dimmed" component="span" className="tools-tag" title={tool.epc ? 'RFID tag code' : undefined}>
+                            <Tag size={11} aria-hidden /> {tool.epc ? <span className="tools-mono">{tool.epc}</span> : 'No tag'}
+                        </Text>
+                    </div>
                     {/* On phones the two place columns are hidden, so the same facts go here. */}
                     <Text size="xs" className="tools-narrow-meta">Belongs in <BelongsIn van={tool.deviceCn} /> · Now: <WhereNow status={status} /></Text>
                 </div>
