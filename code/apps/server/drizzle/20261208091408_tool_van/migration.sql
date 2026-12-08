@@ -1,0 +1,1 @@
+ALTER TABLE `tool` ADD `device_cn` text;

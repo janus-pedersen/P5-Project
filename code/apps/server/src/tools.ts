@@ -51,20 +51,35 @@ export const toolRouter = new Hono()
             return c.json(updatedTool);
         }
     )
+    /** Set which van a tool belongs in, or null to take it off every van's list. */
+    .put(
+        '/van',
+        zValidator('json', z.object({ toolId: z.uuid(), deviceCn: z.string().min(1).nullable() })),
+        async c => {
+            const { toolId, deviceCn } = c.req.valid('json');
+            const updatedTool = await db(c)
+                .update(tools)
+                .set({ deviceCn })
+                .where(eq(tools.id, toolId))
+                .returning();
+            if (!updatedTool.length) return c.json({ error: 'Tool not found' }, 404);
+            return c.json(updatedTool);
+        }
+    )
     .get('/', zValidator('query', z.object({ q: z.string().optional() })), async c => {
         const { q } = c.req.valid('query');
         const result = await db(c).query.tools.findMany({
-            limit: 10,
+            limit: 100,
             where: {
                 OR: [
                     {
                         name: {
-                            like: `%${q}%`
+                            like: `%${q ?? ''}%`
                         }
                     },
                     {
                         description: {
-                            like: `%${q}%`
+                            like: `%${q ?? ''}%`
                         }
                     }
                 ]

@@ -3,12 +3,13 @@ import { Alert, Button, Drawer, Select, Stack, Text, TextInput, Textarea } from 
 import { RFIDTagDataSchema } from '@rfidtool/contract';
 import { createTool, type Tool } from '../lib/tools';
 
-interface Props { opened: boolean; onClose: () => void; sessionTags: string[]; tools: Tool[]; onCreated: () => void; onRegisterTag: () => void }
+interface Props { opened: boolean; onClose: () => void; sessionTags: string[]; tools: Tool[]; vanIds: string[]; onCreated: () => void; onRegisterTag: () => void }
 
-export function ToolCreationPanel({ opened, onClose, sessionTags, tools, onCreated, onRegisterTag }: Props) {
+export function ToolCreationPanel({ opened, onClose, sessionTags, tools, vanIds, onCreated, onRegisterTag }: Props) {
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [selected, setSelected] = useState<string | null>(null);
+    const [van, setVan] = useState<string | null>(null);
     const [manual, setManual] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
@@ -25,7 +26,7 @@ export function ToolCreationPanel({ opened, onClose, sessionTags, tools, onCreat
         } else epc = selected;
         if (epc && linked.has(epc)) { setError('This tag is already linked to a loaded tool.'); return; }
         setError(''); setLoading(true);
-        try { await createTool(name.trim(), description.trim(), epc); setName(''); setDescription(''); setSelected(null); setManual(''); onCreated(); }
+        try { await createTool(name.trim(), description.trim(), epc, van); setName(''); setDescription(''); setSelected(null); setVan(null); setManual(''); onCreated(); }
         catch (e) { setError(e instanceof Error ? e.message : 'Unable to create tool'); }
         finally { setLoading(false); }
     }
@@ -34,6 +35,8 @@ export function ToolCreationPanel({ opened, onClose, sessionTags, tools, onCreat
             <TextInput label="Name" required value={name} onChange={event => setName(event.currentTarget.value)} />
             <Textarea label="Description" value={description} onChange={event => setDescription(event.currentTarget.value)} />
             <TextInput label="Image" placeholder="Image upload is not available yet" disabled description="The current server does not store tool images." />
+            <Select label="Belongs in van" placeholder="No van" clearable value={van} onChange={setVan} data={vanIds}
+                description="The van shows this tool as missing when its reader doesn’t detect it." />
             <Select label="RFID tag" placeholder="No tag selected" clearable value={selected} onChange={setSelected}
                 data={[...choices.map(value => ({ value, label: value })), { value: '__manual__', label: 'Enter an existing tag EPC' }]} />
             {selected === '__manual__' && <TextInput label="Existing tag EPC" required value={manual} onChange={event => setManual(event.currentTarget.value)} />}

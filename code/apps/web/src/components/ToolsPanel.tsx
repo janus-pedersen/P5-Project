@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { ActionIcon, Alert, Badge, Button, Drawer, Group, ScrollArea, Table, Text, TextInput, Timeline, Tooltip } from '@mantine/core';
-import { ArrowLeft, ImageOff, List, MapPin, Plus, Search } from 'lucide-react';
+import { ArrowLeft, List, MapPin, Plus, Search } from 'lucide-react';
 import type { Device } from '../lib/devices';
 import { toolMapPosition, toolReports, type Tool, type ToolEvent } from '../lib/tools';
 import { useSelection } from '../selection/SelectionContext';
 
 import { SelectableRow } from './SelectableRow';
+import { ToolIcon } from './ToolIcon';
 
 interface Props { opened: boolean; onClose: () => void; tools: Tool[]; events: Record<string, ToolEvent[]>; failedIds: string[]; devices: Device[]; time: number; loading: boolean; error: string; onShow: (id: string) => void; onEvent: (id: string, event: ToolEvent) => void; onCreateTool: () => void; onCreateTag: () => void }
 
@@ -19,9 +20,10 @@ export function ToolsPanel({ opened, onClose, tools, events, failedIds, devices,
     return <Drawer opened={opened} onClose={onClose} position="right" size="xl" title={<Text fw={700} size="lg">Company tools</Text>}>
         {tool ? <>
             <Button variant="subtle" size="xs" leftSection={<ArrowLeft size={14} />} onClick={() => setDetailId(null)} mb="md">All tools</Button>
-            <Group justify="space-between" mb="md"><div><Text fw={700} size="xl">{tool.name}</Text><Text c="dimmed" size="sm">{tool.description || 'No description'}</Text></div>
+            <Group justify="space-between" mb="md"><Group gap="sm" wrap="nowrap"><ToolIcon name={tool.name} description={tool.description} size={48} /><div><Text fw={700} size="xl">{tool.name}</Text><Text c="dimmed" size="sm">{tool.description || 'No description'}</Text></div></Group>
                 <Button leftSection={<MapPin size={15} />} disabled={failedIds.includes(tool.id) || !toolMapPosition(events[tool.id] ?? [], devices, time)} onClick={() => { onClose(); onShow(tool.id); }}>Show on map</Button></Group>
-            <Text size="sm" mb="md">RFID tag: {tool.epc || 'No tag assigned'}</Text>
+            <Text size="sm">RFID tag: {tool.epc || 'No tag assigned'}</Text>
+            <Text size="sm" mb="md">Belongs in: {tool.deviceCn || 'No van'}</Text>
             <Text fw={600} size="sm">Last reports at selected time</Text>
             {failedIds.includes(tool.id) ? <Text size="sm" c="dimmed" mb="md">Reports unavailable.</Text> : <Text size="sm" c="dimmed" mb="md">{toolReports(events[tool.id] ?? [], time).map(report => `${report.deviceId} · ${report.kind === 'REMOVED' ? 'last reported removed' : 'last detected'} · ${new Date(report.timestamp).toLocaleString()}`).join(' / ') || 'No reports at this time.'}</Text>}
             <Text fw={600} mb="md">Location history</Text>
@@ -36,7 +38,7 @@ export function ToolsPanel({ opened, onClose, tools, events, failedIds, devices,
         <Text size="sm" c="dimmed" mb="md">Search tools and see their last reported location at the selected time.</Text>
         <TextInput aria-label="Search company tools" placeholder="Search name or RFID tag" leftSection={<Search size={16} />} value={query} onChange={event => setQuery(event.currentTarget.value)} mb="md" />
         {error && <Alert color="red" mb="md">{error}</Alert>}
-        {tools.length >= 10 && <Alert color="yellow" mb="md">The server returns at most 10 tools. This list and search may be incomplete.</Alert>}
+        {tools.length >= 100 && <Alert color="yellow" mb="md">The server returns at most 100 tools. This list and search may be incomplete.</Alert>}
         <ScrollArea><Table verticalSpacing="sm" highlightOnHover miw={560}>
             <Table.Thead><Table.Tr><Table.Th>Tool</Table.Th><Table.Th>Last report</Table.Th><Table.Th /></Table.Tr></Table.Thead>
             <Table.Tbody>{filtered.map(tool => {
@@ -48,7 +50,7 @@ export function ToolsPanel({ opened, onClose, tools, events, failedIds, devices,
                 const selected = selection?.kind === 'tool' && selection.id === tool.id;
                 const select = () => { setDetailId(null); setSelection({ kind: 'tool', id: tool.id }); };
                 return <SelectableRow key={tool.id} selected={selected} onSelect={select}>
-                    <Table.Td><Group gap="sm" wrap="nowrap"><div className="tool-image-placeholder" aria-label="Image placeholder"><ImageOff size={20} /></div>
+                    <Table.Td><Group gap="sm" wrap="nowrap"><ToolIcon name={tool.name} description={tool.description} size={44} />
                         <div><Text size="sm" fw={600}>{tool.name}</Text><Text size="xs" c="dimmed">{tool.epc || 'No RFID tag'}</Text></div></Group></Table.Td>
                     <Table.Td>{failed || loading ? <Text size="sm" c="dimmed">{loading ? 'Loading…' : 'Unknown'}</Text> : present.length ? <>
                         <Text size="sm">{present.map(report => report.deviceId).join(', ')}</Text><Text size="xs" c="dimmed">Last detected · {new Date(present[0].timestamp).toLocaleString()}</Text>
