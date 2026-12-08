@@ -26,6 +26,9 @@ function labelsBelow(map: MaplibreMap): string | undefined {
 // Shown for the moment it takes to fetch the real style, so the map (and its ref) exists straight away.
 const EMPTY_STYLE: StyleSpecification = { version: 8, sources: {}, layers: [] };
 
+// Shown inside the map's info button, next to the data credits.
+const FIX_THE_MAP = '<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Fix the map</a>';
+
 export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; dark: boolean; aerial: boolean; toolId?: string; toolName?: string; toolEvents: ToolEvent[]; onPitchEnd: (pitch: number) => void; onVanClick: (id: string) => void }>(function FleetMap({ devices, time, dark, aerial, toolId, toolName, toolEvents, onPitchEnd, onVanClick }, ref) {
     const mapStyle = useMapStyle(dark);
     // The layer our own layers go under, known once the map has actually applied the style. Normally our anchor;
@@ -49,6 +52,7 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
         if (feature) accuracyFeatures.push(feature);
     }
     return <Map ref={ref} projection="globe" renderWorldCopies={false} initialViewState={{ longitude: 9.921, latitude: 57.0486, zoom: 16, pitch: 60, bearing: -20 }}
+        attributionControl={{ customAttribution: FIX_THE_MAP }}
         mapStyle={mapStyle ?? EMPTY_STYLE} style={{ width: '100%', height: '100%' }} onPitchEnd={event => onPitchEnd(event.viewState.pitch)}
         onLoad={event => registerPoiIcons(event.target)}
         onStyleData={event => setBeforeId(labelsBelow(event.target))}>

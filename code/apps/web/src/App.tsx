@@ -119,7 +119,6 @@ export function App() {
             toolId={selectedTool?.id} toolName={selectedTool?.name} toolEvents={selectedEvents}
             onPitchEnd={pitch => setIs3D(pitch > 1)} onVanClick={openVanPanel}
         />
-        <a className="map-fix-link" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Fix the map</a>
         <div className="map-controls">
             <SelectionCard tools={catalog.tools} />
             <MapToolbar
