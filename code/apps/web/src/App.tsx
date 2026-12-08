@@ -104,7 +104,7 @@ export function App() {
     const { openVan } = panels;
     // Stable, so the 3D van layer is not rebuilt on every render.
     const openVanPanel = useCallback((id: string) => { setSelection({ kind: 'vehicle', id }); openVan(id); }, [setSelection, openVan]);
-    // The van panel shows the selected van itself, so the map card and bottom chip would only repeat it.
+    // The van panel shows the selected van itself, so the map card would only repeat it.
     const vanPanelOpen = panels.panel === 'van' && selection?.kind === 'vehicle' && selection.id === panels.vanId;
     const closeVanPanel = () => {
         panels.setPanel(null);
@@ -126,7 +126,8 @@ export function App() {
             onPitchEnd={pitch => setIs3D(pitch > 1)} onVanClick={openVanPanel} panelVanId={vanPanelOpen ? panels.vanId : null}
         />
         <div className="map-controls">
-            <SelectionCard tools={catalog.tools} hidden={vanPanelOpen} />
+            {/* A selected van is named by its card on the map, which has its own close button. */}
+            <SelectionCard tools={catalog.tools} hidden={selection?.kind === 'vehicle'} />
             <MapToolbar
                 loading={loading || catalog.loading} error={[error, catalog.error].filter(Boolean).join(' ')}
                 hasVehicles={vehiclePositions.length > 0} is3D={is3D}
