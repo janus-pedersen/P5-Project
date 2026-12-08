@@ -65,7 +65,7 @@ export function ToolsPanel({ opened, onClose, tools, events, failedIds, devices,
                 const select = () => { setDetailId(null); setSelection({ kind: 'tool', id: tool.id }); };
                 return <SelectableRow key={tool.id} selected={selected} onSelect={select}>
                     <Table.Td><Group gap="sm" wrap="nowrap"><ToolIcon name={tool.name} description={tool.description} size={44} />
-                        <Tooltip label={tool.epc ? `RFID tag: ${tool.epc}` : 'No RFID tag'}><Text size="sm" fw={600} aria-description={tool.epc || 'No RFID tag'}>{tool.name}</Text></Tooltip></Group></Table.Td>
+                        <Tooltip label={tool.epc || 'No RFID tag'}><Text size="sm" fw={600} aria-description={tool.epc || 'No RFID tag'}>{tool.name}</Text></Tooltip></Group></Table.Td>
                     <Table.Td><ToolPosition events={history} devices={devices} time={time} loading={loading} failed={failed} name={tool.name} onShow={spot => { onClose(); onShow(tool.id, spot); }} /></Table.Td>
                     <Table.Td onClick={event => event.stopPropagation()}><Tooltip label="View details"><ActionIcon variant="subtle" aria-label={`View details for ${tool.name}`} onClick={() => { select(); setDetailId(tool.id); }}><List size={17} /></ActionIcon></Tooltip></Table.Td>
                 </SelectableRow>;
