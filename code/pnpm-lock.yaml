@@ -333,6 +333,12 @@ importers:
       '@mantine/hooks':
         specifier: ^9.8.3
         version: 9.8.3(react@19.3.1)
+      '@mapbox/vector-tile':
+        specifier: ^3.0.0
+        version: 3.0.0
+      '@maplibre/vt-pbf':
+        specifier: ^4.3.3
+        version: 4.3.3
       '@rfidtool/contract':
         specifier: workspace:*
         version: link:../../packages/contract
@@ -345,6 +351,9 @@ importers:
       maplibre-gl:
         specifier: ^6.20.0
         version: 6.20.0(@types/react@19.3.0)(react@19.3.1)
+      pbf:
+        specifier: ^5.2.1
+        version: 5.2.1
       react:
         specifier: ^19.2.8
         version: 19.3.1
