@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { ActionIcon, Alert, Badge, Button, Group, ScrollArea, Table, Text, TextInput, Timeline, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Button, Group, ScrollArea, Table, Text, TextInput, Timeline, Tooltip } from '@mantine/core';
 import { ArrowLeft, List, MapPin, Plus, Search, Wrench } from 'lucide-react';
 import type { Device } from '../lib/devices';
-import { toolMapPosition, toolReports, type Tool, type ToolEvent } from '../lib/tools';
+import { toolReports, type Tool, type ToolEvent } from '../lib/tools';
 import { useSelection } from '../selection/SelectionContext';
 
 import { SelectableRow } from './SelectableRow';
 import { PANEL_ICON_SIZE, SidePanel } from './SidePanel';
 import { ToolIcon } from './ToolIcon';
+import { ToolPosition, toolPlace } from './ToolPosition';
 
-interface Props { opened: boolean; onClose: () => void; tools: Tool[]; events: Record<string, ToolEvent[]>; failedIds: string[]; devices: Device[]; time: number; loading: boolean; error: string; onShow: (id: string) => void; onEvent: (id: string, event: ToolEvent) => void; onCreateTool: () => void; onCreateTag: () => void }
+interface Props { opened: boolean; onClose: () => void; tools: Tool[]; events: Record<string, ToolEvent[]>; failedIds: string[]; devices: Device[]; time: number; loading: boolean; error: string; onShow: (id: string, position: [number, number]) => void; onEvent: (id: string, event: ToolEvent) => void; onCreateTool: () => void; onCreateTag: () => void }
 
 export function ToolsPanel({ opened, onClose, tools, events, failedIds, devices, time, loading, error, onShow, onEvent, onCreateTool, onCreateTag }: Props) {
     const [query, setQuery] = useState('');
@@ -22,11 +23,12 @@ export function ToolsPanel({ opened, onClose, tools, events, failedIds, devices,
     if (tool) {
         const history = events[tool.id] ?? [];
         const failed = failedIds.includes(tool.id);
+        const spot = failed ? undefined : toolPlace(history, devices, time)?.spot;
         return <SidePanel opened={opened} onClose={onClose} tile icon={<ToolIcon name={tool.name} description={tool.description} size={PANEL_ICON_SIZE} />}
             title={tool.name} subtitle={tool.description || 'No description'} note={note}>
             <Group justify="space-between">
                 <Button variant="subtle" size="xs" leftSection={<ArrowLeft size={14} />} onClick={() => setDetailId(null)}>All tools</Button>
-                <Button leftSection={<MapPin size={15} />} disabled={failed || !toolMapPosition(history, devices, time)} onClick={() => { onClose(); onShow(tool.id); }}>Show on map</Button>
+                <Button leftSection={<MapPin size={15} />} disabled={!spot} onClick={() => { if (spot) { onClose(); onShow(tool.id, spot); } }}>Show on map</Button>
             </Group>
             <div>
                 <Text size="sm">RFID tag: {tool.epc || 'No tag assigned'}</Text>
@@ -55,22 +57,17 @@ export function ToolsPanel({ opened, onClose, tools, events, failedIds, devices,
         {error && <Alert color="red">{error}</Alert>}
         {tools.length >= 100 && <Alert color="yellow">The server returns at most 100 tools. This list and search may be incomplete.</Alert>}
         <ScrollArea><Table verticalSpacing="sm" highlightOnHover miw={540}>
-            <Table.Thead><Table.Tr><Table.Th>Tool</Table.Th><Table.Th>Last report</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+            <Table.Thead><Table.Tr><Table.Th>Tool</Table.Th><Table.Th>Position</Table.Th><Table.Th /></Table.Tr></Table.Thead>
             <Table.Tbody>{filtered.map(tool => {
                 const history = events[tool.id] ?? [];
-                const reports = toolReports(history, time);
-                const present = reports.filter(report => report.kind !== 'REMOVED');
                 const failed = failedIds.includes(tool.id);
-                const position = !failed && toolMapPosition(history, devices, time);
                 const selected = selection?.kind === 'tool' && selection.id === tool.id;
                 const select = () => { setDetailId(null); setSelection({ kind: 'tool', id: tool.id }); };
                 return <SelectableRow key={tool.id} selected={selected} onSelect={select}>
                     <Table.Td><Group gap="sm" wrap="nowrap"><ToolIcon name={tool.name} description={tool.description} size={44} />
                         <div><Text size="sm" fw={600}>{tool.name}</Text><Text size="xs" c="dimmed">{tool.epc || 'No RFID tag'}</Text></div></Group></Table.Td>
-                    <Table.Td>{failed || loading ? <Text size="sm" c="dimmed">{loading ? 'Loading…' : 'Unknown'}</Text> : present.length ? <>
-                        <Text size="sm">{present.map(report => report.deviceId).join(', ')}</Text><Text size="xs" c="dimmed">Last detected · {new Date(present[0].timestamp).toLocaleString()}</Text>
-                    </> : <Badge color="gray" variant="light">{reports.length ? 'Last reported removed' : 'Unknown'}</Badge>}</Table.Td>
-                    <Table.Td onClick={event => event.stopPropagation()}><Group gap="xs" wrap="nowrap"><Tooltip label="View details"><ActionIcon variant="subtle" aria-label={`View details for ${tool.name}`} onClick={() => { select(); setDetailId(tool.id); }}><List size={17} /></ActionIcon></Tooltip><Tooltip label="Show on map"><span><ActionIcon variant="subtle" aria-label={`Show ${tool.name} on map`} disabled={!position} onClick={() => { onClose(); onShow(tool.id); }}><MapPin size={17} /></ActionIcon></span></Tooltip></Group></Table.Td>
+                    <Table.Td><ToolPosition events={history} devices={devices} time={time} loading={loading} failed={failed} name={tool.name} onShow={spot => { onClose(); onShow(tool.id, spot); }} /></Table.Td>
+                    <Table.Td onClick={event => event.stopPropagation()}><Tooltip label="View details"><ActionIcon variant="subtle" aria-label={`View details for ${tool.name}`} onClick={() => { select(); setDetailId(tool.id); }}><List size={17} /></ActionIcon></Tooltip></Table.Td>
                 </SelectableRow>;
             })}</Table.Tbody>
         </Table></ScrollArea>
