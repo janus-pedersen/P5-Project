@@ -14,6 +14,8 @@ html, body, #root { width: 100%; height: 100%; margin: 0; }
 /* MapLibre's blue focus glow also shows after a mouse click; ring the whole box on keyboard focus instead. */
 .maplibregl-ctrl .maplibregl-ctrl-attrib-button:focus { box-shadow: none; }
 .maplibregl-ctrl.maplibregl-ctrl-attrib:has(.maplibregl-ctrl-attrib-button:focus-visible) { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
+/* The map canvas takes focus when clicked, and the browser then draws its blue focus outline around the whole map. */
+.maplibregl-canvas:focus { outline: none; }
 .tool-event-point { position: relative; display: grid; place-items: center; }
 .tool-event-dot { display: block; width: 14px; height: 14px; padding: 0; border: 2px solid white; border-radius: 50%; background: var(--mantine-primary-color-filled); cursor: pointer; box-shadow: 0 1px 5px #0008; }
 .tool-event-dot-removed { background: var(--mantine-color-red-filled); }
