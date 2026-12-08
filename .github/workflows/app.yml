@@ -5,11 +5,13 @@ on:
     paths:
       - 'code/**'
       - '.github/workflows/app.yml'
+      - '.github/scripts/run-parallel.sh'
   push:
     branches: [main]
     paths:
       - 'code/**'
       - '.github/workflows/app.yml'
+      - '.github/scripts/run-parallel.sh'
 
 permissions:
   contents: read
@@ -26,36 +28,49 @@ defaults:
 jobs:
   app:
     runs-on: ubuntu-latest
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12.16.1
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: code/pnpm-lock.yaml
+      # Corepack fetches the pnpm version named in package.json, much faster than pnpm/action-setup.
+      - name: Set up pnpm
+        run: corepack enable && pnpm --version
 
+      # Reuse the installed packages while the lockfile is unchanged, so most runs skip installing.
+      - name: Restore installed packages
+        id: packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            code/node_modules
+            code/apps/*/node_modules
+            code/apps/edge/*/node_modules
+            code/packages/*/node_modules
+            !code/**/node_modules/.tmp
+            !code/**/node_modules/.vite
+            !code/**/node_modules/.cache
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('code/pnpm-lock.yaml', 'code/pnpm-workspace.yaml', 'code/**/package.json', '!code/**/node_modules/**') }}
       - name: Install dependencies
+        if: steps.packages.outputs.cache-hit != 'true'
         run: pnpm install --frozen-lockfile
-      - name: Build shared packages
+
+      # Everything runs at the same time; the type checks and API bundle wait only for the
+      # shared database package they import.
+      - name: Check API and frontend
         run: |
-          pnpm --filter @rfidtool/contract build
-          pnpm --filter @rfidtool/database build
-      - name: Check API
-        run: |
-          pnpm --filter @rfidtool/server exec tsc --noEmit
-          pnpm --filter @rfidtool/server exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/rfidtool-server"
-      - name: Check frontend
-        run: |
-          pnpm --filter @rfidtool/web lint
-          pnpm --filter @rfidtool/web test
-          pnpm --filter @rfidtool/web build
-      - name: Verify migrations on a fresh local database
-        run: |
-          pnpm --filter @rfidtool/server exec wrangler d1 migrations apply DB --local --persist-to "$RUNNER_TEMP/rfidtool-d1"
-          pnpm --filter @rfidtool/server exec wrangler d1 migrations apply DB --local --persist-to "$RUNNER_TEMP/rfidtool-d1"
+          ../.github/scripts/run-parallel.sh \
+            "Database package=pnpm --filter @rfidtool/database build" \
+            "Contract package=pnpm --filter @rfidtool/contract build" \
+            "API types=after 'Database package' && pnpm --filter @rfidtool/server exec tsc --noEmit" \
+            "API bundle=after 'Database package' && pnpm --filter @rfidtool/server exec wrangler deploy --dry-run --outdir \"$RUNNER_TEMP/rfidtool-server\"" \
+            "Frontend types=after 'Database package' && pnpm --filter @rfidtool/web exec tsc -b" \
+            "Frontend lint=pnpm --filter @rfidtool/web lint" \
+            "Frontend tests=pnpm --filter @rfidtool/web test" \
+            "Frontend build=pnpm --filter @rfidtool/web exec vite build && pnpm --filter @rfidtool/web exec node tests/check-map-worker.mjs" \
+            "Migrations on a fresh database=for run in first again; do pnpm --filter @rfidtool/server exec wrangler d1 migrations apply DB --local --persist-to \"$RUNNER_TEMP/rfidtool-d1\"; done"
 
       - name: Migrate production database
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -63,18 +78,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm --filter @rfidtool/server exec wrangler d1 migrations apply DB --remote
-      - name: Deploy API Worker
+      - name: Deploy API and frontend Workers
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm --filter @rfidtool/server run deploy
-      - name: Deploy frontend Worker
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm --filter @rfidtool/web exec wrangler deploy
+        run: |
+          ../.github/scripts/run-parallel.sh \
+            "API Worker=pnpm --filter @rfidtool/server run deploy" \
+            "Frontend Worker=pnpm --filter @rfidtool/web exec wrangler deploy"
       - name: Smoke-test production
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
