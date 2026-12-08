@@ -23,7 +23,7 @@ export function SidePanel({ opened, onClose, icon, tile = false, title, subtitle
         </Group>}>
         <Stack gap="md">
             {children}
-            {note && <Tooltip label={note} multiline w={320} position="top-start" withArrow events={{ hover: true, focus: true, touch: true }}>
+            {note && <Tooltip label={note} multiline w="max-content" maw="calc(100vw - 32px)" position="top-start" withArrow events={{ hover: true, focus: true, touch: true }}>
                 <Group gap={6} wrap="nowrap" c="dimmed" tabIndex={0} style={{ alignSelf: 'flex-start', cursor: 'help' }}>
                     <Info size={14} aria-hidden /><Text size="xs" c="dimmed">About this data</Text>
                 </Group>
