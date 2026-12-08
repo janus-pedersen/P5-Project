@@ -132,6 +132,10 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
         firstMove.current = false;
         return duration;
     };
+    /** The camera move of "Show on map": fly over to the spot, zooming in to street level if further out. */
+    const flyToSpot = (position: [number, number]) => {
+        map.current?.flyTo({ center: position, zoom: Math.max(15, map.current.getZoom()), duration: moveDuration() });
+    };
     const fitPositions = (positions: [number, number][]) => {
         const bounds = boundsForPositions(positions);
         const current = map.current;
@@ -175,7 +179,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
         const position = focusPosition(focus, devices, catalog.tools, catalog.events, catalog.failedIds, time);
         if (position) {
             fitPending.current = false;
-            map.current?.flyTo({ center: position, zoom: Math.max(15, map.current.getZoom()), duration: moveDuration() });
+            flyToSpot(position);
         } else if (fitPending.current) {
             // Nothing to show for it (say, a tool no van has read yet), so show the vans instead of an empty spot.
             fitPending.current = false;
@@ -184,7 +188,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     }, [mapReady, focusKey, devices, catalog.tools, catalog.events, catalog.failedIds, catalog.loading, fleet.loading]);
 
     // Stable, so the 3D van layer is not rebuilt on every render.
-    // Clicking a van opens its card and glides it to the middle; double-clicking also zooms in on it.
+    // Clicking a van opens its card and glides it to the middle; double-clicking does what "Show on map" does.
     const selectVan = useCallback((van: Van) => {
         setSelectedVan(van.id);
         setOpenLost(null);
@@ -193,8 +197,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     const zoomToVan = useCallback((van: Van) => {
         setSelectedVan(van.id);
         setOpenLost(null);
-        const current = map.current;
-        current?.easeTo({ center: van.position, zoom: Math.min(19, Math.max(17, current.getZoom() + 1)), duration: 700 });
+        flyToSpot(van.position);
     }, []);
     const closeVan = useCallback(() => setSelectedVan(null), []);
     const openVan = useCallback((id: string) => navigate({ page: 'van', vanId: id }), []);
