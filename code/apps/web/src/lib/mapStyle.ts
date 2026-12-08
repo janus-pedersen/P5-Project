@@ -85,7 +85,9 @@ function recolour(layer: LayerSpecification, c: Palette): LayerSpecification {
     if (id.includes('motorway') && id.endsWith('casing')) return paint(layer, { 'line-color': c.motorwayCasing });
     if (id.includes('motorway') && id.endsWith('inner')) return paint(layer, { 'line-color': c.motorway, 'line-opacity': id.startsWith('tunnel') ? 0.6 : 1 });
     if (id === 'highway_motorway_subtle') return paint(layer, { 'line-color': c.motorway });
-    if (id.startsWith('railway')) return paint(layer, { 'line-color': id.endsWith('dashline') ? c.railDash : c.rail });
+    // Railways in a tunnel are hidden, as positron already does for the metro: drawn like surface tracks, they look like
+    // a line you could see from the street (Øresundsbanen under Sydhavnsgade in Copenhagen, for one).
+    if (id.startsWith('railway') && layer.type === 'line') return { ...paint(layer, { 'line-color': id.endsWith('dashline') ? c.railDash : c.rail }), filter: ['all', layer.filter ?? true, ['!=', ['get', 'brunnel'], 'tunnel']] } as LayerSpecification;
     if (id.startsWith('boundary')) return paint(layer, { 'line-color': c.boundary });
     if (id.startsWith('highway-name')) return paint(layer, { 'text-color': c.street, 'text-halo-color': c.halo, 'text-halo-width': 1.6, 'text-halo-blur': 0 });
     // Route numbers help when zoomed out, but at street level they are clutter.
