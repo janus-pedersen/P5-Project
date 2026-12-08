@@ -25,11 +25,11 @@ export function ToolPosition({ events, devices, time, loading, failed, name, onS
     const { last, inVan, spot } = place;
     const label = inVan ? last.deviceId : 'On the map';
     const seen = `${inVan ? 'Last seen' : `Taken out of ${last.deviceId}`} · ${new Date(last.timestamp).toLocaleString()}`;
-    const content = <div>
-        <Group gap={6} wrap="nowrap">{inVan ? <Truck size={16} /> : <MapIcon size={16} />}<Text size="sm" c={spot ? undefined : 'dimmed'}>{label}</Text></Group>
-        <Text size="xs" c="dimmed">{seen}</Text>
-    </div>;
-    return spot
-        ? <Tooltip label="Show on map"><UnstyledButton className="tag-position" aria-label={`Show ${name} on map`} onClick={event => { event.stopPropagation(); onShow(spot); }}>{content}</UnstyledButton></Tooltip>
-        : content;
+    const content = <Group gap={6} wrap="nowrap">{inVan ? <Truck size={16} /> : <MapIcon size={16} />}<Text size="sm" c={spot ? undefined : 'dimmed'}>{label}</Text></Group>;
+    const hint = <div><Text size="xs">{seen}</Text>{spot && <Text size="xs" c="dimmed">Click to show on map</Text>}</div>;
+    return <Tooltip label={hint}>
+        {spot
+            ? <UnstyledButton className="tag-position" aria-label={`Show ${name} on map`} aria-description={seen} onClick={event => { event.stopPropagation(); onShow(spot); }}>{content}</UnstyledButton>
+            : <div aria-description={seen}>{content}</div>}
+    </Tooltip>;
 }
