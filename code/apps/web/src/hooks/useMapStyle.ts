@@ -3,11 +3,12 @@ import type { StyleSpecification } from 'maplibre-gl';
 import { BASE_STYLE_URL, enrichStyle } from '../lib/mapStyle';
 
 /**
- * Loads the OpenFreeMap base style once and turns it into our light or dark map. We do this
+ * Loads the OpenFreeMap base style once and turns it into our light or dark map, with or without
+ * the aerial photo. We do this
  * ourselves because react-map-gl only applies `transformStyle` to the first style, so switching
  * theme would otherwise drop the changes.
  */
-export function useMapStyle(dark: boolean): StyleSpecification | string | undefined {
+export function useMapStyle(dark: boolean, aerial: boolean): StyleSpecification | string | undefined {
     const [base, setBase] = useState<StyleSpecification | 'failed'>();
     useEffect(() => {
         const controller = new AbortController();
@@ -24,5 +25,5 @@ export function useMapStyle(dark: boolean): StyleSpecification | string | undefi
             });
         return () => controller.abort();
     }, []);
-    return useMemo(() => base === 'failed' ? BASE_STYLE_URL : base && enrichStyle(base, dark), [base, dark]);
+    return useMemo(() => base === 'failed' ? BASE_STYLE_URL : base && enrichStyle(base, dark, aerial), [base, dark, aerial]);
 }
