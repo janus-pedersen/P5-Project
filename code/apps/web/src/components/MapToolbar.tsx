@@ -1,11 +1,14 @@
 import { ActionIcon, Divider, Paper, Group, SegmentedControl, Stack, Text, Tooltip } from '@mantine/core';
+import type { RefObject } from 'react';
 import { AlertCircle, Map as MapIcon, Minus, Plus, RefreshCw, Satellite } from 'lucide-react';
+import type { MapRef } from 'react-map-gl/maplibre';
+import { MapCompass } from './MapCompass';
 
 interface ViewProps { loading: boolean; error: string; is3D: boolean; aerial: boolean; onToggleAerial: () => void; onRefresh: () => void; onToggleView: () => void }
-interface ZoomProps { onZoomIn: () => void; onZoomOut: () => void }
+interface ZoomProps { onZoomIn: () => void; onZoomOut: () => void; map: RefObject<MapRef | null>; mapReady: boolean }
 
 /** All map buttons in one floating bar; used on phones, where there is no menu to hold the view settings. */
-export function MapToolbar({ loading, error, is3D, aerial, onToggleAerial, onRefresh, onZoomIn, onZoomOut, onToggleView }: ViewProps & ZoomProps) {
+export function MapToolbar({ loading, error, is3D, aerial, onToggleAerial, onRefresh, onZoomIn, onZoomOut, onToggleView, map, mapReady }: ViewProps & ZoomProps) {
     return <Paper className="map-toolbar" component="nav" aria-label="Map tools" shadow="md" radius="md" p={4} withBorder>
         <Group gap={2} wrap="nowrap" className="map-toolbar-actions">
             <Tooltip label="Refresh data" position="top"><ActionIcon aria-label="Refresh data" variant="subtle" color="gray" size="lg" loading={loading} onClick={onRefresh}><RefreshCw size={19} /></ActionIcon></Tooltip>
@@ -13,18 +16,20 @@ export function MapToolbar({ loading, error, is3D, aerial, onToggleAerial, onRef
             <Divider orientation="vertical" h={24} mx={3} />
             <Tooltip label="Zoom in" position="top"><ActionIcon aria-label="Zoom in" variant="subtle" color="gray" size="lg" onClick={onZoomIn}><Plus size={19} /></ActionIcon></Tooltip>
             <Tooltip label="Zoom out" position="top"><ActionIcon aria-label="Zoom out" variant="subtle" color="gray" size="lg" onClick={onZoomOut}><Minus size={19} /></ActionIcon></Tooltip>
+            <MapCompass map={map} mapReady={mapReady} tooltipPosition="top" />
             <Tooltip label={aerial ? 'Show street map' : 'Show aerial photo'} position="top"><ActionIcon aria-label={aerial ? 'Show street map' : 'Show aerial photo'} aria-pressed={aerial} variant="subtle" color="gray" size="lg" onClick={onToggleAerial}>{aerial ? <MapIcon size={19} /> : <Satellite size={19} />}</ActionIcon></Tooltip>
             <Tooltip label={is3D ? 'Switch to 2D view' : 'Switch to 3D view'} position="top"><ActionIcon aria-label={is3D ? 'Switch to 2D view' : 'Switch to 3D view'} variant="subtle" color="gray" size="lg" onClick={onToggleView}><span style={{ fontSize: 12, fontWeight: 700 }}>{is3D ? '2D' : '3D'}</span></ActionIcon></Tooltip>
         </Group>
     </Paper>;
 }
 
-/** Small zoom stack in the map's corner, for when the view settings live in the menu. */
-export function MapZoomControls({ onZoomIn, onZoomOut }: ZoomProps) {
+/** Small zoom and compass stack in the map's corner, for when the view settings live in the menu. */
+export function MapZoomControls({ onZoomIn, onZoomOut, map, mapReady }: ZoomProps) {
     return <Paper className="map-zoom" component="nav" aria-label="Zoom" shadow="md" radius="md" p={2} withBorder>
         <Stack gap={0}>
             <Tooltip label="Zoom in" position="left"><ActionIcon aria-label="Zoom in" variant="subtle" color="gray" size="lg" onClick={onZoomIn}><Plus size={18} /></ActionIcon></Tooltip>
             <Tooltip label="Zoom out" position="left"><ActionIcon aria-label="Zoom out" variant="subtle" color="gray" size="lg" onClick={onZoomOut}><Minus size={18} /></ActionIcon></Tooltip>
+            <MapCompass map={map} mapReady={mapReady} tooltipPosition="left" />
         </Stack>
     </Paper>;
 }

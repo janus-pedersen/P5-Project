@@ -227,7 +227,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
             map.current?.easeTo({ pitch: next ? 60 : 0, duration: 500 });
         }
     };
-    const zoomProps = { onZoomIn: () => map.current?.zoomIn(), onZoomOut: () => map.current?.zoomOut() };
+    const zoomProps = { onZoomIn: () => map.current?.zoomIn(), onZoomOut: () => map.current?.zoomOut(), map, mapReady };
 
     return <div className={`map-page${focusedTool ? ' map-page-with-selection' : ''}${docked ? ' map-page-docked' : ''}`}>
         <FleetMap
