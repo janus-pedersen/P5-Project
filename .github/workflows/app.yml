@@ -85,10 +85,35 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm --filter @rfidtool/web exec wrangler deploy
+      # rfidtool.app sits behind Cloudflare Access. With a service token (allowed by a
+      # "Service Auth" policy on the Access app) the check reads the real pages; without one
+      # it can only confirm that the site answers with the Access login.
       - name: Smoke-test production
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors https://rfidtool.app/ --output "$RUNNER_TEMP/rfidtool-home.html"
-          grep -iq '<!doctype html' "$RUNNER_TEMP/rfidtool-home.html"
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors https://rfidtool.app/api/ --output "$RUNNER_TEMP/rfidtool-api.txt"
-          grep -qx 'Hello world!' "$RUNNER_TEMP/rfidtool-api.txt"
+          fetch() {
+            curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+              --header "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+              --header "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+              "$@"
+          }
+          if [ -n "$CF_ACCESS_CLIENT_ID" ] && [ -n "$CF_ACCESS_CLIENT_SECRET" ]; then
+            fetch https://rfidtool.app/ --output "$RUNNER_TEMP/rfidtool-home.html"
+            grep -iq '<!doctype html' "$RUNNER_TEMP/rfidtool-home.html"
+            fetch https://rfidtool.app/api/ --output "$RUNNER_TEMP/rfidtool-api.txt"
+            grep -qx 'Hello world!' "$RUNNER_TEMP/rfidtool-api.txt"
+          else
+            echo "::warning::CF_ACCESS_CLIENT_ID/CF_ACCESS_CLIENT_SECRET are not set, so only the Cloudflare Access login is checked."
+            for url in https://rfidtool.app/ https://rfidtool.app/api/; do
+              location=$(curl --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+                --output /dev/null --write-out '%{http_code} %{redirect_url}' "$url")
+              echo "$url -> $location"
+              case "$location" in
+                "302 https://"*".cloudflareaccess.com/"*) ;;
+                *) echo "::error::$url did not answer with the Cloudflare Access login"; exit 1 ;;
+              esac
+            done
+          fi
