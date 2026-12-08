@@ -30,11 +30,11 @@ function Health({ device }: { device: Device }) {
     </Tooltip>;
 }
 
-interface Props { opened: boolean; onClose: () => void; devices: Device[]; loading: boolean; error: string; onTools: (id: string) => void }
+interface Props { opened: boolean; onClose: () => void; devices: Device[]; loading: boolean; error: string; onTools: (id: string) => void; onShow: (id: string) => void }
 
-export function FleetPanel({ opened, onClose, devices, loading, error, onTools }: Props) {
+export function FleetPanel({ opened, onClose, devices, loading, error, onTools, onShow }: Props) {
     const [query, setQuery] = useState('');
-    const { selection, setSelection } = useSelection();
+    const { selection } = useSelection();
     const filtered = devices.filter(device => device.id.toLowerCase().includes(query.trim().toLowerCase()));
     return <SidePanel opened={opened} onClose={onClose} icon={<Truck size={20} />} title="Fleet"
         subtitle={loading ? 'Loading vehicles…' : `${devices.length} ${devices.length === 1 ? 'vehicle' : 'vehicles'}`}
@@ -46,7 +46,7 @@ export function FleetPanel({ opened, onClose, devices, loading, error, onTools }
             <Table.Tbody>{filtered.map(device => {
             const last = device.points.at(-1);
             const selected = selection?.kind === 'vehicle' && selection.id === device.id;
-            const select = () => setSelection({ kind: 'vehicle', id: device.id });
+            const select = () => onShow(device.id);
             return <SelectableRow key={device.id} selected={selected} onSelect={select}><Table.Td><Text size="sm" fw={600}>{device.id}</Text></Table.Td>
                 <Table.Td><Text size="sm" c={last ? undefined : 'dimmed'}>{last ? new Date(last.timestamp).toLocaleString() : 'No GPS fix'}</Text>{device.matchError ? <Text size="xs" c="dimmed">{device.matchError}</Text> : device.matching && <Text size="xs" c="dimmed">Matching roads…</Text>}</Table.Td>
                 <Table.Td><Firmware device={device} /></Table.Td><Table.Td><Health device={device} /></Table.Td>
