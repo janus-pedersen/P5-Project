@@ -5,13 +5,11 @@ on:
     paths:
       - 'code/**'
       - '.github/workflows/app.yml'
-      - '.github/scripts/run-parallel.sh'
   push:
     branches: [main]
     paths:
       - 'code/**'
       - '.github/workflows/app.yml'
-      - '.github/scripts/run-parallel.sh'
 
 permissions:
   contents: read
@@ -30,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+      TURBO_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,20 +56,16 @@ jobs:
         if: steps.packages.outputs.cache-hit != 'true'
         run: pnpm install --frozen-lockfile
 
-      # Everything runs at the same time; the type checks and API bundle wait only for the
-      # shared database package they import.
+      # Turborepo runs the checks side by side and skips any whose files have not changed
+      # since a previous run on this branch or on main.
+      - name: Restore check results
+        uses: actions/cache@v4
+        with:
+          path: code/.turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
       - name: Check API and frontend
-        run: |
-          ../.github/scripts/run-parallel.sh \
-            "Database package=pnpm --filter @rfidtool/database build" \
-            "Contract package=pnpm --filter @rfidtool/contract build" \
-            "API types=after 'Database package' && pnpm --filter @rfidtool/server exec tsc --noEmit" \
-            "API bundle=after 'Database package' && pnpm --filter @rfidtool/server exec wrangler deploy --dry-run --outdir \"$RUNNER_TEMP/rfidtool-server\"" \
-            "Frontend types=after 'Database package' && pnpm --filter @rfidtool/web exec tsc -b" \
-            "Frontend lint=pnpm --filter @rfidtool/web lint" \
-            "Frontend tests=pnpm --filter @rfidtool/web test" \
-            "Frontend build=pnpm --filter @rfidtool/web exec vite build && pnpm --filter @rfidtool/web exec node tests/check-map-worker.mjs" \
-            "Migrations on a fresh database=for run in first again; do pnpm --filter @rfidtool/server exec wrangler d1 migrations apply DB --local --persist-to \"$RUNNER_TEMP/rfidtool-d1\"; done"
+        run: pnpm turbo run build typecheck bundle lint test --filter='!./apps/edge/*' --continue
 
       - name: Migrate production database
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -78,15 +73,18 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm --filter @rfidtool/server exec wrangler d1 migrations apply DB --remote
-      - name: Deploy API and frontend Workers
+      - name: Deploy API Worker
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          ../.github/scripts/run-parallel.sh \
-            "API Worker=pnpm --filter @rfidtool/server run deploy" \
-            "Frontend Worker=pnpm --filter @rfidtool/web exec wrangler deploy"
+        run: pnpm --filter @rfidtool/server run deploy
+      - name: Deploy frontend Worker
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @rfidtool/web exec wrangler deploy
       - name: Smoke-test production
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |

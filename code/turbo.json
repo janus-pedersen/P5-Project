@@ -1,0 +1,28 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "bundle": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "lint": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.oxlintrc.json"]
+    },
+    "test": {},
+
+    "@rfidtool/web#build": {
+      "outputs": ["dist/**", ".wrangler/deploy/**"]
+    },
+    "@rfidtool/web#typecheck": {
+      "dependsOn": ["^build", "@rfidtool/database#build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/server/src/**", "$TURBO_ROOT$/apps/server/worker-configuration.d.ts"]
+    }
+  }
+}
