@@ -1,0 +1,33 @@
+\subsection{Overview}
+This section will cover the general setup of the system design. What communicates with what, and how the project was setup. The following sections will dive into details in specific subjects, and provide a more detailed understanding of each of the parts of the system.
+
+
+\subsubsection{General Architecture}
+Before any code was written, an architectural diagram first had to be sketched up. That way, everyone knew what the end-goal was with the implementation. It also helped split up the project into smaller pieces, that could be implemented in parallel, to speed up the process.
+
+The diagram came from the requirements tables (see \autoref{tab:Functional_requirement_table} and
+\autoref{tab:Nonfunctional_requirement_table}), along with the consideration to prioritize familiar tools, to reduce the amount of extra work needed to implement a working prototype. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\linewidth]{report/content/Sections/design/System Overview.pdf}
+    \caption{System architecture diagram}
+    \label{fig:system_architecture}
+\end{figure}
+
+\subsubsection{Conciderations} \label{sec:conciderations}
+Cloudflare Workers (ref?) was chosen as the cloud compute, due to existing experience with the system. Previous experience has shown that services like AWS, Azure or GCP require considerably more configuration and tinkering to get to the same starting point as with Cloudflare Workers.
+
+The monorepo structure was also chosen over something closer to microservices, due to the small team size. Since the team consisted of 4 members, it made more sense to separate the project into 3 different smaller "products". One for the code that would run on the edge devices, one for the backend server that would talk to the database, and one for the frontend web-app. 
+
+The frontend web-app was decided to be out-of-scope, as it was determined that the time it would take to get a good-looking, usable product would be better spent elsewhere. Instead, gen-ai was used to generate a vertical slice, to view and present the data collected by the hardware prototypes.
+
+
+\subsubsection{Communication Protocols}
+Early on, a decision was made to deliberately leave out live data, fetching and updating. It was regarded too complex to implement within the time limit, and would require a different cloud infrastructure setup, to be able to support WebSocket, or another real-time protocol.
+
+Instead, a focus was put on how you could secure the edge device together with the server, and strongly authenticate that the received data was correct, as well as identify each edge device to know who's data was received. To achieve this, two options were concidered, either using Cloudflare Tunnels together with the worker, or using a more universally applicable \acrshort{mtls}, with client certificates.
+
+Cloudflare Tunnels would potentially allow two-way communication, to allow secure remote access for potential manual updates or other configuration changes. The downside is that it relies on vendor specific products, and would therefor be susceptible to vendor lock-in.
+
+\acrshort{mtls} does also come with some downsides when compared to Cloudflare Tunnels, but the flexibility that it provides is why it was chosen. It can be used with many different protocols like MQTT, or raw UDP streams if the system should support larger real-time data streaming. The one major downside of \acrshort{mtls} that you would have to figure out, is rotating the certificates regularly, that way if a malicious actor got their hands on one certificate, it wouldn't just be valid until the end of time. For the purposes of this project however, that is out-of-scope, and a single certificate pair will be used for each edge device.  

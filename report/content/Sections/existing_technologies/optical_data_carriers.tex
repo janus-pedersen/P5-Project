@@ -1,0 +1,23 @@
+\subsection{\acrfull{odc}}
+Even if the name seems unfamiliar, you probably already know these. \acrshort{odc}'s are methods of storing data that relies on optical sensors like cameras or lasers to be read. Examples of these include QR codes, data matrices and bar-codes, as seen in \autoref{tab:odc_examples}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{>{\centering\arraybackslash}m{0.29\textwidth}
+                >{\centering\arraybackslash}m{0.29\textwidth}
+                >{\centering\arraybackslash}m{0.29\textwidth}}
+\textbf{QR Code} & \textbf{Data Matrix} & \textbf{Code 39} \\[-2pt]
+\includegraphics[width=0.25\textwidth]{report/content/Sections/existing_technologies/odcs/qr-code.png} &
+\includegraphics[width=0.25\textwidth]{report/content/Sections/existing_technologies/odcs/data-matrix.png} &
+\includegraphics[width=0.27\textwidth]{report/content/Sections/existing_technologies/odcs/code-39.png}
+\end{tabular}
+\caption{Examples encoding \texttt{1234567890}.}
+\label{tab:odc_examples}
+\end{table}
+
+The main attractive feature of a lot of these types of data carriers is their price. They are most often just printed on products or labels, making them as close to free as they could be \footnote{Bar-codes usually store EAN numbers, which depending on the region they are registered in can be quite costly. However this section discusses the price of the printed data carrier itself.}.
+
+Another attractive reason to use an \acrshort{odc}, is that virtually every smartphone has the capability to scan almost any type of \acrshort{odc}. Thus, requiring no special hardware. If special hardware is required however, even that is often very cheap, due to the fact that its used in almost every retail store and warehouse. 
+
+The main disadvantage for the use-case of this project however is the fact that they can only be scanned one at time, and require line-of-sight to be scanned. This would lead to potential users having to take out their phone, or another device, to scan a label printed on every tool every time they wanted to move something into, or out of a tracked space. 
