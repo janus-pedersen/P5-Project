@@ -26,36 +26,46 @@ defaults:
 jobs:
   app:
     runs-on: ubuntu-latest
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+      TURBO_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12.16.1
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: code/pnpm-lock.yaml
+      # Corepack fetches the pnpm version named in package.json, much faster than pnpm/action-setup.
+      - name: Set up pnpm
+        run: corepack enable && pnpm --version
 
+      # Reuse the installed packages while the lockfile is unchanged, so most runs skip installing.
+      - name: Restore installed packages
+        id: packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            code/node_modules
+            code/apps/*/node_modules
+            code/apps/edge/*/node_modules
+            code/packages/*/node_modules
+            !code/**/node_modules/.tmp
+            !code/**/node_modules/.vite
+            !code/**/node_modules/.cache
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('code/pnpm-lock.yaml', 'code/pnpm-workspace.yaml', 'code/**/package.json', '!code/**/node_modules/**') }}
       - name: Install dependencies
+        if: steps.packages.outputs.cache-hit != 'true'
         run: pnpm install --frozen-lockfile
-      - name: Build shared packages
-        run: |
-          pnpm --filter @rfidtool/contract build
-          pnpm --filter @rfidtool/database build
-      - name: Check API
-        run: |
-          pnpm --filter @rfidtool/server exec tsc --noEmit
-          pnpm --filter @rfidtool/server exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/rfidtool-server"
-      - name: Check frontend
-        run: |
-          pnpm --filter @rfidtool/web lint
-          pnpm --filter @rfidtool/web test
-          pnpm --filter @rfidtool/web build
-      - name: Verify migrations on a fresh local database
-        run: |
-          pnpm --filter @rfidtool/server exec wrangler d1 migrations apply DB --local --persist-to "$RUNNER_TEMP/rfidtool-d1"
-          pnpm --filter @rfidtool/server exec wrangler d1 migrations apply DB --local --persist-to "$RUNNER_TEMP/rfidtool-d1"
+
+      # Turborepo runs the checks side by side and skips any whose files have not changed
+      # since a previous run on this branch or on main.
+      - name: Restore check results
+        uses: actions/cache@v4
+        with:
+          path: code/.turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+      - name: Check API and frontend
+        run: pnpm turbo run build typecheck bundle lint test --filter='!./apps/edge/*' --continue
 
       - name: Migrate production database
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

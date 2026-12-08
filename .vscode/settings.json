@@ -6,16 +6,11 @@
   "prettier.configPath": "code/.prettierrc.js",
 
   "editor.codeActionsOnSave": {
-    "source.fixAll.eslint": "explicit"
+    "source.fixAll.oxc": "explicit"
   },
 
-  "eslint.enable": true,
-  "eslint.debug": false,
-  "eslint.workingDirectories": [
-    // Monorepo directories
-    { "pattern": "./code/apps/*/" },
-    { "pattern": "./code/packages/*/" }
-  ],
+  "oxc.configPath": "code/.oxlintrc.json",
+  "typescript.experimental.useTsgo": true,
 
   "files.associations": {
     "wrangler.json": "jsonc"

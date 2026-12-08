@@ -1,14 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import ts from 'typescript';
 
-// These browser-independent modules use type-only imports. Transpile them with the
-// project's TypeScript version so the tests also run on Node versions without TS stripping.
-async function loadModule(name, instance = '') {
-    const source = await readFile(new URL(`../src/lib/${name}.ts`, import.meta.url), 'utf8');
-    const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-    return import(`data:text/javascript;base64,${Buffer.from(`${outputText}\n// ${instance}`).toString('base64')}`);
+// The road matcher spaces its requests about a second apart and waits out rate limits.
+// Let those waits pass instantly, moving the clock forward instead, so the tests stay quick.
+let skippedMs = 0;
+const realNow = Date.now.bind(Date);
+const realSetTimeout = globalThis.setTimeout;
+Date.now = () => realNow() + skippedMs;
+globalThis.setTimeout = (callback, delay = 0, ...args) => {
+    skippedMs += Math.max(0, Number(delay) || 0);
+    return realSetTimeout(callback, 0, ...args);
+};
+
+// Node strips the types from these browser-independent modules itself. A different
+// `instance` loads a fresh copy of the module, with its own in-memory state.
+function loadModule(name, instance = '') {
+    return import(`../src/lib/${name}.ts?${instance}`);
 }
 
 function encodePolyline6(coordinates) {

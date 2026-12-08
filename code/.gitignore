@@ -36,3 +36,6 @@ apps/edge/sync/data
 # Locally prepared road-matching data
 /osrm-data/
 /valhalla-data/
+
+# Turborepo cache
+.turbo

@@ -4,6 +4,10 @@
   "scripts": {
     "dev": "pnpm run db:migrate:local && wrangler dev --persist-to .wrangler/state",
     "deploy": "wrangler deploy --minify",
+    "typecheck": "tsc --noEmit",
+    "bundle": "wrangler deploy --dry-run --minify --outdir dist",
+    "test": "rm -rf .wrangler/test-db && pnpm run test:migrations && pnpm run test:migrations",
+    "test:migrations": "wrangler d1 migrations apply DB --local --persist-to .wrangler/test-db",
     "postinstall": "pnpm cf-typegen",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
     "studio:local": "pnpm drizzle-kit studio --config drizzle.config.local.ts",
@@ -26,6 +30,7 @@
     "better-sqlite3": "^13.0.3",
     "dotenv": "^18.0.9",
     "drizzle-kit": "1.0.0-rc.5",
+    "typescript": "^7.0.2",
     "wrangler": "^4.152.0"
   }
 }
