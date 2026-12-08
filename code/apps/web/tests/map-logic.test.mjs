@@ -210,6 +210,35 @@ test('matching follows roads, keeps parked vans still and rejects invented detou
     } finally { globalThis.fetch = oldFetch; }
 });
 
+test('a turn stays in the right-hand lane of both streets, without a hook at the corner', async () => {
+    const oldFetch = globalThis.fetch;
+    const metres = 1 / 111320;
+    const east = metres / Math.cos(56 * Math.PI / 180);
+    // North up one street, then right onto another. Like Valhalla's real shapes, the first street ends with a
+    // stretch only a few metres long, which used to put the corner on the wrong side of the road.
+    const road = [[10, 56], [10, 56.01 - 4 * metres], [10, 56.01], [10.01, 56.01]];
+    globalThis.fetch = async (_url, init) => {
+        const body = JSON.parse(init.body);
+        const onRoad = body.shape.map(({ lon, lat }) => lon > 10 ? [lon, 56.01] : [10, lat]);
+        const reply = traceReply(road, onRoad);
+        reply.edges[0].traversability = 'both';
+        return okReply(reply);
+    };
+    try {
+        const { matchRoute } = await loadModule('mapMatching', 'corner');
+        const fixes = [[10, 56.008], [10, 56.009], [10, 56.0098], [10.0015, 56.01], [10.003, 56.01], [10.0045, 56.01]];
+        const route = await matchRoute('https://roads.example', fixes.map((position, k) => ({ position, timestamp: k * 10000, speed: 12, accuracy: 5 })));
+        const drawn = route.paths.flatMap(path => path ?? []);
+        assert.ok(drawn.length > 4, 'the turn is drawn along the road');
+        for (const [lon, lat] of drawn) {
+            assert.ok((lon - 10) / east > 1.7, `never left of the northbound lane (${((lon - 10) / east).toFixed(2)} m)`);
+            assert.ok((56.01 - lat) / metres > 1.7, `never left of the eastbound lane (${((56.01 - lat) / metres).toFixed(2)} m)`);
+        }
+        const corner = drawn.find(([lon, lat]) => Math.abs((lon - 10) / east - 1.75) < 0.05 && Math.abs((56.01 - lat) / metres - 1.75) < 0.05);
+        assert.ok(corner, 'the corner is where the two lanes meet');
+    } finally { globalThis.fetch = oldFetch; }
+});
+
 test('vans drive in the right-hand lane of two-way streets and parked vans never wander', async () => {
     const oldFetch = globalThis.fetch;
     const metres = 1 / 111320;

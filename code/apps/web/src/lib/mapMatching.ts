@@ -18,7 +18,8 @@ interface TraceResponse {
 }
 
 export const DEFAULT_MATCHING_URL = 'https://valhalla1.openstreetmap.de';
-const CACHE_VERSION = 'v4';
+// Bump when the drawn result changes, so routes matched by an older version are matched again.
+const CACHE_VERSION = 'v5';
 const CACHE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 // Valhalla limits a trace to 16,000 points and 200 km; stay well inside both.
 const MAX_BATCH_POINTS = 2000;
@@ -235,16 +236,32 @@ function keepRight(shape: Coordinate[], edges: NonNullable<TraceResponse['edges'
     const metres = 6371008.8 * Math.PI / 180;
     return shape.map((point, i) => {
         if (!twoWay[i]) return point;
-        // Direction of travel through this vertex, ignoring repeated points.
+        const scale = Math.cos(point[1] * Math.PI / 180);
+        // Unit right-hand normal of the stretch from a to b, in metres east and north.
+        const normal = (a: Coordinate, b: Coordinate): [number, number] | undefined => {
+            const east = (b[0] - a[0]) * scale, north = b[1] - a[1];
+            const length = Math.hypot(east, north);
+            return length ? [north / length, -east / length] : undefined;
+        };
+        // The stretches arriving at and leaving this vertex, ignoring repeated points.
         let before = i, after = i;
         while (before > 0 && shape[before][0] === point[0] && shape[before][1] === point[1]) before--;
         while (after < shape.length - 1 && shape[after][0] === point[0] && shape[after][1] === point[1]) after++;
-        const scale = Math.cos(point[1] * Math.PI / 180);
-        const east = (shape[after][0] - shape[before][0]) * scale, north = shape[after][1] - shape[before][1];
-        const length = Math.hypot(east, north);
-        if (!length) return point;
-        // The right-hand normal of (east, north) is (north, -east).
-        return [point[0] + (north / length) * LANE_OFFSET_METRES / (metres * scale), point[1] - (east / length) * LANE_OFFSET_METRES / metres];
+        const arriving = normal(shape[before], point), leaving = normal(point, shape[after]);
+        const first = arriving ?? leaving, second = leaving ?? arriving;
+        if (!first || !second) return point;
+        // At a corner, move to where the two shifted stretches meet, so the line stays a half lane from both
+        // streets. Averaging the two directions instead put a corner a few metres after a short stretch on the
+        // wrong side of the road, drawing a hook at every turn. Hairpins are capped at twice the offset.
+        const cos = first[0] * second[0] + first[1] * second[1];
+        let [x, y] = [first[0] + second[0], first[1] + second[1]];
+        const sum = Math.hypot(x, y);
+        if (sum < 1e-6) [x, y] = second;
+        else {
+            const miter = Math.min(sum / Math.max(1 + cos, 1e-6), 2);
+            [x, y] = [(x / sum) * miter, (y / sum) * miter];
+        }
+        return [point[0] + (x * LANE_OFFSET_METRES) / (metres * scale), point[1] + (y * LANE_OFFSET_METRES) / metres];
     });
 }
 
