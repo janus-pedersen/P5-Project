@@ -17,6 +17,8 @@ interface Props { vans: Presence<Van>[]; appearMs: number; onHover: (id: string 
 const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
 // A second click this soon after clicking a van counts as double-clicking that van.
 const DOUBLE_CLICK_MS = 500;
+// deck.gl draws a globe map as a globe only up to this zoom, and flat (Web Mercator) above it (see GlobeView).
+const GLOBE_MAX_ZOOM = 12;
 
 export const VanMarkers = memo(function VanMarkers({ vans, appearMs, onHover, onSelect, onDoubleClick }: Props) {
     const { current: map } = useMap();
@@ -64,6 +66,10 @@ export const VanMarkers = memo(function VanMarkers({ vans, appearMs, onHover, on
                     (512 * 2 ** map.getZoom()) / (40075016.686 * Math.cos(latitude))
                 );
             }, 0);
+            // On the globe, deck.gl lays a model's east/north axes onto the surface pointing west/south,
+            // turning it half way round, so zoomed out the van faced backwards. Turn it back.
+            const globe = map.getMap().getProjection()?.type === 'globe' && map.getZoom() <= GLOBE_MAX_ZOOM;
+            const turn = globe ? 180 : 0;
             overlay.current?.setProps({
                 layers: [
                     new ScenegraphLayer<Presence<Van>>({
@@ -71,11 +77,11 @@ export const VanMarkers = memo(function VanMarkers({ vans, appearMs, onHover, on
                         data: vans,
                         scenegraph: '/models/delivery.glb',
                         getPosition: d => d.item.position,
-                        getOrientation: d => [0, 180 - d.item.heading, 90],
+                        getOrientation: d => [0, 180 + turn - d.item.heading, 90],
                         // Even at its smallest a van is drawn a few pixels wide, so it also fades in and out.
                         getScale: scale,
                         getColor: d => [255, 255, 255, Math.round(255 * presenceAmount(d, now, appearMs))],
-                        updateTriggers: { getScale: now, getColor: now },
+                        updateTriggers: { getScale: now, getColor: now, getOrientation: turn },
                         sizeMinPixels: 6,
                         sizeMaxPixels: Math.max(10, pixelsPerMetre),
                         pickable: true,
