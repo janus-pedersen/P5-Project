@@ -1,4 +1,4 @@
-import { tags, ToolInsertSchema, tools } from '@rfidtool/database/schema';
+import { packet_tags, tags, ToolInsertSchema, tools } from '@rfidtool/database/schema';
 import { Hono } from 'hono';
 import { db } from './lib/drizzle';
 import { zValidator } from '@hono/zod-validator';
@@ -27,6 +27,21 @@ export const toolRouter = new Hono()
             .returning();
 
         return c.json(insertedTag);
+    })
+    /** Every tag the server knows, including ones a van has read but nobody has put on a tool yet. */
+    .get('/tag', async c => {
+        const result = await db(c).query.tags.findMany({ with: { tool: true } });
+        return c.json(result);
+    })
+    /** Remove a tag, the tool it is on and the readings of it. A van that reads it again adds it back as a new tag. */
+    .delete('/tag/:epc', async c => {
+        const epc = c.req.param('epc');
+        await db(c).batch([
+            db(c).delete(packet_tags).where(eq(packet_tags.epc, epc)),
+            db(c).delete(tools).where(eq(tools.epc, epc)),
+            db(c).delete(tags).where(eq(tags.epc, epc))
+        ]);
+        return c.json({ success: true });
     })
     .post(
         '/',
@@ -66,6 +81,26 @@ export const toolRouter = new Hono()
             return c.json(updatedTool);
         }
     )
+    /** Rename a tool or change its description. */
+    .patch(
+        '/:id',
+        zValidator('json', z.object({ name: z.string().trim().min(1).optional(), description: z.string().nullable().optional() })),
+        async c => {
+            const updatedTool = await db(c)
+                .update(tools)
+                .set(c.req.valid('json'))
+                .where(eq(tools.id, c.req.param('id')))
+                .returning();
+            if (!updatedTool.length) return c.json({ error: 'Tool not found' }, 404);
+            return c.json(updatedTool);
+        }
+    )
+    /** Delete a tool. Its tag stays registered, so it can go on another tool. */
+    .delete('/:id', async c => {
+        const deletedTool = await db(c).delete(tools).where(eq(tools.id, c.req.param('id'))).returning();
+        if (!deletedTool.length) return c.json({ error: 'Tool not found' }, 404);
+        return c.json(deletedTool);
+    })
     .get('/', zValidator('query', z.object({ q: z.string().optional() })), async c => {
         const { q } = c.req.valid('query');
         const result = await db(c).query.tools.findMany({

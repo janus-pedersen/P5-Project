@@ -1,0 +1,227 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useComputedColorScheme } from '@mantine/core';
+import { Wrench } from 'lucide-react';
+import type { MapRef } from 'react-map-gl/maplibre';
+import { FleetMap } from '../components/FleetMap';
+import { MapToolbar } from '../components/MapToolbar';
+import { SelectionCard } from '../components/SelectionCard';
+import { TimelineControl } from '../components/TimelineControl';
+import { statusSentence } from '../components/ToolStatusBadge';
+import { LostToolMarkers } from '../components/map/LostToolMarkers';
+import { MissingToolsCard } from '../components/map/MissingToolsCard';
+import { lostTools, type LostTool } from '../components/map/lostTools';
+import { useFleetData } from '../data/FleetData';
+import { useTimelinePlayback } from '../hooks/useTimelinePlayback';
+import type { Device } from '../lib/devices';
+import { boundsForPositions } from '../lib/mapBounds';
+import { devicePositionAtTime } from '../lib/routePlayback';
+import { DAY_MS, deviceSince, eventsSince, type TimeRange } from '../lib/timeRange';
+import { toolMapPosition, type Tool, type ToolEvent } from '../lib/tools';
+import { toolStatus } from '../lib/toolStatus';
+import { navigate, type MapFocus } from '../router';
+import './MapPage.css';
+
+const AERIAL_KEY = 'map-aerial';
+function readStoredAerial() {
+    try { return localStorage.getItem(AERIAL_KEY) === '1'; } catch { return false; }
+}
+function storeAerial(on: boolean) {
+    try { localStorage.setItem(AERIAL_KEY, on ? '1' : '0'); } catch { /* Private windows can block storage; the toggle still works. */ }
+}
+const RANGE_KEY = 'timeline-range';
+function readStoredRange(): TimeRange {
+    try { return localStorage.getItem(RANGE_KEY) === 'all' ? 'all' : 'day'; } catch { return 'day'; }
+}
+function storeRange(range: TimeRange) {
+    try { localStorage.setItem(RANGE_KEY, range); } catch { /* The switch still works for this visit. */ }
+}
+
+/** The current time, moved on once a minute so the last-24-hours window slides without re-rendering every second. */
+function useMinuteClock() {
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+        return () => window.clearInterval(timer);
+    }, []);
+    return now;
+}
+
+/** Room around framed vans, so the timeline, toolbar and missing-tools card don't cover them. */
+function fitPadding(container: HTMLElement) {
+    const { clientWidth: width, clientHeight: height } = container;
+    const padding = { top: 110, bottom: 90, left: width >= 700 ? 340 : 50 /* the open missing-tools card is about 300px wide */, right: 50 };
+    // MapLibre refuses to fit when the padding leaves no room, which happens on small phones.
+    if (padding.top + padding.bottom > height - 80) padding.top = padding.bottom = 30;
+    if (padding.left + padding.right > width - 80) padding.left = padding.right = 30;
+    return padding;
+}
+
+/** Where to go for a focus: a van where it is; a tool in the van that has it, where it was taken out, or where it was last read. */
+function focusPosition(focus: MapFocus, devices: Device[], tools: Tool[], events: Record<string, ToolEvent[]>, failedIds: string[], time: number): [number, number] | undefined {
+    if (focus.kind === 'vehicle') {
+        const van = devices.find(device => device.id === focus.id);
+        return van && (devicePositionAtTime(van, time) ?? van.points.at(-1)?.position);
+    }
+    const tool = tools.find(item => item.id === focus.id);
+    if (!tool) return undefined;
+    const list = events[tool.id] ?? [];
+    const status = toolStatus(tool, list, failedIds.includes(tool.id), devices, time);
+    if (status.kind === 'lost') return status.lostAt;
+    const van = status.vanId ? devices.find(device => device.id === status.vanId) : undefined;
+    return (van && devicePositionAtTime(van, time)) ?? status.last?.position ?? toolMapPosition(list, devices, time);
+}
+
+/** Map: where the vans are and where tools were lost. */
+export function MapPage({ focus }: { focus?: MapFocus }) {
+    const map = useRef<MapRef>(null);
+    const dark = useComputedColorScheme('light') === 'dark';
+    const { fleet, catalog } = useFleetData();
+    const { devices } = fleet;
+    const [mapReady, setMapReady] = useState(false);
+    const [is3D, setIs3D] = useState(true);
+    const [aerial, setAerial] = useState(readStoredAerial);
+    const [range, setRange] = useState<TimeRange>(readStoredRange);
+    const now = useMinuteClock();
+    const rangeStart = range === 'day' ? now - DAY_MS : -Infinity;
+    // What the routes and timeline show: everything, or only the last 24 hours. Missing tools stay missing either way.
+    const mapDevices = useMemo(() => range === 'all' ? devices : devices.map(device => deviceSince(device, rangeStart)), [devices, range, rangeStart]);
+    const mapEvents = useMemo(() => range === 'all' ? catalog.events : eventsSince(catalog.events, rangeStart), [catalog.events, range, rangeStart]);
+    const timestamps = useMemo(() => [...new Set([...mapDevices.flatMap(device => device.points.map(point => point.timestamp)), ...Object.values(mapEvents).flatMap(events => events.map(event => event.timestamp))])].sort((a, b) => a - b), [mapDevices, mapEvents]);
+    const playback = useTimelinePlayback(timestamps);
+    const { time } = playback;
+    // Replaying a moment that has just left the window: return to live rather than show an empty map.
+    useEffect(() => {
+        if (!playback.live && time < rangeStart) playback.goLive();
+    }, [playback, time, rangeStart]);
+    function changeRange(next: TimeRange) {
+        setRange(next);
+        storeRange(next);
+    }
+
+    // A new focus in the address opens that van's card or that tool's callout.
+    const focusKey = focus ? `${focus.kind}:${focus.id}` : '';
+    const [selectedVan, setSelectedVan] = useState<string | null>(focus?.kind === 'vehicle' ? focus.id : null);
+    const [openLost, setOpenLost] = useState<string | null>(focus?.kind === 'tool' ? focus.id : null);
+    const [shownFocus, setShownFocus] = useState(focusKey);
+    if (shownFocus !== focusKey) {
+        setShownFocus(focusKey);
+        if (focus) {
+            setSelectedVan(focus.kind === 'vehicle' ? focus.id : null);
+            setOpenLost(focus.kind === 'tool' ? focus.id : null);
+        }
+    }
+
+    const lost = useMemo(() => lostTools(catalog.tools, catalog.events, catalog.failedIds, devices, time), [catalog.tools, catalog.events, catalog.failedIds, devices, time]);
+    const focusedTool = focus?.kind === 'tool' ? catalog.tools.find(tool => tool.id === focus.id) : undefined;
+    const focusedStatus = focusedTool && toolStatus(focusedTool, catalog.events[focusedTool.id], catalog.failedIds.includes(focusedTool.id), devices, time);
+    const focusedLost = focusedTool && lost.find(tool => tool.id === focusedTool.id);
+    // The red pin already marks where it was taken out, so leave out the reading's dot underneath it.
+    const focusedEvents = useMemo(() => {
+        const events = focusedTool ? mapEvents[focusedTool.id] ?? [] : [];
+        return focusedLost ? events.filter(event => event.id !== focusedLost.eventId) : events;
+    }, [focusedTool, focusedLost, mapEvents]);
+
+    // The first camera move puts the map in place; later ones fly so you can follow where it went.
+    const firstMove = useRef(true);
+    const moveDuration = () => {
+        const duration = firstMove.current ? 0 : 800;
+        firstMove.current = false;
+        return duration;
+    };
+    const fitPositions = (positions: [number, number][]) => {
+        const bounds = boundsForPositions(positions);
+        const current = map.current;
+        if (bounds && current) current.fitBounds(bounds, { padding: fitPadding(current.getContainer()), maxZoom: 16, duration: moveDuration() });
+    };
+    const vehiclePositions = mapDevices.flatMap(device => {
+        const position = devicePositionAtTime(device, time);
+        return position ? [position] : [];
+    });
+    const focusVehicles = () => fitPositions(vehiclePositions);
+    /** Frame the routes shown on the map, or all history when nothing falls inside the last 24 hours. */
+    const fitRoutes = () => {
+        const points = devices.flatMap(device => device.points);
+        const shown = points.filter(point => point.timestamp >= rangeStart);
+        fitPositions((shown.length ? shown : points).map(point => point.position));
+    };
+
+    // Without a focus, frame the vans once; background updates leave the camera where the user put it.
+    const fitPending = useRef(true);
+    useEffect(() => {
+        if (!mapReady || !fitPending.current || focus || !devices.some(device => device.points.length)) return;
+        fitPending.current = false;
+        fitRoutes();
+    }, [mapReady, devices, focusKey]);
+
+    // Fly to a focus once what it points at has loaded, and again whenever the address names another one.
+    const flownFocus = useRef('');
+    useEffect(() => {
+        if (!focus) { flownFocus.current = ''; return; }
+        if (!mapReady || flownFocus.current === focusKey) return;
+        const loaded = focus.kind === 'vehicle' ? devices.some(device => device.id === focus.id) || !fleet.loading : !catalog.loading && !fleet.loading;
+        if (!loaded) return;
+        flownFocus.current = focusKey;
+        const position = focusPosition(focus, devices, catalog.tools, catalog.events, catalog.failedIds, time);
+        if (position) {
+            fitPending.current = false;
+            map.current?.flyTo({ center: position, zoom: Math.max(15, map.current.getZoom()), duration: moveDuration() });
+        } else if (fitPending.current) {
+            // Nothing to show for it (say, a tool no van has read yet), so show the vans instead of an empty spot.
+            fitPending.current = false;
+            fitRoutes();
+        }
+    }, [mapReady, focusKey, devices, catalog.tools, catalog.events, catalog.failedIds, catalog.loading, fleet.loading]);
+
+    // Stable, so the 3D van layer is not rebuilt on every render.
+    const selectVan = useCallback((id: string) => { setSelectedVan(id); setOpenLost(null); }, []);
+    const closeVan = useCallback(() => setSelectedVan(null), []);
+    const openVan = useCallback((id: string) => navigate({ page: 'van', vanId: id }), []);
+    const openLostTool = useCallback((id: string | null) => { setOpenLost(id); if (id) setSelectedVan(null); }, []);
+    function showLost(tool: LostTool) {
+        openLostTool(tool.id);
+        map.current?.flyTo({ center: tool.position, zoom: Math.max(16, map.current.getZoom()), duration: moveDuration() });
+    }
+    const refreshAll = () => {
+        void fleet.refresh();
+        void catalog.refresh();
+        if (!focus) focusVehicles();
+    };
+
+    return <div className={`map-page${focusedTool ? ' map-page-with-selection' : ''}`}>
+        <FleetMap
+            ref={map} devices={mapDevices} time={time} dark={dark} aerial={aerial}
+            toolId={focusedTool?.id} toolName={focusedTool?.name} toolEvents={focusedEvents}
+            selectedVanId={selectedVan} onVanClick={selectVan} onVanClose={closeVan} onOpenVan={openVan}
+            onPitchEnd={pitch => setIs3D(pitch > 1)} onReady={() => setMapReady(true)}>
+            <LostToolMarkers tools={lost} openId={openLost} onOpen={openLostTool} focusedId={focusedTool?.id} />
+        </FleetMap>
+        <div className="map-top">
+            <TimelineControl
+                time={time} live={playback.live} timestamps={timestamps} playing={playback.playing} speed={playback.speed}
+                range={range} onRange={changeRange}
+                onSelect={playback.select} onLive={playback.goLive} onTogglePlayback={playback.togglePlayback} onSpeed={playback.setSpeed}
+            />
+            <MissingToolsCard tools={lost} loading={catalog.loading} live={playback.live} time={time} openId={openLost} onShow={showLost} />
+        </div>
+        <div className="map-controls">
+            <SelectionCard mounted={!!focusedTool} icon={<Wrench size={18} />} color={focusedStatus?.kind === 'lost' ? 'red' : undefined}
+                title={focusedTool?.name ?? ''} description={focusedStatus ? statusSentence(focusedStatus) : ''} onClose={() => navigate({ page: 'map' })} />
+            <MapToolbar
+                loading={fleet.loading || catalog.loading} error={[fleet.error, catalog.error].filter(Boolean).join(' ')}
+                hasVehicles={vehiclePositions.length > 0} is3D={is3D}
+                aerial={aerial} onToggleAerial={() => {
+                    const next = !aerial;
+                    setAerial(next);
+                    storeAerial(next);
+                }}
+                onRefresh={refreshAll} onFocusVehicles={focusVehicles}
+                onZoomIn={() => map.current?.zoomIn()} onZoomOut={() => map.current?.zoomOut()}
+                onToggleView={() => {
+                    const next = !is3D;
+                    setIs3D(next);
+                    map.current?.easeTo({ pitch: next ? 60 : 0, duration: 500 });
+                }}
+            />
+        </div>
+    </div>;
+}

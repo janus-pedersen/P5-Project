@@ -1,4 +1,4 @@
-import { forwardRef, useState, type CSSProperties } from 'react';
+import { forwardRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Map, { Layer, Marker, Source, type MapRef } from 'react-map-gl/maplibre';
 import { lastHeading, type Device } from '../lib/devices';
 import { deviceColor } from '../lib/deviceColors';
@@ -7,7 +7,6 @@ import { VanMarkers } from './VanMarkers';
 import { routeAtTime } from '../lib/routePlayback';
 import { VanInfoCard } from './VanInfoCard';
 import type { ToolEvent } from '../lib/tools';
-import { useSelection } from '../selection/SelectionContext';
 import { Transition } from '@mantine/core';
 import { useReducedMotion } from '@mantine/hooks';
 import { accuracyCircle, type AccuracyFeature } from '../lib/accuracyCircle';
@@ -29,9 +28,21 @@ const EMPTY_STYLE: StyleSpecification = { version: 8, sources: {}, layers: [] };
 // Shown inside the map's info button, next to the data credits.
 const FIX_THE_MAP = '<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Fix the map</a>';
 
-export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; dark: boolean; aerial: boolean; toolId?: string; toolName?: string; toolEvents: ToolEvent[]; onPitchEnd: (pitch: number) => void; onVanClick: (id: string) => void; panelVanId?: string | null }>(function FleetMap({ devices, time, dark, aerial, toolId, toolName, toolEvents, onPitchEnd, onVanClick, panelVanId }, ref) {
+interface Props {
+    devices: Device[]; time: number; dark: boolean; aerial: boolean;
+    /** The tool whose readings are drawn as dots. */
+    toolId?: string; toolName?: string; toolEvents: ToolEvent[];
+    /** The clicked van: its card stays open with buttons. */
+    selectedVanId: string | null; onVanClick: (id: string) => void; onVanClose: () => void; onOpenVan: (id: string) => void;
+    onPitchEnd: (pitch: number) => void;
+    /** Called once the map exists and can be moved. */
+    onReady?: () => void;
+    /** Extra markers drawn on the map. */
+    children?: ReactNode;
+}
+
+export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, time, dark, aerial, toolId, toolName, toolEvents, selectedVanId, onVanClick, onVanClose, onOpenVan, onPitchEnd, onReady, children }, ref) {
     const mapStyle = useMapStyle(dark, aerial);
-    const { selection } = useSelection();
     const reducedMotion = useReducedMotion();
     const [hoveredVan, setHoveredVan] = useState<string | null>(null);
     const routes = devices.map(device => {
@@ -43,7 +54,7 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
     const accuracyFeatures: AccuracyFeature[] = [];
     for (const { device, points } of routes) {
         const point = points.at(-1);
-        if (!point || point.accuracy == null || (hoveredVan !== device.id && !(selection?.kind === 'vehicle' && selection.id === device.id))) continue;
+        if (!point || point.accuracy == null || (hoveredVan !== device.id && selectedVanId !== device.id)) continue;
         const feature = accuracyCircle(point.position, point.accuracy, deviceColor(device.id));
         if (feature) accuracyFeatures.push(feature);
     }
@@ -51,7 +62,7 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
     return <Map ref={ref} projection="globe" renderWorldCopies={false} maxPitch={80} initialViewState={{ longitude: 9.921, latitude: 57.0486, zoom: 16, pitch: 60, bearing: -20 }}
         attributionControl={{ customAttribution: FIX_THE_MAP, compact: true }}
         mapStyle={mapStyle ?? EMPTY_STYLE} style={{ width: '100%', height: '100%' }} onPitchEnd={event => onPitchEnd(event.viewState.pitch)}
-        onLoad={event => { registerPoiIcons(event.target); collapseAttribution(event.target); }}>
+        onLoad={event => { registerPoiIcons(event.target); collapseAttribution(event.target); onReady?.(); }}>
         <TrackpadControls />
         <AccuracyOverlay id="vehicle-gps-accuracy" features={accuracyFeatures} />
         <ToolEventMarkers key={toolId ?? 'no-tool'} events={toolEvents} time={time} toolName={toolName} />
@@ -73,12 +84,14 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
             const { position } = view;
             const point = points.at(-1);
             if (!position || !point) return null;
-            // While the van's side panel is open it already names the van, so the card only appears on hover.
-            const selected = selection?.kind === 'vehicle' && selection.id === device.id;
-            const showCard = hoveredVan === device.id || (selected && panelVanId !== device.id);
-            return <Marker key={`info-${device.id}`} longitude={position[0]} latitude={position[1]} anchor="bottom" offset={[0, -42]} style={{ zIndex: 3 }}>
-                <Transition mounted={showCard} transition="fade-up" duration={reducedMotion ? 0 : 160}>{style => <div style={style}><VanInfoCard id={device.id} point={point} interpolated={view.interpolated} matched={view.snapped} /></div>}</Transition>
+            const selected = selectedVanId === device.id;
+            return <Marker key={`info-${device.id}`} longitude={position[0]} latitude={position[1]} anchor="bottom" offset={[0, -42]} style={{ zIndex: selected ? 7 : 3 }}>
+                <Transition mounted={selected || hoveredVan === device.id} transition="fade-up" duration={reducedMotion ? 0 : 160}>{style => <div style={style}>
+                    <VanInfoCard id={device.id} point={point} interpolated={view.interpolated} matched={view.snapped}
+                        onOpen={selected ? () => onOpenVan(device.id) : undefined} onClose={selected ? onVanClose : undefined} />
+                </div>}</Transition>
             </Marker>;
         })}
+        {children}
     </Map>;
 });
