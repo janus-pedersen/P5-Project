@@ -59,18 +59,10 @@
 
 @media (prefers-reduced-motion: reduce) { .lost-tool-pin, .lost-tool-callout-wrap, .missing-tools-chevron { transition: none; } }
 
-/* Wide screens: zoom stack in the bottom-right corner, above the map credits button. */
-.map-zoom-corner { position: absolute; z-index: 10; right: 12px; bottom: 60px; }
-
-/* Wide screens: the credits button is drawn like the zoom stack (same width, frame and right edge), so the two read as one
-   set of controls. Opened, the credits grow to the left of the button. */
-.map-page-docked .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-attrib.maplibregl-compact {
-    min-height: 38px; margin: 0 12px 12px 0; padding: 0 38px 0 0;
-    border: 1px solid var(--mantine-color-default-border); border-radius: var(--mantine-radius-md); box-shadow: var(--mantine-shadow-md);
-}
-.map-page-docked .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-attrib.maplibregl-compact-show { min-height: 20px; padding: 9px 46px 9px 12px; }
-.map-page-docked .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button { width: 38px; height: 38px; border-radius: calc(var(--mantine-radius-md) - 1px); background-position: center; background-size: 28px; }
-.map-page-docked .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button:hover { background-color: var(--mantine-color-default-hover); }
+/* Wide screens: zoom stack in the bottom-right corner, with the small map credits button beside it on the left.
+   Opened, the credits grow further left, so they never run under the stack. */
+.map-zoom-corner { position: absolute; z-index: 10; right: 12px; bottom: 12px; }
+.map-page-docked .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-attrib.maplibregl-compact { margin: 0 60px 12px 0; }
 
 /* Wide screens: the missing tools and view settings fill the left menu under the page links. */
 .missing-tools-docked { display: flex; flex: 1; flex-direction: column; min-height: 0; margin-top: var(--mantine-spacing-sm); border-top: 1px solid var(--mantine-color-default-border); }
