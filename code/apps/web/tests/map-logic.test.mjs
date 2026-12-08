@@ -291,3 +291,20 @@ test('tool event dots at the same spot are pulled apart so each can be clicked',
     }
     assert.ok(offsets.slice(0, 3).every(([x, y]) => Math.hypot(x, y) <= 16), 'dots stay close to where they happened');
 });
+
+test('the last-24-hours view drops older points and keeps road matches lined up', async () => {
+    const { deviceSince, eventsSince } = await loadModule('timeRange');
+    const point = (timestamp, lon) => ({ timestamp, position: [lon, 55] });
+    const device = {
+        id: 'van', points: [point(1, 10), point(2, 11), point(3, 12)],
+        matched: { positions: [[10, 55], [11, 55], [12, 55]], snapped: [true, false, true], paths: [[[10, 55], [11, 55]], [[11, 55], [12, 55]], null] },
+    };
+    const recent = deviceSince(device, 2);
+    assert.deepEqual(recent.points.map(p => p.timestamp), [2, 3]);
+    assert.deepEqual(recent.matched.positions, [[11, 55], [12, 55]]);
+    assert.deepEqual(recent.matched.snapped, [false, true]);
+    assert.deepEqual(recent.matched.paths, [[[11, 55], [12, 55]], null]);
+    assert.equal(deviceSince(device, 0), device);
+    assert.deepEqual(deviceSince(device, 10).points, []);
+    assert.deepEqual(eventsSince({ drill: [{ timestamp: 1 }, { timestamp: 5 }] }, 2), { drill: [{ timestamp: 5 }] });
+});
