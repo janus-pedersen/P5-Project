@@ -15,6 +15,9 @@ export async function upload(db: NodeSQLiteDatabase, url: string, dispatcher?: D
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ packets: batch.map(({ id, payload }) => ({ ...payload, counter: id })) }),
         signal: AbortSignal.timeout(30_000),
+        // A login page (like Cloudflare Access) answers with a redirect. Followed, it ends on the
+        // login page with 200, and the packets would be marked as sent without reaching the server.
+        redirect: 'manual',
         dispatcher
     });
     if (!response.ok) throw new Error(`The server answered ${response.status}: ${await response.text()}`);

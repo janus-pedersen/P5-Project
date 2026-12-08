@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, mock, test } from 'node:test';
 import { drizzle } from 'drizzle-orm/node-sqlite';
 import { migrate } from 'drizzle-orm/node-sqlite/migrator';
@@ -6,6 +8,8 @@ import { packets } from '../src/db/schema';
 import { upload } from '../src/upload';
 
 const URL = 'https://server/device/data';
+/** The tests above mock fetch more than once per test, which restoreAll does not fully undo. */
+const realFetch = globalThis.fetch;
 const message = (n: number) => ({ type: 'ERROR_MESSAGE', timestamp: '2026-12-04T10:00:00.000Z', message: `${n}` }) as const;
 
 function setup(count: number) {
@@ -60,4 +64,24 @@ test('keeps the packets after no internet or an error answer, and never reuses a
     await upload(db, URL);
 
     assert.deepEqual(fetch.mock.calls.map(sent).flat().map(packet => packet.counter), [1, 2]);
+});
+
+test('keeps the packets when a login page redirects the upload', async () => {
+    const db = setup(1);
+    mock.method(globalThis, 'fetch', realFetch);
+    const server = createServer((request, response) => {
+        if (request.url === '/login') return response.end('<!doctype html>Sign in');
+        response.writeHead(302, { Location: '/login' }).end();
+    });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+        const { port } = server.address() as AddressInfo;
+        await assert.rejects(upload(db, `http://127.0.0.1:${port}/device/data`), /302/);
+    } finally {
+        server.close();
+    }
+
+    const fetch = mock.method(globalThis, 'fetch', async () => new Response('{}'));
+    await upload(db, URL);
+    assert.equal(sent(fetch.mock.calls[0]).length, 1);
 });
