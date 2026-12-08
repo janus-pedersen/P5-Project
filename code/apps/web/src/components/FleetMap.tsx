@@ -3,7 +3,7 @@ import Map, { Layer, Marker, Source, type MapRef } from 'react-map-gl/maplibre';
 import { lastHeading, type Device } from '../lib/devices';
 import { deviceColor } from '../lib/deviceColors';
 import { TrackpadControls } from './TrackpadControls';
-import { VanMarkers } from './VanMarkers';
+import { VanMarkers, type Van } from './VanMarkers';
 import { routeAtTime } from '../lib/routePlayback';
 import { VanInfoCard } from './VanInfoCard';
 import type { ToolEvent } from '../lib/tools';
@@ -34,7 +34,7 @@ interface Props {
     /** The tool whose readings are drawn as dots. */
     toolId?: string; toolName?: string; toolEvents: ToolEvent[];
     /** The clicked van: its card stays open with buttons. */
-    selectedVanId: string | null; onVanClick: (id: string) => void; onVanClose: () => void; onOpenVan: (id: string) => void;
+    selectedVanId: string | null; onVanClick: (van: Van) => void; onVanDoubleClick: (van: Van) => void; onVanClose: () => void; onOpenVan: (id: string) => void;
     onPitchEnd: (pitch: number) => void;
     /** Called once the map exists and can be moved. */
     onReady?: () => void;
@@ -42,7 +42,7 @@ interface Props {
     children?: ReactNode;
 }
 
-export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, time, dark, aerial, toolId, toolName, toolEvents, selectedVanId, onVanClick, onVanClose, onOpenVan, onPitchEnd, onReady, children }, ref) {
+export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, time, dark, aerial, toolId, toolName, toolEvents, selectedVanId, onVanClick, onVanDoubleClick, onVanClose, onOpenVan, onPitchEnd, onReady, children }, ref) {
     const mapStyle = useMapStyle(dark, aerial);
     const reducedMotion = useReducedMotion();
     const [hoveredVan, setHoveredVan] = useState<string | null>(null);
@@ -83,7 +83,7 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
         {vanPresence.map(({ id, item: van, leaving }) => <Marker key={`glow-${id}`} longitude={van.position[0]} latitude={van.position[1]} pitchAlignment="map" rotationAlignment="map" style={{ pointerEvents: 'none' }}>
             <div className={`van-glow ${leaving ? 'map-leave' : 'map-appear'}`} style={{ '--van-color': deviceColor(id) } as CSSProperties} />
         </Marker>)}
-        <VanMarkers vans={vanPresence} appearMs={appearMs} onHover={setHoveredVan} onSelect={onVanClick} />
+        <VanMarkers vans={vanPresence} appearMs={appearMs} onHover={setHoveredVan} onSelect={onVanClick} onDoubleClick={onVanDoubleClick} />
         {routes.map(({ device, view, points }) => {
             const { position } = view;
             const point = points.at(-1);

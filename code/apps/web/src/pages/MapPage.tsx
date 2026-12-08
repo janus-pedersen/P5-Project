@@ -3,6 +3,7 @@ import { useComputedColorScheme } from '@mantine/core';
 import { Wrench } from 'lucide-react';
 import type { MapRef } from 'react-map-gl/maplibre';
 import { FleetMap } from '../components/FleetMap';
+import type { Van } from '../components/VanMarkers';
 import { MapToolbar, MapViewSettings, MapZoomControls } from '../components/MapToolbar';
 import { NavSlot, NavSlotContext } from '../components/NavSlot';
 import { SelectionCard } from '../components/SelectionCard';
@@ -183,7 +184,18 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     }, [mapReady, focusKey, devices, catalog.tools, catalog.events, catalog.failedIds, catalog.loading, fleet.loading]);
 
     // Stable, so the 3D van layer is not rebuilt on every render.
-    const selectVan = useCallback((id: string) => { setSelectedVan(id); setOpenLost(null); }, []);
+    // Clicking a van opens its card and glides it to the middle; double-clicking also zooms in on it.
+    const selectVan = useCallback((van: Van) => {
+        setSelectedVan(van.id);
+        setOpenLost(null);
+        map.current?.easeTo({ center: van.position, duration: 600 });
+    }, []);
+    const zoomToVan = useCallback((van: Van) => {
+        setSelectedVan(van.id);
+        setOpenLost(null);
+        const current = map.current;
+        current?.easeTo({ center: van.position, zoom: Math.min(19, Math.max(17, current.getZoom() + 1)), duration: 700 });
+    }, []);
     const closeVan = useCallback(() => setSelectedVan(null), []);
     const openVan = useCallback((id: string) => navigate({ page: 'van', vanId: id }), []);
     const openLostTool = useCallback((id: string | null) => { setOpenLost(id); if (id) setSelectedVan(null); }, []);
@@ -218,7 +230,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
         <FleetMap
             ref={map} devices={mapDevices} time={time} dark={dark} aerial={aerial}
             toolId={focusedTool?.id} toolName={focusedTool?.name} toolEvents={focusedEvents}
-            selectedVanId={selectedVan} onVanClick={selectVan} onVanClose={closeVan} onOpenVan={openVan}
+            selectedVanId={selectedVan} onVanClick={selectVan} onVanDoubleClick={zoomToVan} onVanClose={closeVan} onOpenVan={openVan}
             onPitchEnd={pitch => setIs3D(pitch > 1)} onReady={() => setMapReady(true)}>
             <LostToolMarkers tools={lost} openId={openLost} onOpen={openLostTool} focusedId={focusedTool?.id} />
         </FleetMap>
