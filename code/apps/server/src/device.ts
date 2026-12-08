@@ -3,6 +3,7 @@ import { db } from './lib/drizzle';
 import { zValidator } from '@hono/zod-validator';
 import { DeviceStatusPacketSchema, PayloadSchema } from '@rfidtool/contract';
 import { and, desc, eq, max } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
 import { packets, packet_tags, tags } from '@rfidtool/database/schema';
 import { cert } from './middleware/cert';
 import { secure } from './middleware/secure';
@@ -46,73 +47,38 @@ export const deviceRouter = new Hono<{ Bindings: CloudflareBindings }>()
         );
         return c.json(results);
     })
+    /**
+     * Everything is saved in one batch: D1 allows a Worker only 50 queries per request on the free plan
+     * (a batch counts as one), and a van that was offline uploads 100 packets at once.
+     */
     .post('/data', zValidator('json', PayloadSchema), cert, secure, async c => {
-        const payload = c.req.valid('json');
-        const { packets: payloadPackets } = payload;
+        const { packets: payloadPackets } = c.req.valid('json');
+        const deviceCn = c.get('cert').cn;
+        const queries: BatchItem<'sqlite'>[] = [];
 
         for (const packet of payloadPackets) {
-            const dbPackets = await db(c)
-                .insert(packets)
-                .values({
-                    deviceCn: c.get('cert').cn,
-                    payload: JSON.stringify(packet),
-                    type: packet.type,
-                    timestamp: new Date(packet.timestamp)
-                })
-                .returning();
+            const id = crypto.randomUUID();
+            queries.push(
+                db(c)
+                    .insert(packets)
+                    .values({ id, deviceCn, payload: JSON.stringify(packet), type: packet.type, timestamp: new Date(packet.timestamp) })
+            );
 
-            switch (packet.type) {
-                case 'RFID_TAG_EVENT':
-                    await db(c).batch([
-                        db(c)
-                            .insert(tags)
-                            .values({
-                                epc: packet.tag.epc
-                            })
-                            .onConflictDoNothing({
-                                target: tags.epc
-                            }),
-
-                        db(c)
-                            .insert(packet_tags)
-                            .values({
-                                epc: packet.tag.epc,
-                                packetId: dbPackets[0].id
-                            })
-                            .onConflictDoNothing({
-                                target: [packet_tags.epc, packet_tags.packetId]
-                            })
-                    ]);
-                    break;
-                case 'RFID_TAG_SNAPSHOT':
-                    for (const tag of packet.tags) {
-                        await db(c).batch([
-                            db(c)
-                                .insert(tags)
-                                .values({
-                                    epc: tag.epc
-                                })
-                                .onConflictDoNothing({
-                                    target: tags.epc
-                                }),
-
-                            db(c)
-                                .insert(packet_tags)
-                                .values({
-                                    epc: tag.epc,
-                                    packetId: dbPackets[0].id
-                                })
-                                .onConflictDoNothing({
-                                    target: [packet_tags.epc, packet_tags.packetId]
-                                })
-                        ]);
-                    }
-                    break;
-                default:
-                    break;
+            const epcs =
+                packet.type === 'RFID_TAG_EVENT' ? [packet.tag.epc] : packet.type === 'RFID_TAG_SNAPSHOT' ? packet.tags.map(t => t.epc) : [];
+            for (const epc of epcs) {
+                queries.push(
+                    db(c).insert(tags).values({ epc }).onConflictDoNothing({ target: tags.epc }),
+                    db(c)
+                        .insert(packet_tags)
+                        .values({ epc, packetId: id })
+                        .onConflictDoNothing({ target: [packet_tags.epc, packet_tags.packetId] })
+                );
             }
         }
 
+        const [first, ...rest] = queries;
+        if (first) await db(c).batch([first, ...rest]);
         return c.json({ success: true });
     })
     .get('/:cn/packets', async c => {
