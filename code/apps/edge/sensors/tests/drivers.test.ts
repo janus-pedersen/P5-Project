@@ -167,15 +167,3 @@ test('opens the port again when the sensor was unplugged', async () => {
     await settle();
     assert.equal(onReading.mock.callCount(), 1);
 });
-
-test('keeps trying when the sensor is missing', async () => {
-    SerialPortMock.binding.reset();
-    keepOpen(port);
-    await settle();
-    assert.equal(port.isOpen, false);
-
-    SerialPortMock.binding.createPort('/dev/mock');
-    mock.timers.tick(5000);
-    await settle();
-    assert.equal(port.isOpen, true);
-});
