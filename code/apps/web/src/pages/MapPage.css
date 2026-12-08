@@ -58,3 +58,14 @@
 .map-callout.map-callout-interactive { pointer-events: auto; }
 
 @media (prefers-reduced-motion: reduce) { .lost-tool-pin, .lost-tool-callout-wrap, .missing-tools-chevron { transition: none; } }
+
+/* Wide screens: zoom stack in the bottom-right corner, above the map credits button. */
+.map-zoom-corner { position: absolute; z-index: 10; right: 12px; bottom: 44px; }
+
+/* Wide screens: the missing tools and view settings fill the left menu under the page links. */
+.missing-tools-docked { display: flex; flex: 1; flex-direction: column; min-height: 0; margin-top: var(--mantine-spacing-sm); border-top: 1px solid var(--mantine-color-default-border); }
+.missing-tools-docked-head { padding: 12px 6px 6px; }
+.missing-tools-docked .missing-tools-body { flex: 1; border-top: 0; padding-top: 0; }
+.missing-tools-docked .missing-tools-list { padding: 0; }
+.missing-tools-docked .missing-tools-legend { padding: 8px 6px; }
+.map-view-settings { flex: none; padding: 10px 0 2px; border-top: 1px solid var(--mantine-color-default-border); }

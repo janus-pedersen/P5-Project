@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useComputedColorScheme } from '@mantine/core';
 import { Wrench } from 'lucide-react';
 import type { MapRef } from 'react-map-gl/maplibre';
 import { FleetMap } from '../components/FleetMap';
-import { MapToolbar } from '../components/MapToolbar';
+import { MapToolbar, MapViewSettings, MapZoomControls } from '../components/MapToolbar';
+import { NavSlot, NavSlotContext } from '../components/NavSlot';
 import { SelectionCard } from '../components/SelectionCard';
 import { TimelineControl } from '../components/TimelineControl';
 import { statusSentence } from '../components/ToolStatusBadge';
 import { LostToolMarkers } from '../components/map/LostToolMarkers';
-import { MissingToolsCard } from '../components/map/MissingToolsCard';
+import { MissingToolsCard, MissingToolsPanel } from '../components/map/MissingToolsCard';
 import { lostTools, type LostTool } from '../components/map/lostTools';
 import { useFleetData } from '../data/FleetData';
 import { useTimelinePlayback } from '../hooks/useTimelinePlayback';
@@ -46,10 +47,10 @@ function useMinuteClock() {
     return now;
 }
 
-/** Room around framed vans, so the timeline, toolbar and missing-tools card don't cover them. */
-function fitPadding(container: HTMLElement) {
+/** Room around framed vans, so the timeline, toolbar and missing-tools card don't cover them. With the list in the menu, only the timeline and zoom stack sit on the map. */
+function fitPadding(container: HTMLElement, docked: boolean) {
     const { clientWidth: width, clientHeight: height } = container;
-    const padding = { top: 110, bottom: 90, left: width >= 700 ? 340 : 50 /* the open missing-tools card is about 300px wide */, right: 50 };
+    const padding = docked ? { top: 100, bottom: 50, left: 50, right: 80 } : { top: 110, bottom: 90, left: width >= 700 ? 340 : 50 /* the open missing-tools card is about 300px wide */, right: 50 };
     // MapLibre refuses to fit when the padding leaves no room, which happens on small phones.
     if (padding.top + padding.bottom > height - 80) padding.top = padding.bottom = 30;
     if (padding.left + padding.right > width - 80) padding.left = padding.right = 30;
@@ -77,6 +78,8 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     const dark = useComputedColorScheme('light') === 'dark';
     const { fleet, catalog } = useFleetData();
     const { devices } = fleet;
+    // On wide screens the missing tools and view settings sit in the left menu, leaving the map clear.
+    const docked = useContext(NavSlotContext) !== null;
     const [mapReady, setMapReady] = useState(false);
     const [is3D, setIs3D] = useState(true);
     const [aerial, setAerial] = useState(readStoredAerial);
@@ -131,7 +134,12 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     const fitPositions = (positions: [number, number][]) => {
         const bounds = boundsForPositions(positions);
         const current = map.current;
-        if (bounds && current) current.fitBounds(bounds, { padding: fitPadding(current.getContainer()), maxZoom: 16, duration: moveDuration() });
+        if (!bounds || !current) return;
+        const camera = current.cameraForBounds(bounds, { padding: fitPadding(current.getContainer(), docked), maxZoom: 16 });
+        if (!camera?.center || camera.zoom == null) return;
+        // The framing assumes a flat view; tilted, the near (bottom) part of the map spreads wider, so step back to keep it all in view.
+        const tilt = Math.min(current.getPitch(), 70) / 60;
+        current.easeTo({ center: camera.center, zoom: camera.zoom - tilt * 0.55, duration: moveDuration() });
     };
     const vehiclePositions = mapDevices.flatMap(device => {
         const position = devicePositionAtTime(device, time);
@@ -142,16 +150,18 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     const fitRoutes = () => {
         const points = devices.flatMap(device => device.points);
         const shown = points.filter(point => point.timestamp >= rangeStart);
-        fitPositions((shown.length ? shown : points).map(point => point.position));
+        // Missing tools count too, so no red pin starts off screen.
+        fitPositions([...(shown.length ? shown : points).map(point => point.position), ...lost.map(tool => tool.position)]);
     };
 
     // Without a focus, frame the vans once; background updates leave the camera where the user put it.
     const fitPending = useRef(true);
     useEffect(() => {
-        if (!mapReady || !fitPending.current || focus || !devices.some(device => device.points.length)) return;
+        // Wait for the tools too, so the missing-tool pins are framed with the vans.
+        if (!mapReady || !fitPending.current || focus || catalog.loading || !devices.some(device => device.points.length)) return;
         fitPending.current = false;
         fitRoutes();
-    }, [mapReady, devices, focusKey]);
+    }, [mapReady, devices, focusKey, catalog.loading]);
 
     // Fly to a focus once what it points at has loaded, and again whenever the address names another one.
     const flownFocus = useRef('');
@@ -187,6 +197,23 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
         if (!focus) focusVehicles();
     };
 
+    const missingProps = { tools: lost, loading: catalog.loading, live: playback.live, time, openId: openLost, onShow: showLost };
+    const viewProps = {
+        loading: fleet.loading || catalog.loading, error: [fleet.error, catalog.error].filter(Boolean).join(' '), is3D, aerial,
+        onToggleAerial: () => {
+            const next = !aerial;
+            setAerial(next);
+            storeAerial(next);
+        },
+        onRefresh: refreshAll,
+        onToggleView: () => {
+            const next = !is3D;
+            setIs3D(next);
+            map.current?.easeTo({ pitch: next ? 60 : 0, duration: 500 });
+        }
+    };
+    const zoomProps = { hasVehicles: vehiclePositions.length > 0, onFocusVehicles: focusVehicles, onZoomIn: () => map.current?.zoomIn(), onZoomOut: () => map.current?.zoomOut() };
+
     return <div className={`map-page${focusedTool ? ' map-page-with-selection' : ''}`}>
         <FleetMap
             ref={map} devices={mapDevices} time={time} dark={dark} aerial={aerial}
@@ -201,27 +228,17 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
                 range={range} onRange={changeRange}
                 onSelect={playback.select} onLive={playback.goLive} onTogglePlayback={playback.togglePlayback} onSpeed={playback.setSpeed}
             />
-            <MissingToolsCard tools={lost} loading={catalog.loading} live={playback.live} time={time} openId={openLost} onShow={showLost} />
+            {!docked && <MissingToolsCard {...missingProps} />}
         </div>
         <div className="map-controls">
             <SelectionCard mounted={!!focusedTool} icon={<Wrench size={18} />} color={focusedStatus?.kind === 'lost' ? 'red' : undefined}
                 title={focusedTool?.name ?? ''} description={focusedStatus ? statusSentence(focusedStatus) : ''} onClose={() => navigate({ page: 'map' })} />
-            <MapToolbar
-                loading={fleet.loading || catalog.loading} error={[fleet.error, catalog.error].filter(Boolean).join(' ')}
-                hasVehicles={vehiclePositions.length > 0} is3D={is3D}
-                aerial={aerial} onToggleAerial={() => {
-                    const next = !aerial;
-                    setAerial(next);
-                    storeAerial(next);
-                }}
-                onRefresh={refreshAll} onFocusVehicles={focusVehicles}
-                onZoomIn={() => map.current?.zoomIn()} onZoomOut={() => map.current?.zoomOut()}
-                onToggleView={() => {
-                    const next = !is3D;
-                    setIs3D(next);
-                    map.current?.easeTo({ pitch: next ? 60 : 0, duration: 500 });
-                }}
-            />
+            {!docked && <MapToolbar {...viewProps} {...zoomProps} />}
         </div>
+        {docked && <div className="map-zoom-corner"><MapZoomControls {...zoomProps} /></div>}
+        {docked && <NavSlot>
+            <MissingToolsPanel {...missingProps} />
+            <MapViewSettings {...viewProps} />
+        </NavSlot>}
     </div>;
 }

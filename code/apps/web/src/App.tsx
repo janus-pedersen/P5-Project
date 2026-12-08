@@ -1,8 +1,10 @@
 import { AppShell, Badge, Burger, Group, NavLink, Text, ThemeIcon } from '@mantine/core';
+import { useState } from 'react';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { Map as MapIcon, Radio, Tag, Truck, Wrench, type LucideIcon } from 'lucide-react';
 import { useFleetData } from './data/FleetData';
 import { NEEDS_ATTENTION, toolStatus } from './lib/toolStatus';
+import { NavSlotContext } from './components/NavSlot';
 import { routeHref, useRoute, type Page } from './router';
 import { FleetPage } from './pages/FleetPage';
 import { MapPage } from './pages/MapPage';
@@ -22,8 +24,9 @@ export function App() {
     const route = useRoute();
     const [menuOpen, menu] = useDisclosure(false);
     // The top bar with the menu button is only for phones; on wider screens the menu is always shown.
-    const phone = useMediaQuery('(max-width: 47.99em)', false);
+    const phone = useMediaQuery('(max-width: 47.99em)', false, { getInitialValueInEffect: false });
     const { catalog, fleet } = useFleetData();
+    const [navSlot, setNavSlot] = useState<HTMLDivElement | null>(null);
     // A van's inventory is opened from Fleet, so Fleet stays highlighted there.
     const activePage: Page = route.page === 'van' ? 'fleet' : route.page;
     const attention = catalog.tools.filter(tool => NEEDS_ATTENTION.includes(toolStatus(tool, catalog.events[tool.id], catalog.failedIds.includes(tool.id)).kind)).length;
@@ -41,7 +44,7 @@ export function App() {
         </AppShell.Header>
         <AppShell.Navbar p="sm">
             <AppShell.Section visibleFrom="sm" mb="md" px={6} pt={4}><Brand /></AppShell.Section>
-            <AppShell.Section grow component="nav" aria-label="Pages">
+            <AppShell.Section component="nav" aria-label="Pages">
                 {NAV.map(({ page, label, icon: Icon }) => {
                     const count = counts[page];
                     return <NavLink key={page} href={routeHref({ page } as never)} label={label} active={activePage === page} onClick={menu.close}
@@ -49,7 +52,10 @@ export function App() {
                         rightSection={count && <Badge size="sm" variant={count.color === 'red' ? 'filled' : 'light'} color={count.color} aria-label={count.label}>{count.value}</Badge>} />;
                 })}
             </AppShell.Section>
+            {/* Pages can fill the rest of the menu with their own controls, such as the map's missing tools. */}
+            <AppShell.Section grow ref={setNavSlot} className="app-nav-slot" />
         </AppShell.Navbar>
+        <NavSlotContext.Provider value={phone ? null : navSlot}>
         <AppShell.Main className={route.page === 'map' ? 'app-main app-main-map' : 'app-main'}>
             {route.page === 'tools' && <ToolsPage />}
             {route.page === 'fleet' && <FleetPage />}
@@ -57,6 +63,7 @@ export function App() {
             {route.page === 'tags' && <TagsPage />}
             {route.page === 'map' && <MapPage focus={route.focus} />}
         </AppShell.Main>
+        </NavSlotContext.Provider>
     </AppShell>;
 }
 
