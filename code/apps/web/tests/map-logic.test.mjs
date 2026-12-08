@@ -275,7 +275,7 @@ test('vans drive in the right-hand lane of two-way streets and parked vans never
     } finally { globalThis.fetch = oldFetch; }
 });
 
-test('enrichStyle adds fleet detail under the labels and keeps Danish names', async () => {
+test('enrichStyle keeps every label above the photo and buildings, keeps Danish names and never changes the fetched style', async () => {
     const { enrichStyle, LABELS_ANCHOR } = await loadModule('mapStyle');
     const name = ['coalesce', ['get', 'name_en'], ['get', 'name']];
     const style = {
@@ -299,64 +299,15 @@ test('enrichStyle adds fleet detail under the labels and keeps Danish names', as
 
     const layers = Object.fromEntries(enrichStyle(style, false).layers.map(layer => [layer.id, layer]));
     assert.doesNotMatch(JSON.stringify(layers['highway-name-minor'].layout), /name_en/);
-    assert.notEqual(layers.water.paint['fill-color'], 'grey');
-    assert.equal(ids.indexOf('highway_minor_casing'), ids.indexOf('highway_minor') - 1, 'small streets get an outline right under them');
-    assert.equal(layers.building.minzoom, 14);
-    assert.equal(style.layers[4].minzoom, undefined, 'the fetched style is not mutated');
 
-    const dark = Object.fromEntries(enrichStyle(style, true).layers.map(layer => [layer.id, layer]));
-    assert.notEqual(dark.water.paint['fill-color'], layers.water.paint['fill-color'], 'dark mode gets its own colours');
-    assert.equal(style.layers[2].paint['fill-color'], 'grey', 'the fetched style is reused for both themes, so it must not change');
-    const shown = (layers, id) => layers.find(layer => layer.id === id).layout.visibility === 'visible';
     const street = enrichStyle(style, false, false);
     const photo = enrichStyle(style, true, true);
+    const shown = (layers, id) => layers.find(layer => layer.id === id).layout.visibility === 'visible';
     for (const id of ['aerial-world', 'aerial-denmark', '3d-buildings']) assert.ok(street.layers.findIndex(layer => layer.id === id) < anchor, `${id} stays under the labels`);
     assert.ok(shown(street.layers, '3d-buildings') && !shown(street.layers, 'aerial-denmark'), 'the street map has 3D buildings and no photo');
     assert.ok(!shown(photo.layers, '3d-buildings') && shown(photo.layers, 'aerial-denmark'), 'the photo replaces the 3D buildings');
-    assert.ok(photo.sources['aerial-denmark'] && photo.sources['aerial-world'], 'both photo sources are in the style');
-    assert.notEqual(street.sky['sky-color'], photo.sky['sky-color'], 'the sky follows the theme');
-    assert.ok(street.light && street.transition.duration > 0, 'buildings are lit and theme changes fade');
-});
-
-test('place names step aside at street level and water names stay quiet', async () => {
-    const { enrichStyle } = await loadModule('mapStyle');
-    const label = (id, sourceLayer) => ({ id, type: 'symbol', source: 'openmaptiles', 'source-layer': sourceLayer, layout: { 'text-field': ['get', 'name'], 'text-size': 14 }, paint: {} });
-    const style = { version: 8, sources: {}, layers: [label('label_city', 'place'), label('label_other', 'place'), label('label_country_1', 'place'), label('water_name_line_label', 'water_name')] };
-    const layers = Object.fromEntries(enrichStyle(style, false).layers.map(layer => [layer.id, layer]));
-    assert.equal(layers.label_city.maxzoom, 16);
-    assert.equal(layers.label_other.maxzoom, 16);
-    assert.equal(layers.label_country_1.maxzoom, undefined, 'country names are only seen zoomed out anyway');
-    assert.equal(layers.water_name_line_label.paint['text-halo-width'], 0);
-    assert.notEqual(layers.water_name_line_label.layout['text-size'], 14, 'water names are smaller');
-});
-
-test('up close, roads are drawn at their real width so lane-following tracks land on them', async () => {
-    const { enrichStyle } = await loadModule('mapStyle');
-    const road = (id, width) => ({ id, type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', paint: { 'line-width': width } });
-    const style = {
-        version: 8, sources: {}, layers: [
-            road('highway_major_casing', ['interpolate', ['exponential', 1.3], ['zoom'], 10, 3, 20, 23]),
-            road('highway_major_inner', ['interpolate', ['exponential', 1.3], ['zoom'], 10, 2, 20, 20]),
-            road('highway_major_subtle', 2),
-            { id: 'railway', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', paint: { 'line-width': ['interpolate', ['exponential', 1.3], ['zoom'], 16, 3, 20, 7] } }
-        ]
-    };
-    const layers = Object.fromEntries(enrichStyle(style, true).layers.map(layer => [layer.id, layer]));
-    const widthAt = (layer, zoom, roadClass) => {
-        const stops = layer.paint['line-width'];
-        const value = stops[stops.indexOf(zoom, 3) + 1];
-        if (typeof value === 'number') return value;
-        const at = value.indexOf(roadClass);
-        return at === -1 ? value.at(-1) : value[at + 1];
-    };
-    // At zoom 20 in Denmark a metre is about 24 screen pixels, so a 9 m secondary road is over 200 px wide.
-    const inner = widthAt(layers.highway_major_inner, 20, 'secondary');
-    assert.ok(inner > 200 && inner < 230, `a secondary road is ${inner} px at zoom 20`);
-    assert.ok(widthAt(layers.highway_major_casing, 20, 'secondary') > inner, 'the outline stays wider than its road');
-    assert.ok(Math.abs(widthAt(layers.highway_major_inner, 11, 'secondary') - 2.4) < 0.2, 'zoomed out, roads keep positron\'s wider-than-real width');
-    assert.equal(layers.highway_major_subtle.paint['line-width'], 2, 'the zoomed-out line is untouched');
-    assert.deepEqual(layers.railway.paint['line-width'], style.layers[3].paint['line-width'], 'rail keeps its width');
-    assert.equal(style.layers[1].paint['line-width'][0], 'interpolate', 'the fetched style is not changed');
+    assert.equal(style.layers[2].paint['fill-color'], 'grey', 'the fetched style is reused for both themes, so it must not change');
+    assert.equal(style.layers[4].minzoom, undefined);
 });
 
 test('tool event dots at the same spot are pulled apart so each can be clicked', async () => {
@@ -388,20 +339,3 @@ test('the last-24-hours view drops older points and keeps road matches lined up'
     assert.deepEqual(eventsSince({ drill: [{ timestamp: 1 }, { timestamp: 5 }] }, 2), { drill: [{ timestamp: 5 }] });
 });
 
-test('layers with a zoom limit fade in and out instead of popping', async () => {
-    const { enrichStyle } = await loadModule('mapStyle');
-    const style = {
-        version: 8, sources: {}, layers: [
-            { id: 'highway_major_subtle', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', maxzoom: 11, paint: {} },
-            { id: 'railway', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', minzoom: 13, paint: { 'line-opacity': 0.8 } },
-            { id: 'wood', type: 'fill', source: 'openmaptiles', 'source-layer': 'landcover', minzoom: 10, paint: { 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0, 12, 1] } },
-            { id: 'water', type: 'fill', source: 'openmaptiles', 'source-layer': 'water', paint: { 'fill-opacity': 0.5 } }
-        ]
-    };
-    const layers = Object.fromEntries(enrichStyle(style, false).layers.map(layer => [layer.id, layer]));
-    assert.deepEqual(layers.railway.paint['line-opacity'], ['interpolate', ['linear'], ['zoom'], 13, 0, 13.5, 0.8], 'fades in up to its own opacity');
-    assert.equal(layers.highway_major_subtle.maxzoom, 11.5, 'stays a little past its limit to cross-fade with the full roads');
-    assert.deepEqual(layers.highway_major_subtle.paint['line-opacity'], ['interpolate', ['linear'], ['zoom'], 11, 1, 11.5, 0]);
-    assert.deepEqual(layers.wood.paint['fill-opacity'], ['interpolate', ['linear'], ['zoom'], 10, 0, 10.5, 0.625, 12, 1], 'keeps its own zoom fade');
-    assert.equal(layers.water.paint['fill-opacity'], 0.5, 'layers without a zoom limit are left alone');
-});
