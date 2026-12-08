@@ -18,7 +18,6 @@ html, body, #root { width: 100%; height: 100%; margin: 0; }
 .tool-event-dot:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 3px; }
 .map-callout { position: relative; box-sizing: border-box; width: max-content; min-width: 150px; max-width: 220px; padding: 8px 12px; border: 1px solid var(--mantine-color-default-border); border-radius: var(--mantine-radius-md); background: var(--mantine-color-body); color: var(--mantine-color-text); text-align: left; font-family: inherit; pointer-events: none; box-shadow: 0 2px 8px #0003; }
 .map-callout::after { content: ''; position: absolute; bottom: -6px; left: 50%; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg); background: var(--mantine-color-body); border-right: 1px solid var(--mantine-color-default-border); border-bottom: 1px solid var(--mantine-color-default-border); }
-.map-callout-close { pointer-events: auto; flex: none; }
 .tool-event-marker { position: absolute; bottom: calc(100% + 9px); left: 50%; transform: translate(-50%, 4px); display: flex; opacity: 0; visibility: hidden; transition: opacity 160ms ease, transform 160ms ease, visibility 160ms; align-items: center; gap: 10px; }
 .tool-event-point:hover .tool-event-marker, .tool-event-point:focus-within .tool-event-marker, .tool-event-point-open .tool-event-marker { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
 .tool-event-point:hover, .tool-event-point:focus-within, .tool-event-point-open { z-index: 1; }
