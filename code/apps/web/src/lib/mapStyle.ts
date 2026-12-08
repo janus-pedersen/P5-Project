@@ -7,6 +7,8 @@ export const LABELS_ANCHOR = 'labels-anchor';
 // Both themes are drawn from OpenFreeMap's positron layers and recoloured here: the upstream
 // dark style is near-black with roads you can barely see.
 export const BASE_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
+// The base tiles load through this scheme, which tileProtocol.ts handles, so railway stubs between tunnels are cut out.
+export const TILE_PROTOCOL = 'fleet-tiles';
 
 // Worldwide aerial photos without a key. Aalborg has photos up to z17; deeper requests 404, so MapLibre stretches z17 instead.
 export const WORLD_AERIAL = {
@@ -303,6 +305,12 @@ function overlayLayers(c: Palette, aerial: boolean): LayerSpecification[] {
     ];
 }
 
+/** The vector sources loaded from OpenFreeMap, pointed at our tile scheme instead. */
+function throughTileProtocol(sources: StyleSpecification['sources']): StyleSpecification['sources'] {
+    return Object.fromEntries(Object.entries(sources).flatMap(([id, source]) =>
+        source.type === 'vector' && source.url?.startsWith('https://tiles.openfreemap.org/') ? [[id, { ...source, url: source.url.replace(/^https:\/\//, `${TILE_PROTOCOL}://`) }]] : []));
+}
+
 /** Turns OpenFreeMap's positron style into our fleet map style, in light or dark colours, with or without the aerial photo. */
 export function enrichStyle(style: StyleSpecification, dark: boolean, aerial = false): StyleSpecification {
     const colors = palettes[dark ? 'dark' : 'light'];
@@ -325,6 +333,7 @@ export function enrichStyle(style: StyleSpecification, dark: boolean, aerial = f
         ...style,
         sources: {
             ...style.sources,
+            ...throughTileProtocol(style.sources),
             'aerial-world': { type: 'raster', tileSize: 256, ...WORLD_AERIAL },
             'aerial-denmark': { type: 'raster', tileSize: 256, ...DANISH_AERIAL }
         },
