@@ -1,0 +1,31 @@
+.tags-grow { flex: 1; min-width: 0; }
+.tags-break { overflow-wrap: anywhere; }
+.tags-code { min-width: 0; max-width: 100%; }
+.tags-code-text { flex: 0 1 auto; min-width: 0; border-radius: var(--mantine-radius-xs); }
+.tags-code-text:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
+.tags-code-input { font-family: var(--mantine-font-family-monospace); letter-spacing: 0.02em; }
+
+/* New tags a van has read: tinted so they stand out as something to do */
+.tags-new { background: var(--mantine-color-yellow-light); border-color: light-dark(var(--mantine-color-yellow-4), var(--mantine-color-yellow-8)); overflow: hidden; }
+.tags-new-header { padding: 14px 16px 10px; }
+.tags-new-list { list-style: none; margin: 0; padding: 0; }
+.tags-new-row { display: flex; align-items: center; gap: 8px 12px; padding: 10px 16px; border-top: 1px solid light-dark(var(--mantine-color-yellow-3), var(--mantine-color-yellow-9)); }
+.tags-new-actions { flex: none; }
+
+/* Tags on tools */
+.tags-list { overflow: hidden; }
+.tags-list-items { list-style: none; margin: 0; padding: 0; }
+.tags-row { display: grid; grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr) auto; grid-template-areas: 'icon tool code actions'; align-items: center; gap: 6px 16px; padding: 12px 16px; background: var(--mantine-color-body); }
+.tags-row + .tags-row { border-top: 1px solid var(--mantine-color-default-border); }
+.tags-row-icon { grid-area: icon; }
+.tags-row-tool { grid-area: tool; min-width: 0; }
+.tags-row-code { grid-area: code; min-width: 0; }
+.tags-row-code-label { line-height: 1.2; }
+.tags-row-actions { grid-area: actions; justify-self: end; }
+
+@media (max-width: 47.99em) {
+    .tags-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'icon tool' '. code' '. actions'; align-items: start; gap: 6px 12px; padding: 12px; }
+    .tags-row-actions { justify-self: start; margin-left: -10px; }
+    .tags-new-row { flex-wrap: wrap; padding: 10px 12px; }
+    .tags-new-header { padding: 12px 12px 8px; }
+}

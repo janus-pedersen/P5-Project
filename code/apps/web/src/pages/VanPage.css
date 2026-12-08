@@ -1,0 +1,4 @@
+.van-page-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.van-page-list { overflow: hidden; }
+.van-page-row + .van-page-row { border-top: 1px solid var(--mantine-color-default-border); }
+.van-page-row-text { flex: 1; min-width: 0; }

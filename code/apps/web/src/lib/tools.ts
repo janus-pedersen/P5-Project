@@ -31,6 +31,35 @@ export async function setToolVan(toolId: string, deviceCn: string | null): Promi
     if (!response.ok) throw new Error(`Could not update the van's tool list (HTTP ${response.status}).`);
 }
 
+type TagResponse = InferResponseType<typeof api.tool.tag.$get, 200>;
+/** A registered RFID tag and the tool it is on, if any. */
+export type Tag = TagResponse[number];
+
+/** Every tag the server knows, including ones a van has read but nobody has named yet. */
+export async function fetchTags(signal?: AbortSignal): Promise<Tag[]> {
+    const response = await api.tool.tag.$get({}, { init: { signal } });
+    if (!response.ok) throw new Error(`Server returned ${response.status}`);
+    return response.json();
+}
+
+/** Remove a tag together with the tool it is on and its readings. */
+export async function deleteTag(epc: string): Promise<void> {
+    const response = await api.tool.tag[':epc'].$delete({ param: { epc } });
+    if (!response.ok) throw new Error(`Could not remove the tag (HTTP ${response.status}).`);
+}
+
+/** Rename a tool, and optionally change its description. */
+export async function updateTool(id: string, changes: { name?: string; description?: string | null }): Promise<void> {
+    const response = await api.tool[':id'].$patch({ param: { id }, json: changes });
+    if (!response.ok) throw new Error(`Could not save the tool (HTTP ${response.status}).`);
+}
+
+/** Delete a tool; its tag stays registered. */
+export async function deleteTool(id: string): Promise<void> {
+    const response = await api.tool[':id'].$delete({ param: { id } });
+    if (!response.ok) throw new Error(`Could not delete the tool (HTTP ${response.status}).`);
+}
+
 export async function fetchToolEvents(tool: Tool, signal?: AbortSignal): Promise<ToolEvent[]> {
     if (!tool.epc) return [];
     const response = await api.tool.packets.$get({ query: { toolId: tool.id } }, { init: { signal } });
