@@ -1,35 +1,87 @@
-/** Picture used for a tool, guessed from its name and description. */
-export type ToolKind =
-    | 'saw' | 'cutter' | 'wrench' | 'screwdriver' | 'drill' | 'hammer' | 'measure' | 'pressure' | 'electrical'
-    | 'moisture' | 'thermal' | 'camera' | 'heat' | 'cable' | 'detector' | 'pump' | 'sander' | 'fastener'
-    | 'paint' | 'shovel' | 'axe' | 'light' | 'battery' | 'multitool' | 'other';
+/**
+ * Picture used for a tool, guessed from its name and description.
+ * Each kind is the name of an icon in the IconOven set (https://iconoven.com/icons, MIT), drawn by ToolIcon.
+ */
+export const TOOL_KINDS = [
+    'impact-driver', 'drill-cordless', 'hammer', 'circular-saw', 'jigsaw-tool', 'chainsaw', 'hand-saw', 'angle-grinder', 'saw-blade',
+    'crimper', 'wire-stripper', 'wire-cutter', 'bolt-cutter', 'tile-cutter', 'pipe', 'utility-knife', 'scissors',
+    'torque-wrench', 'socket-wrench', 'pipe-wrench', 'wrench', 'screwdriver', 'pliers', 'clamp', 'chisel',
+    'laser-level', 'spirit-level', 'tape-measure', 'measuring-wheel', 'ruler',
+    'pressure-gauge', 'multimeter', 'voltage-tester', 'hygrometer', 'thermometer', 'camera',
+    'heat-gun', 'soldering-iron', 'welding-torch', 'glue-gun', 'extension-cord', 'wire',
+    'stud-finder', 'metal-detector', 'pipe-leak', 'air-compressor', 'vacuum-cleaner', 'plunger',
+    'sander', 'hand-plane', 'rivet-gun', 'staple-gun', 'nail-gun', 'paint-roller', 'spray-paint', 'brush', 'trowel',
+    'shovel', 'pickaxe', 'axe', 'ladder', 'flashlight', 'battery-charger', 'toolbox', 'wrench-screwdriver'
+] as const;
 
-// First match wins, so more specific words come before general ones ("pipe cutter" before "pipe", "torque wrench" before "drill").
+export type ToolKind = (typeof TOOL_KINDS)[number];
+
+// First match wins, so specific words come before general ones ("pipe cutter" before "cutter", "torque wrench" before "wrench").
 const RULES: [ToolKind, RegExp][] = [
-    ['saw', /\b(saw|jigsaw|grinder)\b/],
-    ['cutter', /\b(cutter|crimp\w*|scissors|shears|snips|stripper)\b/],
-    ['wrench', /\b(wrench|spanner|socket)\b/],
+    ['impact-driver', /\bimpact driver\b/],
+    ['torque-wrench', /\btorque wrench\b/],
+    ['socket-wrench', /\b(impact wrench|socket wrench|ratchet)\b/],
+    ['pipe-wrench', /\bpipe wrench\b/],
+    ['pipe', /\bpipe cutter\b/],
+    ['air-compressor', /\b(vacuum pump|compressor|pump)\b/],
+    ['pipe-leak', /\bleak\b/],
+    ['drill-cordless', /\b(drill|driver|sds|rotary hammer)\b/],
+    ['hammer', /\b(hammer|mallet|sledge\w*)\b/],
+    ['circular-saw', /\bcircular saw\b/],
+    ['jigsaw-tool', /\bjigsaw\b/],
+    ['chainsaw', /\bchainsaw\b/],
+    ['angle-grinder', /\bgrinder\b/],
+    ['saw-blade', /\b(oscillating|multi-?tool)\b/],
+    ['hand-saw', /\b(saw|hacksaw)\b/],
+    ['crimper', /\bcrimp\w*\b/],
+    ['wire-stripper', /\bstripper\b/],
+    ['wire-cutter', /\b(wire cutter|side cutter|snips)\b/],
+    ['bolt-cutter', /\bbolt cutter\b/],
+    ['tile-cutter', /\btile\b/],
+    ['utility-knife', /\b(knife|box cutter|cutter)\b/],
+    ['scissors', /\b(scissors|shears)\b/],
+    ['wrench', /\b(wrench|spanner)\b/],
     ['screwdriver', /\bscrewdriver\b/],
-    ['drill', /\b(drill|driver|auger|sds)\b/],
-    ['hammer', /\b(hammer|mallet)\b/],
-    ['measure', /\b(level|laser|ruler|tape|measur\w*|square|distance)\b/],
-    ['pressure', /\b(pressure|manometer)\b/],
-    ['electrical', /\b(multimeter|clamp meter|voltage|volt|tester|circuit)\b/],
-    ['moisture', /\b(moisture|humidity)\b/],
-    ['thermal', /\b(thermal|thermometer|temperature)\b/],
+    ['pliers', /\bpliers\b/],
+    ['clamp', /\bclamp\b(?! meter)/],
+    ['chisel', /\bchisel\b/],
+    ['laser-level', /\blaser\b/],
+    ['spirit-level', /\blevel\b/],
+    ['tape-measure', /\btape measure|measuring tape\b/],
+    ['measuring-wheel', /\b(measuring wheel|distance)\b/],
+    ['ruler', /\b(ruler|square|measur\w*)\b/],
+    ['pressure-gauge', /\b(pressure|manometer|gauge)\b/],
+    ['multimeter', /\b(multimeter|clamp meter)\b/],
+    ['voltage-tester', /\b(voltage|volt|tester)\b/],
+    ['hygrometer', /\b(moisture|humidity|hygrometer)\b/],
+    ['thermometer', /\b(thermal|thermometer|temperature)\b/],
     ['camera', /\b(camera|endoscope|borescope)\b/],
-    ['heat', /\b(heat gun|solder\w*|torch|blowtorch|welder|welding)\b/],
-    ['cable', /\b(cable|reel|extension|cord)\b/],
-    ['detector', /\b(finder|detector|scanner|locator)\b/],
-    ['pump', /\b(pump|vacuum|compressor|blower)\b/],
-    ['sander', /\b(sander|planer|polisher)\b/],
-    ['fastener', /\b(rivet|staple\w*|nail\w*|bolt)\b/],
-    ['paint', /\b(paint\w*|brush|roller|spray)\b/],
+    ['heat-gun', /\bheat gun\b/],
+    ['soldering-iron', /\bsolder\w*\b/],
+    ['welding-torch', /\b(weld\w*|blowtorch|torch)\b/],
+    ['glue-gun', /\bglue\b/],
+    ['extension-cord', /\b(reel|extension|cord)\b/],
+    ['wire', /\bcable\b/],
+    ['stud-finder', /\b(stud|wall scanner|cable detector)\b/],
+    ['metal-detector', /\b(detector|locator|finder)\b/],
+    ['vacuum-cleaner', /\bvacuum\b/],
+    ['plunger', /\b(auger|plunger|drain)\b/],
+    ['sander', /\b(sander|polisher)\b/],
+    ['hand-plane', /\bplaner?\b/],
+    ['rivet-gun', /\brivet\w*\b/],
+    ['staple-gun', /\bstaple\w*\b/],
+    ['nail-gun', /\bnail\w*\b/],
+    ['spray-paint', /\bspray\b/],
+    ['paint-roller', /\b(paint\w*|roller)\b/],
+    ['brush', /\bbrush\b/],
+    ['trowel', /\btrowel\b/],
     ['shovel', /\b(shovel|spade)\b/],
+    ['pickaxe', /\bpickaxe\b/],
     ['axe', /\b(axe|hatchet)\b/],
-    ['light', /\b(flashlight|torchlight|lamp|light)\b/],
-    ['battery', /\b(battery|charger)\b/],
-    ['multitool', /\b(multitool|multi-tool|oscillating)\b/]
+    ['ladder', /\bladder\b/],
+    ['flashlight', /\b(flashlight|lamp|light)\b/],
+    ['battery-charger', /\b(battery|charger)\b/],
+    ['toolbox', /\b(toolbox|tool kit|toolkit|kit)\b/]
 ];
 
 export function toolKind(name: string, description?: string | null): ToolKind {
@@ -39,5 +91,5 @@ export function toolKind(name: string, description?: string | null): ToolKind {
         const rule = RULES.find(([, pattern]) => pattern.test(lower));
         if (rule) return rule[0];
     }
-    return 'other';
+    return 'wrench-screwdriver';
 }

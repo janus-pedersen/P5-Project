@@ -48,13 +48,22 @@ test('the van list splits tools into on board, missing, extra and unknown', () =
 
 test('tool icons are guessed from the name before the description', () => {
     const cases = {
-        'Impact driver': 'drill', 'Impact wrench': 'wrench', 'Torque wrench': 'wrench', 'Rotary hammer': 'hammer', 'Circular saw': 'saw',
-        'Angle grinder': 'saw', 'Pipe cutter': 'cutter', 'Cable crimper': 'cutter', 'Cable reel': 'cable', 'Laser level': 'measure',
-        'Pressure tester': 'pressure', 'Voltage tester': 'electrical', 'Thermal camera': 'thermal', 'Inspection camera': 'camera',
-        'Stud finder': 'detector', 'Moisture meter': 'moisture', 'Soldering kit': 'heat', 'Staple gun': 'fastener', 'Oscillating multitool': 'multitool'
+        'Impact driver': 'impact-driver', 'Impact wrench': 'socket-wrench', 'Torque wrench': 'torque-wrench', 'Rotary hammer': 'drill-cordless',
+        'SDS drill': 'drill-cordless', 'Circular saw': 'circular-saw', 'Cordless jigsaw': 'jigsaw-tool', 'Reciprocating saw': 'hand-saw',
+        'Angle grinder': 'angle-grinder', 'Pipe cutter': 'pipe', 'Tile cutter': 'tile-cutter', 'Cable crimper': 'crimper', 'Cable reel': 'extension-cord',
+        'Laser level': 'laser-level', 'Measuring wheel': 'measuring-wheel', 'Pressure tester': 'pressure-gauge', 'Multimeter': 'multimeter',
+        'Clamp meter': 'multimeter', 'Voltage tester': 'voltage-tester', 'Moisture meter': 'hygrometer', 'Thermal camera': 'thermometer',
+        'Inspection camera': 'camera', 'Heat gun': 'heat-gun', 'Soldering kit': 'soldering-iron', 'Stud finder': 'stud-finder',
+        'Leak detector': 'pipe-leak', 'Vacuum pump': 'air-compressor', 'Drain auger': 'plunger', 'Belt sander': 'sander', 'Planer': 'hand-plane',
+        'Rivet gun': 'rivet-gun', 'Staple gun': 'staple-gun', 'Oscillating multitool': 'saw-blade'
     };
     for (const [name, kind] of Object.entries(cases)) assert.equal(toolKind(name), kind, name);
-    assert.equal(toolKind('Planer', 'Cordless wood planer'), 'sander');
-    assert.equal(toolKind('Makita 18V', 'Cordless drill'), 'drill');
-    assert.equal(toolKind('Thing'), 'other');
+    assert.equal(toolKind('Makita 18V', 'Cordless drill'), 'drill-cordless');
+    assert.equal(toolKind('Thing'), 'wrench-screwdriver');
+});
+
+test('every tool kind has an icon in the IconOven set', async () => {
+    const { TOOL_KINDS } = await loadModule('toolKinds');
+    const icons = JSON.parse(await readFile(new URL('../node_modules/@iconify-json/iconoven/icons.json', import.meta.url), 'utf8'));
+    assert.deepEqual(TOOL_KINDS.filter(kind => !icons.icons[kind] && !icons.aliases?.[kind]), []);
 });
