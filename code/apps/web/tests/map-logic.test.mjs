@@ -339,3 +339,36 @@ test('the last-24-hours view drops older points and keeps road matches lined up'
     assert.deepEqual(eventsSince({ drill: [{ timestamp: 1 }, { timestamp: 5 }] }, 2), { drill: [{ timestamp: 5 }] });
 });
 
+
+test('withoutTunnelStubs cuts out short open railway between two tunnels and keeps the rest', async () => {
+    const { withoutTunnelStubs } = await loadModule('tunnelStubs');
+    const { fromVectorTileJs } = await import('@maplibre/vt-pbf');
+    const { VectorTile } = await import('@mapbox/vector-tile');
+    const { PbfReader } = await import('pbf');
+    const line = (...xs) => xs.map(x => ({ x, y: 100 }));
+    const feature = (properties, lines, type = 2) => ({ type, properties, id: 1, extent: 4096, loadGeometry: () => lines });
+    const layer = (name, features) => ({ version: 2, name, extent: 4096, length: features.length, feature: i => features[i] });
+    const encode = features => {
+        const bytes = fromVectorTileJs({ layers: { transportation: layer('transportation', features), water: layer('water', [feature({}, [line(0, 50, 50)], 3)]) } });
+        return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    };
+    const surfaceLines = data => {
+        const tile = new VectorTile(new PbfReader(data));
+        const lines = [];
+        for (let i = 0; i < tile.layers.transportation.length; i++) {
+            const f = tile.layers.transportation.feature(i);
+            if (f.properties.brunnel === undefined) lines.push(...f.loadGeometry().map(l => l.map(p => p.x).join('-')));
+        }
+        return { lines, water: tile.layers.water.length };
+    };
+    // Zoom 14 in Copenhagen: a tile unit is about 0.6 m, so the 30-unit gap is about 18 m and the main line about 1 km.
+    const tunnels = feature({ class: 'rail', brunnel: 'tunnel' }, [line(0, 100), line(130, 300)]);
+    const data = encode([tunnels, feature({ class: 'rail' }, [line(100, 130), line(300, 2000)])]);
+    assert.deepEqual(surfaceLines(withoutTunnelStubs(data, 14, 5129)), { lines: ['300-2000'], water: 1 });
+    // A stretch that only ends at one tunnel is the line coming out of it, and a long open cutting is visible from the street.
+    const kept = encode([tunnels, feature({ class: 'rail' }, [line(100, 120)]), feature({ class: 'transit' }, [line(100, 1000, 130)])]);
+    assert.equal(withoutTunnelStubs(kept, 14, 5129), kept);
+    // Roads between tunnels are not touched.
+    const road = encode([tunnels, feature({ class: 'minor' }, [line(100, 130)])]);
+    assert.equal(withoutTunnelStubs(road, 14, 5129), road);
+});
