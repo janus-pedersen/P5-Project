@@ -280,6 +280,35 @@ test('enrichStyle adds fleet detail under the labels and keeps Danish names', as
     assert.equal(style.layers[2].paint['fill-color'], 'grey', 'the fetched style is reused for both themes, so it must not change');
 });
 
+test('up close, roads are drawn at their real width so lane-following tracks land on them', async () => {
+    const { enrichStyle } = await loadModule('mapStyle');
+    const road = (id, width) => ({ id, type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', paint: { 'line-width': width } });
+    const style = {
+        version: 8, sources: {}, layers: [
+            road('highway_major_casing', ['interpolate', ['exponential', 1.3], ['zoom'], 10, 3, 20, 23]),
+            road('highway_major_inner', ['interpolate', ['exponential', 1.3], ['zoom'], 10, 2, 20, 20]),
+            road('highway_major_subtle', 2),
+            { id: 'railway', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', paint: { 'line-width': ['interpolate', ['exponential', 1.3], ['zoom'], 16, 3, 20, 7] } }
+        ]
+    };
+    const layers = Object.fromEntries(enrichStyle(style, true).layers.map(layer => [layer.id, layer]));
+    const widthAt = (layer, zoom, roadClass) => {
+        const stops = layer.paint['line-width'];
+        const value = stops[stops.indexOf(zoom, 3) + 1];
+        if (typeof value === 'number') return value;
+        const at = value.indexOf(roadClass);
+        return at === -1 ? value.at(-1) : value[at + 1];
+    };
+    // At zoom 20 in Denmark a metre is about 24 screen pixels, so a 9 m secondary road is over 200 px wide.
+    const inner = widthAt(layers.highway_major_inner, 20, 'secondary');
+    assert.ok(inner > 200 && inner < 230, `a secondary road is ${inner} px at zoom 20`);
+    assert.ok(widthAt(layers.highway_major_casing, 20, 'secondary') > inner, 'the outline stays wider than its road');
+    assert.ok(Math.abs(widthAt(layers.highway_major_inner, 11, 'secondary') - 2.4) < 0.2, 'zoomed out, roads keep positron\'s wider-than-real width');
+    assert.equal(layers.highway_major_subtle.paint['line-width'], 2, 'the zoomed-out line is untouched');
+    assert.deepEqual(layers.railway.paint['line-width'], style.layers[3].paint['line-width'], 'rail keeps its width');
+    assert.equal(style.layers[1].paint['line-width'][0], 'interpolate', 'the fetched style is not changed');
+});
+
 test('tool event dots at the same spot are pulled apart so each can be clicked', async () => {
     const { spreadOffsets } = await loadModule('markerSpread');
     const points = [{ x: 100, y: 100 }, { x: 100, y: 100 }, { x: 104, y: 102 }, { x: 300, y: 300 }];

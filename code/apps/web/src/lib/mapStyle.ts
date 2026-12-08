@@ -89,6 +89,75 @@ function recolour(layer: LayerSpecification, c: Palette): LayerSpecification {
     return layer;
 }
 
+// Up close, roads are drawn at their real width, as Google and Apple Maps do. Positron stops widening them at street
+// level, so a 9 m road ends up a couple of metres wide and a van's track, which follows its lane rather than the
+// road's centre line, looks like it ran beside the road. Zoomed out, positron's widths win: wider than real, so
+// streets stay visible.
+// Typical Danish carriageway widths in metres: the tiles carry each road's class, not its measured width.
+const ROAD_METRES: Record<string, number> = { motorway: 11, trunk: 11, primary: 10, secondary: 9, tertiary: 7.5, minor: 6, service: 4, track: 3, path: 2 };
+// Screen pixels per metre at zoom 0 in Denmark (latitude 56°), doubling with every zoom level. MapLibre tiles are 512 px.
+const PX_PER_METRE_Z0 = 512 / (40_075_017 * Math.cos((56 * Math.PI) / 180));
+const MAX_MAP_ZOOM = 22;
+
+interface ZoomCurve { first: number; at: (zoom: number) => number }
+
+/** Reads a width that is an `interpolate` over zoom with plain numbers, the form positron uses for its roads. */
+function zoomCurve(width: unknown): ZoomCurve | undefined {
+    if (!Array.isArray(width) || width[0] !== 'interpolate' || JSON.stringify(width[2]) !== '["zoom"]') return undefined;
+    const [kind, base = 1] = width[1] as [string, number?];
+    if (kind !== 'linear' && kind !== 'exponential') return undefined;
+    const stops: [number, number][] = [];
+    for (let i = 3; i + 1 < width.length; i += 2) {
+        const [zoom, value] = [width[i], width[i + 1]];
+        if (typeof zoom !== 'number' || typeof value !== 'number') return undefined;
+        stops.push([zoom, value]);
+    }
+    if (stops.length === 0) return undefined;
+    return {
+        first: stops[0][0],
+        at: zoom => {
+            const next = stops.findIndex(([stop]) => stop >= zoom);
+            if (next <= 0) return stops[next === 0 ? 0 : stops.length - 1][1];
+            const [[z0, v0], [z1, v1]] = [stops[next - 1], stops[next]];
+            const t = base === 1 ? (zoom - z0) / (z1 - z0) : (base ** (zoom - z0) - 1) / (base ** (z1 - z0) - 1);
+            return v0 + (v1 - v0) * t;
+        }
+    };
+}
+
+/**
+ * Positron's width until the road's real width is wider. An outline layer stays as much wider than its road as
+ * positron draws it (`inner` is the road it outlines), so the edge keeps its look while the road grows.
+ */
+function realWidth(width: ZoomCurve, inner?: ZoomCurve): ExpressionSpecification {
+    const stops: (number | ExpressionSpecification)[] = [];
+    // A stop at every zoom level: in between, real widths double per level, and positron's curve barely differs.
+    for (let zoom = width.first; zoom <= MAX_MAP_ZOOM; zoom = zoom === Math.ceil(zoom) ? zoom + 1 : Math.ceil(zoom)) {
+        const upstream = width.at(zoom);
+        const border = inner ? upstream - inner.at(zoom) : 0;
+        const wider = Object.entries(ROAD_METRES).flatMap(([roadClass, metres]) => {
+            const real = metres * PX_PER_METRE_Z0 * 2 ** zoom + border;
+            return real > upstream ? [roadClass, Math.round(real * 10) / 10] : [];
+        });
+        stops.push(zoom, wider.length === 0 ? upstream : ['match', ['get', 'class'], ...wider, upstream] as unknown as ExpressionSpecification);
+    }
+    return ['interpolate', ['exponential', 2], ['zoom'], ...stops] as ExpressionSpecification;
+}
+
+/** Road layers (not rail, piers or the zoomed-out "subtle" lines) widened to their real width up close. */
+function widenRoads(layers: LayerSpecification[]): LayerSpecification[] {
+    const curves = new Map(layers.flatMap(layer => {
+        const curve = layer.type === 'line' ? zoomCurve(layer.paint?.['line-width']) : undefined;
+        return curve ? [[layer.id, curve] as const] : [];
+    }));
+    return layers.map(layer => {
+        const curve = curves.get(layer.id);
+        if (!curve || layer.type !== 'line' || layer['source-layer'] !== 'transportation' || !/^(highway|tunnel)_/.test(layer.id) || layer.id.includes('subtle')) return layer;
+        const inner = layer.id.endsWith('_casing') ? curves.get(layer.id.replace(/_casing$/, '_inner')) ?? curves.get(layer.id.replace(/_casing$/, '')) : undefined;
+        return paint(layer, { 'line-width': realWidth(curve, inner) });
+    });
+}
+
 // Danish streets read better in Danish: the upstream styles prefer English names.
 function preferLocalNames(value: unknown): unknown {
     if (!Array.isArray(value)) return value;
@@ -174,7 +243,7 @@ export function enrichStyle(style: StyleSpecification, dark: boolean): StyleSpec
     const [tint, casing, ...symbols] = added;
     return {
         ...style,
-        layers: [
+        layers: widenRoads([
             ...base.slice(0, landEnd),
             tint,
             ...base.slice(landEnd, Math.max(landEnd, minor)),
@@ -183,6 +252,6 @@ export function enrichStyle(style: StyleSpecification, dark: boolean): StyleSpec
             anchor,
             ...symbols,
             ...labels
-        ]
+        ])
     };
 }
