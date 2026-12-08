@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Alert, Badge, Button, Drawer, ScrollArea, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core';
-import { Search, Wrench } from 'lucide-react';
+import { Alert, Badge, Button, ScrollArea, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core';
+import { Search, Truck, Wrench } from 'lucide-react';
 import type { Device } from '../lib/devices';
 import { deviceHealth, shortVersion, type HealthLevel } from '../lib/deviceHealth';
 import { useSelection } from '../selection/SelectionContext';
 
 import { SelectableRow } from './SelectableRow';
+import { SidePanel } from './SidePanel';
 
 const HEALTH_COLORS: Record<HealthLevel, string> = { ok: 'green', warning: 'yellow', error: 'red', offline: 'gray', unknown: 'gray' };
 
@@ -35,11 +36,12 @@ export function FleetPanel({ opened, onClose, devices, loading, error, onTools }
     const [query, setQuery] = useState('');
     const { selection, setSelection } = useSelection();
     const filtered = devices.filter(device => device.id.toLowerCase().includes(query.trim().toLowerCase()));
-    return <Drawer opened={opened} onClose={onClose} position="right" size="xl" title={<Text fw={700} size="lg">Fleet</Text>}>
-        <Text size="sm" c="dimmed" mb="md">Search vehicles and see their last GPS fix at the selected time. Firmware and health are always the latest.</Text>
-        <TextInput aria-label="Search vehicles" placeholder="Search vehicles" leftSection={<Search size={16} />} value={query} onChange={event => setQuery(event.currentTarget.value)} mb="md" />
-        {error && <Alert color="red" mb="md">{error}</Alert>}
-        <ScrollArea><Table verticalSpacing="sm" highlightOnHover miw={640}>
+    return <SidePanel opened={opened} onClose={onClose} icon={<Truck size={20} />} title="Fleet"
+        subtitle={loading ? 'Loading vehicles…' : `${devices.length} ${devices.length === 1 ? 'vehicle' : 'vehicles'}`}
+        note="Last GPS fix is at the selected time. Firmware and health are always the latest.">
+        <TextInput aria-label="Search vehicles" placeholder="Search vehicles" leftSection={<Search size={16} />} value={query} onChange={event => setQuery(event.currentTarget.value)} />
+        {error && <Alert color="red">{error}</Alert>}
+        <ScrollArea><Table verticalSpacing="sm" highlightOnHover miw={540}>
             <Table.Thead><Table.Tr><Table.Th>Vehicle</Table.Th><Table.Th>Last GPS fix</Table.Th><Table.Th>Firmware</Table.Th><Table.Th>Health</Table.Th><Table.Th /></Table.Tr></Table.Thead>
             <Table.Tbody>{filtered.map(device => {
             const last = device.points.at(-1);
@@ -50,7 +52,6 @@ export function FleetPanel({ opened, onClose, devices, loading, error, onTools }
                 <Table.Td><Firmware device={device} /></Table.Td><Table.Td><Health device={device} /></Table.Td>
                 <Table.Td onClick={event => event.stopPropagation()}><Button size="xs" variant="subtle" leftSection={<Wrench size={14} />} onClick={() => onTools(device.id)}>Tools</Button></Table.Td></SelectableRow>;
         })}</Table.Tbody></Table></ScrollArea>
-        {!loading && !filtered.length && <Text c="dimmed" size="sm" mt="md">No matching vehicles.</Text>}
-        {loading && <Text c="dimmed" size="sm" mt="md">Loading vehicles…</Text>}
-    </Drawer>;
+        {!loading && !filtered.length && <Text c="dimmed" size="sm">No matching vehicles.</Text>}
+    </SidePanel>;
 }

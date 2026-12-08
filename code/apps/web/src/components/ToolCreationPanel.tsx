@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { Alert, Button, Drawer, Select, Stack, Text, TextInput, Textarea } from '@mantine/core';
+import { Alert, Button, Select, Stack, Text, TextInput, Textarea } from '@mantine/core';
+import { Plus } from 'lucide-react';
 import { RFIDTagDataSchema } from '@rfidtool/contract';
 import { createTool, type Tool } from '../lib/tools';
+import { SidePanel } from './SidePanel';
 
 interface Props { opened: boolean; onClose: () => void; sessionTags: string[]; tools: Tool[]; vanIds: string[]; onCreated: () => void; onRegisterTag: () => void }
 
@@ -30,7 +32,7 @@ export function ToolCreationPanel({ opened, onClose, sessionTags, tools, vanIds,
         catch (e) { setError(e instanceof Error ? e.message : 'Unable to create tool'); }
         finally { setLoading(false); }
     }
-    return <Drawer opened={opened} onClose={onClose} position="right" size="md" title="Create tool">
+    return <SidePanel opened={opened} onClose={onClose} icon={<Plus size={20} />} title="Create tool" subtitle="Add a tool to the company list">
         <form onSubmit={submit}><Stack>
             <TextInput label="Name" required value={name} onChange={event => setName(event.currentTarget.value)} />
             <Textarea label="Description" value={description} onChange={event => setDescription(event.currentTarget.value)} />
@@ -45,5 +47,5 @@ export function ToolCreationPanel({ opened, onClose, sessionTags, tools, vanIds,
             {error && <Alert color="red" role="alert">{error}</Alert>}
             <Button type="submit" loading={loading}>Create tool</Button>
         </Stack></form>
-    </Drawer>;
+    </SidePanel>;
 }
