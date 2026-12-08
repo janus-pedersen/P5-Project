@@ -22,10 +22,13 @@
 .tools-table-wrap { overflow: hidden; }
 .tools-table { table-layout: auto; }
 .tools-table .mantine-Table-th { font-size: var(--mantine-font-size-xs); color: var(--mantine-color-dimmed); white-space: nowrap; }
-.tools-table .mantine-Table-td { vertical-align: top; }
+.tools-table .mantine-Table-td { vertical-align: middle; white-space: nowrap; }
 .tools-name { min-width: 0; flex: 1; }
-.tools-tag { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
-.tools-mono { font-family: var(--mantine-font-family-monospace); font-size: 11px; overflow-wrap: anywhere; }
+.tools-name-line { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.tools-name-text { flex: 0 1 auto; min-width: 4em; }
+.tools-tag { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.tools-tag svg { flex: none; }
+.tools-mono { font-family: var(--mantine-font-family-monospace); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tools-col-map { width: 44px; text-align: right; }
 .tools-narrow-meta { display: none; margin-top: 4px; }
 .tools-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -44,7 +47,7 @@
     .tools-stat { min-height: 64px; padding: 10px 12px; }
     .tools-stat-value { font-size: 22px; }
     .tools-col-wide { display: none; }
-    .tools-narrow-meta { display: block; }
+    .tools-narrow-meta { display: block; white-space: normal; }
     .tools-table .mantine-Table-td, .tools-table .mantine-Table-th { padding-left: 10px; padding-right: 10px; }
     .tools-search { max-width: none; }
 }
