@@ -161,7 +161,12 @@ export function App() {
             opened={panels.panel === 'tools'} onClose={() => panels.setPanel(null)}
             tools={catalog.tools} events={catalog.events} failedIds={catalog.failedIds}
             devices={devices} time={time} loading={catalog.loading} error={catalog.error}
-            onShow={id => selectItem({ kind: 'tool', id })}
+            onShow={(id, position) => {
+                const item = { kind: 'tool' as const, id };
+                selectionFocus.current = { selection: item, focused: true };
+                setSelection(item);
+                map.current?.flyTo({ center: position, zoom: 15, duration: 800 });
+            }}
             onEvent={(id, event) => {
                 const item = { kind: 'tool' as const, id };
                 if (event.position) selectionFocus.current = { selection: item, focused: true };
@@ -172,14 +177,7 @@ export function App() {
         />
         <TagsPanel
             opened={panels.panel === 'tags'} onClose={() => panels.setPanel(null)}
-            tools={catalog.tools} events={catalog.events} failedIds={catalog.failedIds} devices={devices} time={time} loading={catalog.loading}
-            sessionTags={sessionTags} onCreate={() => panels.createTag('tags')}
-            onShow={(epc, position) => {
-                const item = { kind: 'tag' as const, id: epc };
-                selectionFocus.current = { selection: item, focused: true };
-                setSelection(item);
-                map.current?.flyTo({ center: position, zoom: 15, duration: 800 });
-            }}
+            tools={catalog.tools} sessionTags={sessionTags} onCreate={() => panels.createTag('tags')}
         />
         <ToolCreationPanel
             opened={panels.panel === 'createTool'} onClose={() => panels.setPanel('tools')}
