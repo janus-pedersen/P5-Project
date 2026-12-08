@@ -387,3 +387,21 @@ test('the last-24-hours view drops older points and keeps road matches lined up'
     assert.deepEqual(deviceSince(device, 10).points, []);
     assert.deepEqual(eventsSince({ drill: [{ timestamp: 1 }, { timestamp: 5 }] }, 2), { drill: [{ timestamp: 5 }] });
 });
+
+test('layers with a zoom limit fade in and out instead of popping', async () => {
+    const { enrichStyle } = await loadModule('mapStyle');
+    const style = {
+        version: 8, sources: {}, layers: [
+            { id: 'highway_major_subtle', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', maxzoom: 11, paint: {} },
+            { id: 'railway', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', minzoom: 13, paint: { 'line-opacity': 0.8 } },
+            { id: 'wood', type: 'fill', source: 'openmaptiles', 'source-layer': 'landcover', minzoom: 10, paint: { 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0, 12, 1] } },
+            { id: 'water', type: 'fill', source: 'openmaptiles', 'source-layer': 'water', paint: { 'fill-opacity': 0.5 } }
+        ]
+    };
+    const layers = Object.fromEntries(enrichStyle(style, false).layers.map(layer => [layer.id, layer]));
+    assert.deepEqual(layers.railway.paint['line-opacity'], ['interpolate', ['linear'], ['zoom'], 13, 0, 13.5, 0.8], 'fades in up to its own opacity');
+    assert.equal(layers.highway_major_subtle.maxzoom, 11.5, 'stays a little past its limit to cross-fade with the full roads');
+    assert.deepEqual(layers.highway_major_subtle.paint['line-opacity'], ['interpolate', ['linear'], ['zoom'], 11, 1, 11.5, 0]);
+    assert.deepEqual(layers.wood.paint['fill-opacity'], ['interpolate', ['linear'], ['zoom'], 10, 0, 10.5, 0.625, 12, 1], 'keeps its own zoom fade');
+    assert.equal(layers.water.paint['fill-opacity'], 0.5, 'layers without a zoom limit are left alone');
+});
