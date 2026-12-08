@@ -226,7 +226,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     };
     const zoomProps = { hasVehicles: vehiclePositions.length > 0, onFocusVehicles: focusVehicles, onZoomIn: () => map.current?.zoomIn(), onZoomOut: () => map.current?.zoomOut() };
 
-    return <div className={`map-page${focusedTool ? ' map-page-with-selection' : ''}`}>
+    return <div className={`map-page${focusedTool ? ' map-page-with-selection' : ''}${docked ? ' map-page-docked' : ''}`}>
         <FleetMap
             ref={map} devices={mapDevices} time={time} dark={dark} aerial={aerial}
             toolId={focusedTool?.id} toolName={focusedTool?.name} toolEvents={focusedEvents}
