@@ -15,7 +15,9 @@ export const tools = sqliteTable('tool', t => ({
         .integer({ mode: 'timestamp_ms' })
         .notNull()
         .default(sql`(unixepoch('subsec') * 1000)`),
-    epc: t.text('epc').references(() => tags.epc)
+    epc: t.text('epc').references(() => tags.epc),
+    /** The van (device CN) this tool belongs in. Devices have no primary key, so this is not a foreign key. */
+    deviceCn: t.text('device_cn')
 }));
 
 export const ToolInsertSchema = createInsertSchema(tools);

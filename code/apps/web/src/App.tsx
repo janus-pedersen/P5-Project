@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useComputedColorScheme } from '@mantine/core';
 import type { MapRef } from 'react-map-gl/maplibre';
 import { useSelection, type Selection } from './selection/SelectionContext';
@@ -14,6 +14,7 @@ import { toolMapPosition, type ToolEvent } from './lib/tools';
 import { devicePositionAtTime } from './lib/routePlayback';
 import { boundsForPositions } from './lib/mapBounds';
 import { ToolsPanel } from './components/ToolsPanel';
+import { VanPanel } from './components/VanPanel';
 import { MapToolbar } from './components/MapToolbar';
 import { SelectionCard } from './components/SelectionCard';
 import { usePanelNavigation } from './hooks/usePanelNavigation';
@@ -100,6 +101,9 @@ export function App() {
             map.current.flyTo({ center: position, zoom: 15, duration: 800 });
         }
     }
+    const { openVan } = panels;
+    // Stable, so the 3D van layer is not rebuilt on every render.
+    const openVanPanel = useCallback((id: string) => { setSelection({ kind: 'vehicle', id }); openVan(id); }, [setSelection, openVan]);
     const refreshAll = () => { fitPending.current = true; void refresh(); void catalog.refresh(); };
     const vehiclePositions = devices.flatMap(device => {
         const position = devicePositionAtTime(device, time);
@@ -113,7 +117,7 @@ export function App() {
         <FleetMap
             ref={map} devices={devices} time={time} dark={dark} aerial={aerial}
             toolId={selectedTool?.id} toolName={selectedTool?.name} toolEvents={selectedEvents}
-            onPitchEnd={pitch => setIs3D(pitch > 1)}
+            onPitchEnd={pitch => setIs3D(pitch > 1)} onVanClick={openVanPanel}
         />
         <a className="map-fix-link" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Fix the map</a>
         <div className="map-controls">
@@ -139,7 +143,12 @@ export function App() {
         <FleetPanel
             opened={panels.panel === 'fleet'} onClose={() => panels.setPanel(null)}
             devices={visibleDevices} loading={loading} error={error}
-            onShow={id => selectItem({ kind: 'vehicle', id })}
+            onShow={id => selectItem({ kind: 'vehicle', id })} onTools={openVanPanel}
+        />
+        <VanPanel
+            opened={panels.panel === 'van'} onClose={() => panels.setPanel(null)} vanId={panels.vanId}
+            tools={catalog.tools} events={catalog.events} failedIds={catalog.failedIds} time={time} loading={catalog.loading}
+            onChanged={catalog.refresh}
         />
         <ToolsPanel
             opened={panels.panel === 'tools'} onClose={() => panels.setPanel(null)}
@@ -160,7 +169,7 @@ export function App() {
         />
         <ToolCreationPanel
             opened={panels.panel === 'createTool'} onClose={() => panels.setPanel('tools')}
-            tools={catalog.tools} sessionTags={sessionTags} onRegisterTag={() => panels.createTag('createTool')}
+            tools={catalog.tools} vanIds={devices.map(device => device.id)} sessionTags={sessionTags} onRegisterTag={() => panels.createTag('createTool')}
             onCreated={() => { panels.setPanel('tools'); void catalog.refresh(); }}
         />
         <TagCreationPanel

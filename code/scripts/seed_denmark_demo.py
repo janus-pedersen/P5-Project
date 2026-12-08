@@ -90,6 +90,9 @@ def main():
         for number, route in enumerate(routes):
             cn = f'demo-{route["city"]}-van'
             db.execute('INSERT INTO device (cn, fingerprint) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM device WHERE cn = ?)', (cn, 'local-demo-fingerprint', cn))
+            # Each van's three tools belong in it; only fill in tools nobody has assigned yet.
+            for j in range(3):
+                db.execute('UPDATE tool SET device_cn = ? WHERE id = ? AND device_cn IS NULL', (cn, ident(f'tool-{number * 3 + j}')))
             points = sample_route(route['coordinates'])
             # Keep reruns additive and idempotent rather than shifting existing history.
             if db.execute('SELECT 1 FROM packet WHERE id = ?', (ident(f'{cn}-gps-0'),)).fetchone():

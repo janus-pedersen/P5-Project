@@ -20,9 +20,15 @@ export async function registerTag(epc: string): Promise<void> {
     if (!response.ok) throw new Error(`Could not register tag (HTTP ${response.status}).`);
 }
 
-export async function createTool(name: string, description: string, epc: string | null): Promise<void> {
-    const response = await api.tool.$post({ json: { name, description: description || null, epc } });
+export async function createTool(name: string, description: string, epc: string | null, deviceCn: string | null = null): Promise<void> {
+    const response = await api.tool.$post({ json: { name, description: description || null, epc, deviceCn } });
     if (!response.ok) throw new Error(`Could not create tool (HTTP ${response.status}). Check that the selected tag exists.`);
+}
+
+/** Put a tool on a van's list of tools that belong in it, or on no van's list with null. */
+export async function setToolVan(toolId: string, deviceCn: string | null): Promise<void> {
+    const response = await api.tool.van.$put({ json: { toolId, deviceCn } });
+    if (!response.ok) throw new Error(`Could not update the van's tool list (HTTP ${response.status}).`);
 }
 
 export async function fetchToolEvents(tool: Tool, signal?: AbortSignal): Promise<ToolEvent[]> {

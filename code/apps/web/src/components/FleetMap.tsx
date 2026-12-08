@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useState } from 'react';
+import { forwardRef, useState } from 'react';
 import Map, { Layer, Marker, Source, type MapRef } from 'react-map-gl/maplibre';
 import { lastHeading, type Device } from '../lib/devices';
 import { deviceColor } from '../lib/deviceColors';
@@ -26,16 +26,15 @@ function labelsBelow(map: MaplibreMap): string | undefined {
 // Shown for the moment it takes to fetch the real style, so the map (and its ref) exists straight away.
 const EMPTY_STYLE: StyleSpecification = { version: 8, sources: {}, layers: [] };
 
-export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; dark: boolean; aerial: boolean; toolId?: string; toolName?: string; toolEvents: ToolEvent[]; onPitchEnd: (pitch: number) => void }>(function FleetMap({ devices, time, dark, aerial, toolId, toolName, toolEvents, onPitchEnd }, ref) {
+export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; dark: boolean; aerial: boolean; toolId?: string; toolName?: string; toolEvents: ToolEvent[]; onPitchEnd: (pitch: number) => void; onVanClick: (id: string) => void }>(function FleetMap({ devices, time, dark, aerial, toolId, toolName, toolEvents, onPitchEnd, onVanClick }, ref) {
     const mapStyle = useMapStyle(dark);
     // The layer our own layers go under, known once the map has actually applied the style. Normally our anchor;
     // if our additions failed to load, the first label of the plain style, so photos never cover routes or labels.
     const [beforeId, setBeforeId] = useState<string | undefined>(undefined);
     const hasTiles = beforeId !== undefined;
-    const { selection, setSelection } = useSelection();
+    const { selection } = useSelection();
     const reducedMotion = useReducedMotion();
     const [hoveredVan, setHoveredVan] = useState<string | null>(null);
-    const selectVan = useCallback((id: string) => setSelection(selection?.kind === 'vehicle' && selection.id === id ? null : { kind: 'vehicle', id }), [selection, setSelection]);
     const routes = devices.map(device => {
         const view = routeAtTime(device, time);
         const points = device.points.filter(point => point.timestamp <= time);
@@ -74,7 +73,7 @@ export const FleetMap = forwardRef<MapRef, { devices: Device[]; time: number; da
                 <Layer id={`future-line-${device.id}`} type="line" paint={{ 'line-color': deviceColor(device.id), 'line-width': 4, 'line-opacity': 0.7, 'line-dasharray': [2, 2] }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
             </Source>;
         })}
-        <VanMarkers vans={vans} onHover={setHoveredVan} onSelect={selectVan} />
+        <VanMarkers vans={vans} onHover={setHoveredVan} onSelect={onVanClick} />
         {routes.map(({ device, view, points }) => {
             const { position } = view;
             const point = points.at(-1);
