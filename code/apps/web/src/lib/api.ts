@@ -1,7 +1,8 @@
 import { hc } from 'hono/client';
 import type server from '../../../server/src/index';
+import { sessionFetch } from './session';
 
-export const api = hc<typeof server>('/api');
+export const api = hc<typeof server>('/api', { fetch: sessionFetch });
 
 /** Decode JSON stored directly or as a JSON-encoded string. */
 export function decodePayload(value: unknown): unknown {
