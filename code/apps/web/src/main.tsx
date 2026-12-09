@@ -7,6 +7,7 @@ import { prewarm, setWorkerUrl } from 'maplibre-gl';
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import './styles/global.css';
 import { App } from './App';
+import { SignedOutNotice } from './components/SignedOutNotice';
 import { theme } from './theme';
 import { FleetDataProvider } from './data/FleetData';
 import { registerTileProtocol } from './lib/tileProtocol';
@@ -19,5 +20,5 @@ registerTileProtocol();
 
 const root = document.getElementById('root');
 if (root) createRoot(root).render(
-    <StrictMode><MantineProvider theme={theme} defaultColorScheme="auto"><FleetDataProvider><App /></FleetDataProvider></MantineProvider></StrictMode>
+    <StrictMode><MantineProvider theme={theme} defaultColorScheme="auto"><FleetDataProvider><App /></FleetDataProvider><SignedOutNotice /></MantineProvider></StrictMode>
 );
