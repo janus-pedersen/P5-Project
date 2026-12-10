@@ -1,4 +1,10 @@
 .van-page-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 8px; }
-.van-page-list { overflow: hidden; }
-.van-page-row + .van-page-row { border-top: 1px solid var(--mantine-color-default-border); }
-.van-page-row-text { flex: 1; min-width: 0; }
+/* Four count cards, laid out like the Company tools page. */
+.van-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+/* On phones the "Add to this van" button says just "Add", so the tool name has room. */
+.van-add-short { display: none; }
+@media (max-width: 47.99em) {
+    .van-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .van-add-long { display: none; }
+    .van-add-short { display: inline; }
+}
