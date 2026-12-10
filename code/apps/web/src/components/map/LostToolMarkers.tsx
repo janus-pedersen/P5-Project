@@ -1,19 +1,22 @@
 import { useState } from 'react';
 import { Marker } from 'react-map-gl/maplibre';
-import { Button, CloseButton } from '@mantine/core';
-import { useReducedMotion } from '@mantine/hooks';
+import { useReducedMotion } from '../../hooks/useMediaQuery';
 import { APPEAR_MS, usePresence } from '../../hooks/usePresence';
 import { History, Truck, Wrench } from 'lucide-react';
 import { navigate } from '../../router';
 import { fullWhen, shortWhen } from '../../lib/format';
+import { Button, CloseButton, cn } from '../ui';
 import type { LostTool } from './lostTools';
 import { useSpreadOffsets } from './useSpreadOffsets';
 
+// Mantine's extra-small compact buttons were smaller than any ui/ size; callouts on the map keep them small.
+const SMALL_BUTTON = 'h-6 gap-1 px-2 text-xs';
+
 /** The red pin that marks where a tool was taken out of a van. Also drawn small in the legend. */
 export function LostPin({ size = 30 }: { size?: number }) {
-    return <span className="lost-pin" style={{ width: size, height: size * 1.25 }} aria-hidden="true">
-        <svg viewBox="0 0 28 35" width="100%" height="100%"><path d="M14 34s12.5-11.6 12.5-20.5a12.5 12.5 0 0 0-25 0C1.5 22.4 14 34 14 34Z" /></svg>
-        <Wrench size={size * 0.45} strokeWidth={2.5} />
+    return <span className="relative inline-block flex-none text-white drop-shadow-[0_1px_2px_#0007]" style={{ width: size, height: size * 1.25 }} aria-hidden="true">
+        <svg viewBox="0 0 28 35" width="100%" height="100%" className="block"><path className="fill-red stroke-white stroke-2" d="M14 34s12.5-11.6 12.5-20.5a12.5 12.5 0 0 0-25 0C1.5 22.4 14 34 14 34Z" /></svg>
+        <Wrench size={size * 0.45} strokeWidth={2.5} className="absolute left-1/2 top-[38.5%] -translate-x-1/2 -translate-y-1/2" />
     </span>;
 }
 
@@ -31,22 +34,23 @@ export function LostToolMarkers({ tools, openId, onOpen, focusedId }: Props) {
         const calloutId = `lost-tool-${tool.id}`;
         return <Marker key={tool.id} longitude={tool.position[0]} latitude={tool.position[1]} anchor="bottom" offset={offsets[index]}
             style={{ zIndex: open ? 6 : hovered === tool.id ? 5 : 4 }}>
-            <div className={`lost-tool ${leaving ? 'map-leave' : 'map-appear'}${open ? ' lost-tool-open' : ''}`} onMouseEnter={() => setHovered(tool.id)} onMouseLeave={() => setHovered(null)}>
-                <button type="button" className="lost-tool-pin" aria-label={`${tool.name}, missing. Taken out of ${tool.vanId}, ${shortWhen(tool.at)}`}
-                    aria-expanded={open} aria-controls={calloutId} onClick={() => onOpen(open ? null : tool.id)}>
+            {/* Pins stand on their point, so they grow up from it. */}
+            <div className={cn('lost-tool relative grid origin-bottom justify-items-center', leaving ? 'map-leave' : 'map-appear', open && 'lost-tool-open')} onMouseEnter={() => setHovered(tool.id)} onMouseLeave={() => setHovered(null)}>
+                <button type="button" aria-label={`${tool.name}, missing. Taken out of ${tool.vanId}, ${shortWhen(tool.at)}`} aria-expanded={open} aria-controls={calloutId} onClick={() => onOpen(open ? null : tool.id)}
+                    className={cn('block origin-bottom border-0 bg-transparent p-0 leading-[0] transition-transform duration-[120ms] hover:scale-115 focus-visible:rounded-full motion-reduce:transition-none', open && 'scale-115')}>
                     <LostPin />
                 </button>
                 <div className="lost-tool-callout-wrap">
-                    <div id={calloutId} className="map-callout lost-tool-callout" role="group" aria-label={`${tool.name}, missing`}>
-                        <div className="lost-tool-callout-head">
-                            <span className="lost-tool-name">{tool.name}</span>
-                            {open && <CloseButton size="sm" aria-label="Close" onClick={() => onOpen(null)} />}
+                    <div id={calloutId} className="map-callout pointer-events-auto flex min-w-[190px] max-w-[250px] flex-col gap-0.5" role="group" aria-label={`${tool.name}, missing`}>
+                        <div className="flex items-start justify-between gap-1">
+                            <span className="text-[13px] font-semibold leading-[1.3] wrap-anywhere">{tool.name}</span>
+                            {open && <CloseButton size="sm" aria-label="Close" onClick={() => onOpen(null)} className="-mr-1" />}
                         </div>
-                        <span className="lost-tool-van">Taken out of {tool.vanId}</span>
-                        <span className="lost-tool-time" title={fullWhen(tool.at)}>{shortWhen(tool.at)}</span>
-                        <div className="lost-tool-actions">
-                            <Button size="compact-xs" variant="light" leftSection={<Truck size={13} />} onClick={() => navigate({ page: 'van', vanId: tool.vanId })}>Van inventory</Button>
-                            {focusedId !== tool.id && <Button size="compact-xs" variant="subtle" color="gray" leftSection={<History size={13} />}
+                        <span className="text-xs font-semibold leading-[1.3] text-red-text">Taken out of {tool.vanId}</span>
+                        <span className="text-[11px] leading-[1.3] text-dimmed" title={fullWhen(tool.at)}>{shortWhen(tool.at)}</span>
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                            <Button size="compact" variant="light" className={SMALL_BUTTON} leftSection={<Truck size={13} />} onClick={() => navigate({ page: 'van', vanId: tool.vanId })}>Van inventory</Button>
+                            {focusedId !== tool.id && <Button size="compact" variant="subtle" tone="gray" className={SMALL_BUTTON} leftSection={<History size={13} />}
                                 onClick={() => navigate({ page: 'map', focus: { kind: 'tool', id: tool.id } })}>History</Button>}
                         </div>
                     </div>

@@ -1,11 +1,11 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useComputedColorScheme } from '@mantine/core';
 import { Wrench } from 'lucide-react';
 import type { MapRef } from 'react-map-gl/maplibre';
 import { FleetMap } from '../components/FleetMap';
 import type { Van } from '../components/VanMarkers';
 import { MapToolbar, MapViewSettings, MapZoomControls } from '../components/MapToolbar';
 import { NavSlot, NavSlotContext } from '../components/NavSlot';
+import { cn } from '../components/ui';
 import { SelectionCard } from '../components/SelectionCard';
 import { TimelineControl } from '../components/TimelineControl';
 import { statusSentence } from '../components/ToolStatusBadge';
@@ -13,6 +13,7 @@ import { LostToolMarkers } from '../components/map/LostToolMarkers';
 import { MissingToolsCard, MissingToolsPanel } from '../components/map/MissingToolsCard';
 import { lostTools, type LostTool } from '../components/map/lostTools';
 import { useFleetData } from '../data/FleetData';
+import { useColorScheme } from '../hooks/useMediaQuery';
 import { useTimelinePlayback } from '../hooks/useTimelinePlayback';
 import type { Device } from '../lib/devices';
 import { boundsForPositions } from '../lib/mapBounds';
@@ -21,7 +22,6 @@ import { DAY_MS, deviceSince, eventsSince, type TimeRange } from '../lib/timeRan
 import { toolMapPosition, type Tool, type ToolEvent } from '../lib/tools';
 import { toolStatus } from '../lib/toolStatus';
 import { navigate, type MapFocus } from '../router';
-import './MapPage.css';
 
 const AERIAL_KEY = 'map-aerial';
 function readStoredAerial() {
@@ -76,7 +76,7 @@ function focusPosition(focus: MapFocus, devices: Device[], tools: Tool[], events
 /** Map: where the vans are and where tools were lost. */
 export function MapPage({ focus }: { focus?: MapFocus }) {
     const map = useRef<MapRef>(null);
-    const dark = useComputedColorScheme('light') === 'dark';
+    const dark = useColorScheme() === 'dark';
     const { fleet, catalog } = useFleetData();
     const { devices } = fleet;
     // On wide screens the missing tools and view settings sit in the left menu, leaving the map clear.
@@ -229,7 +229,10 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     };
     const zoomProps = { onZoomIn: () => map.current?.zoomIn(), onZoomOut: () => map.current?.zoomOut(), map, mapReady };
 
-    return <div className={`map-page${focusedTool ? ' map-page-with-selection' : ''}${docked ? ' map-page-docked' : ''}`}>
+    // The page is the positioning box for everything floating on the map, so it all centres on the map, not the window,
+    // and a size container, so the layout follows the map's width (narrower than the window beside the menu).
+    // `map-page-docked` restyles MapLibre's credits button in global.css.
+    return <div className={cn('@container relative size-full overflow-hidden', docked && 'map-page-docked')}>
         <FleetMap
             ref={map} devices={mapDevices} time={time} dark={dark} aerial={aerial}
             toolId={focusedTool?.id} toolName={focusedTool?.name} toolEvents={focusedEvents}
@@ -237,20 +240,30 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
             onPitchEnd={pitch => setIs3D(pitch > 1)} onReady={() => setMapReady(true)}>
             <LostToolMarkers tools={lost} openId={openLost} onOpen={openLostTool} focusedId={focusedTool?.id} />
         </FleetMap>
-        <div className="map-top">
+        {/* Top of the map: the timeline centred, the missing-tools card under it on the left; on wide maps the card moves up
+            to the top-left corner beside the timeline. The box stops above the bottom controls so a long list scrolls instead
+            of running under them. Empty parts let clicks through to the map. */}
+        <div className={cn(
+            'pointer-events-none absolute inset-x-3 top-3 z-10 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] items-start justify-items-center gap-2 *:pointer-events-auto',
+            '@min-[1280px]:grid-cols-[minmax(0,1fr)_minmax(0,680px)_minmax(0,1fr)] @min-[1280px]:grid-rows-[minmax(0,1fr)]',
+            focusedTool ? 'bottom-[150px]' : 'bottom-20'
+        )}>
             <TimelineControl
+                className="row-start-1 @min-[1280px]:col-start-2"
                 time={time} live={playback.live} timestamps={timestamps} playing={playback.playing} speed={playback.speed}
                 range={range} onRange={changeRange}
                 onSelect={playback.select} onLive={playback.goLive} onTogglePlayback={playback.togglePlayback} onSpeed={playback.setSpeed}
             />
-            {!docked && <MissingToolsCard {...missingProps} />}
+            {!docked && <MissingToolsCard {...missingProps} className="row-start-2 justify-self-start @min-[1280px]:col-start-1 @min-[1280px]:row-start-1" />}
         </div>
-        <div className="map-controls">
+        {/* Spans the map's width and centres its children, rather than a box at left: 50%, which can only be half the map wide. */}
+        <div className="pointer-events-none absolute inset-x-3 bottom-6 z-10 flex flex-col items-center gap-2 *:pointer-events-auto">
             <SelectionCard mounted={!!focusedTool} icon={<Wrench size={18} />} color={focusedStatus?.kind === 'lost' ? 'red' : undefined}
                 title={focusedTool?.name ?? ''} description={focusedStatus ? statusSentence(focusedStatus) : ''} onClose={() => navigate({ page: 'map' })} />
             {!docked && <MapToolbar {...viewProps} {...zoomProps} />}
         </div>
-        {docked && <div className="map-zoom-corner"><MapZoomControls {...zoomProps} /></div>}
+        {/* Above the map credits button in the bottom-right corner. */}
+        {docked && <div className="absolute bottom-[60px] right-3 z-10"><MapZoomControls {...zoomProps} /></div>}
         {docked && <NavSlot>
             <MissingToolsPanel {...missingProps} />
             <MapViewSettings {...viewProps} />

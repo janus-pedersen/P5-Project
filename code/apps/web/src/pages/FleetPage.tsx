@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { Alert, Badge, Button, Group, Paper, Progress, Skeleton, Text, TextInput, ThemeIcon, Tooltip } from '@mantine/core';
 import { Cpu, MapPin, PackageOpen, Search, Truck, Wrench } from 'lucide-react';
 import { Page } from '../components/Page';
 import { Firmware, HealthBadge, useNow, vanMotion } from '../components/fleet/vanInfo';
+import { Alert, Badge, Button, Card, cn, IconBox, Progress, Skeleton, TextField, Tooltip } from '../components/ui';
 import { useFleetData } from '../data/FleetData';
 import type { Device } from '../lib/devices';
 import { fullWhen, shortWhen } from '../lib/format';
 import { vanInventory } from '../lib/vanInventory';
 import { routeHref } from '../router';
-import './FleetPage.css';
 
 interface ToolCount { onBoard: number; missing: number; expected: number }
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
@@ -33,73 +32,77 @@ export function FleetPage() {
         : `${fleet.devices.length} ${fleet.devices.length === 1 ? 'van' : 'vans'}${vansMissing ? ` · ${vansMissing} with missing tools` : ''}`;
 
     return <Page title="Fleet" subtitle={subtitle}>
-        {fleet.devices.length > 0 && <TextInput className="fleet-search" aria-label="Search vans" placeholder="Search vans" leftSection={<Search size={16} />}
+        {fleet.devices.length > 0 && <TextField className="max-w-[360px] max-md:max-w-none" aria-label="Search vans" placeholder="Search vans" leftSection={<Search size={16} />}
             value={query} onChange={event => setQuery(event.currentTarget.value)} />}
-        {fleet.error && <Alert color="red" title="Could not load the vans">
-            <Text size="sm" mb="xs">{fleet.error}</Text>
-            <Button size="xs" variant="white" color="red" onClick={() => void fleet.refresh()}>Try again</Button>
+        {fleet.error && <Alert tone="red" title="Could not load the vans">
+            <p className="mb-2.5">{fleet.error}</p>
+            <Button size="xs" variant="outline" className="text-red-text" onClick={() => void fleet.refresh()}>Try again</Button>
         </Alert>}
-        {catalog.error && <Alert color="yellow">Tool counts may be off: {catalog.error}</Alert>}
+        {catalog.error && <Alert tone="yellow">Tool counts may be off: {catalog.error}</Alert>}
         {fleet.loading && !fleet.devices.length
-            ? <div className="fleet-grid">{[0, 1, 2].map(index => <Skeleton key={index} height={230} radius="md" />)}</div>
+            ? <div className={GRID}>{[0, 1, 2].map(index => <Skeleton key={index} className="h-[230px] rounded-lg" />)}</div>
             : !fleet.devices.length
-                ? !fleet.error && <Paper withBorder radius="md" p="xl" ta="center">
-                    <ThemeIcon variant="light" color="gray" size={48} radius="xl" mb="sm"><Truck size={24} /></ThemeIcon>
-                    <Text fw={600}>No vans yet</Text>
-                    <Text size="sm" c="dimmed">A van shows up here once its RFID reader has connected to the server.</Text>
-                </Paper>
+                ? !fleet.error && <Card className="flex flex-col items-center p-8 text-center">
+                    <IconBox variant="light" tone="gray" size={48} round className="mb-3"><Truck size={24} /></IconBox>
+                    <p className="font-semibold">No vans yet</p>
+                    <p className="text-sm text-dimmed">A van shows up here once its RFID reader has connected to the server.</p>
+                </Card>
                 : !vans.length
-                    ? <Text c="dimmed" size="sm">No van matches “{query.trim()}”.</Text>
-                    : <div className="fleet-grid">{vans.map(device =>
+                    ? <p className="text-sm text-dimmed">No van matches “{query.trim()}”.</p>
+                    : <div className={GRID}>{vans.map(device =>
                         <VanCard key={device.id} device={device} now={now} count={counts.get(device.id)} countsLoading={catalog.loading && !catalog.tools.length} />)}</div>}
     </Page>;
 }
+
+// As many 300px-wide cards per row as fit, stretched to fill it; one full-width card on a phone.
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-4';
 
 function VanCard({ device, now, count, countsLoading }: { device: Device; now: number; count?: ToolCount; countsLoading: boolean }) {
     const last = device.points.at(-1);
     const motion = vanMotion(last, now);
     const missing = count?.missing ?? 0;
-    return <Paper withBorder radius="md" p="md" component="article" className={missing ? 'fleet-card fleet-card-missing' : 'fleet-card'} aria-label={device.id}>
-        <Group gap="sm" wrap="nowrap">
-            <ThemeIcon variant="light" size={36} radius="md" aria-hidden><Truck size={20} /></ThemeIcon>
-            <Text fw={700} size="md" lh={1.25} className="fleet-card-name">{device.id}</Text>
+    return <Card as="article" className={cn('flex flex-col gap-3.5 p-4', missing && 'border-l-4 border-l-red')} aria-label={device.id}>
+        <div className="flex items-center gap-3">
+            <IconBox variant="light" size={36} className="rounded-lg"><Truck size={20} /></IconBox>
+            <h2 className="min-w-0 flex-1 text-base font-bold leading-tight [overflow-wrap:anywhere]">{device.id}</h2>
             <HealthBadge device={device} now={now} />
-        </Group>
+        </div>
 
         <div>
-            {countsLoading ? <Text size="sm" c="dimmed">Counting tools…</Text>
-                : !count?.expected ? <Text size="sm" c="dimmed">No tools on its list yet</Text>
+            {countsLoading ? <p className="text-sm text-dimmed">Counting tools…</p>
+                : !count?.expected ? <p className="text-sm text-dimmed">No tools on its list yet</p>
                     : <>
-                        <Group justify="space-between" gap="xs" mb={6} wrap="nowrap">
-                            <Text size="sm" fw={600}>{count.onBoard} of {count.expected} tools on board</Text>
-                            {missing > 0 && <Badge color="red" variant="filled" style={{ flex: 'none' }}>{missing} missing</Badge>}
-                        </Group>
-                        <Progress value={(count.onBoard / count.expected) * 100} color={missing ? 'red' : 'green'} size="sm" radius="xl"
+                        <div className="mb-1.5 flex items-center justify-between gap-2.5">
+                            <span className="text-sm font-semibold">{count.onBoard} of {count.expected} tools on board</span>
+                            {missing > 0 && <Badge tone="red" variant="filled">{missing} missing</Badge>}
+                        </div>
+                        <Progress value={(count.onBoard / count.expected) * 100} tone={missing ? 'red' : 'green'}
                             aria-label={`${count.onBoard} of ${count.expected} tools on board`} />
                     </>}
         </div>
 
-        <div className="fleet-card-facts">
-            <Group gap={8} wrap="nowrap" align="flex-start">
-                <MapPin size={16} className="fleet-card-fact-icon" aria-hidden />
-                {last ? <Text size="sm">
-                    {motion && <><Text span inherit fw={600} c={motion === 'Parked' ? undefined : 'blue'}>{motion}</Text> · </>}
-                    <Tooltip label={fullWhen(last.timestamp)}><Text span inherit c="dimmed">GPS {shortWhen(last.timestamp, now)}</Text></Tooltip>
-                </Text> : <Text size="sm" c="dimmed">No GPS yet</Text>}
-            </Group>
-            <Group gap={8} wrap="nowrap">
-                <Cpu size={16} className="fleet-card-fact-icon" aria-hidden />
-                <Text size="sm"><Text span inherit c="dimmed">Firmware </Text><Firmware device={device} /></Text>
-            </Group>
+        {/* The icons sit on the first line of text, so they line up even when the text wraps. */}
+        <div className="flex flex-col gap-1.5 text-sm">
+            <div className="flex items-start gap-2">
+                <MapPin size={16} className="mt-0.5 shrink-0 text-dimmed" aria-hidden />
+                {last ? <span>
+                    {motion && <><span className={cn('font-semibold', motion !== 'Parked' && 'text-blue-text')}>{motion}</span> · </>}
+                    <Tooltip label={fullWhen(last.timestamp)}><span className="text-dimmed">GPS {shortWhen(last.timestamp, now)}</span></Tooltip>
+                </span> : <span className="text-dimmed">No GPS yet</span>}
+            </div>
+            <div className="flex items-start gap-2">
+                <Cpu size={16} className="mt-0.5 shrink-0 text-dimmed" aria-hidden />
+                <span><span className="text-dimmed">Firmware </span><Firmware device={device} /></span>
+            </div>
         </div>
 
-        <Group gap="xs" className="fleet-card-actions" wrap="nowrap">
-            <Button component="a" href={routeHref({ page: 'van', vanId: device.id })} leftSection={missing ? <PackageOpen size={16} /> : <Wrench size={16} />} className="fleet-card-inventory">
+        <div className="mt-auto flex gap-2.5">
+            <Button href={routeHref({ page: 'van', vanId: device.id })} leftSection={missing ? <PackageOpen size={16} /> : <Wrench size={16} />} className="min-w-0 flex-1">
                 Inventory
             </Button>
-            {last && <Button component="a" href={routeHref({ page: 'map', focus: { kind: 'vehicle', id: device.id } })} variant="default" leftSection={<MapPin size={16} />}>
+            {last && <Button href={routeHref({ page: 'map', focus: { kind: 'vehicle', id: device.id } })} variant="outline" leftSection={<MapPin size={16} />}>
                 Show on map
             </Button>}
-        </Group>
-    </Paper>;
+        </div>
+    </Card>;
 }

@@ -19,8 +19,6 @@
     "@deck.gl/core": "^9.4.2",
     "@deck.gl/maplibre": "^9.4.2",
     "@deck.gl/mesh-layers": "^9.4.2",
-    "@mantine/core": "^9.8.3",
-    "@mantine/hooks": "^9.8.3",
     "@mapbox/vector-tile": "^3.0.0",
     "@maplibre/vt-pbf": "^4.3.3",
     "@rfidtool/contract": "workspace:*",

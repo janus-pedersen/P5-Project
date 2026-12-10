@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Badge, Stack, Text, Tooltip, type MantineColor } from '@mantine/core';
 import type { Device, GpsPoint } from '../../lib/devices';
 import { deviceHealth, OFFLINE_AFTER, shortVersion, type HealthLevel } from '../../lib/deviceHealth';
+import { Badge, Tooltip, type Tone } from '../ui';
 
-const HEALTH_COLORS: Record<HealthLevel, MantineColor> = { ok: 'green', warning: 'yellow', error: 'red', offline: 'gray', unknown: 'gray' };
+const HEALTH_COLORS: Record<HealthLevel, Tone> = { ok: 'green', warning: 'yellow', error: 'red', offline: 'gray', unknown: 'gray' };
 /** About 7 km/h: a parked van's GPS wanders and can report small speeds. */
 const DRIVING_SPEED = 2;
 
@@ -19,20 +19,20 @@ export function useNow(interval = 30_000): number {
 
 export function HealthBadge({ device, now }: { device: Device; now: number }) {
     const health = deviceHealth(device, now);
-    return <Tooltip multiline w={260} label={<Stack gap={2}>{health.details.map(line => <Text key={line} size="xs">{line}</Text>)}</Stack>}>
-        <Badge color={HEALTH_COLORS[health.level]} variant="light" style={{ cursor: 'default', flex: 'none' }}>{health.label}</Badge>
+    return <Tooltip className="max-w-65" label={<div className="flex flex-col gap-0.5">{health.details.map(line => <div key={line}>{line}</div>)}</div>}>
+        <Badge tone={HEALTH_COLORS[health.level]} className="cursor-default">{health.label}</Badge>
     </Tooltip>;
 }
 
 /** The short firmware version, with the full one in a tooltip. */
 export function Firmware({ device }: { device: Device }) {
     const status = device.status;
-    if (!status) return <Text span inherit c="dimmed">Unknown</Text>;
+    if (!status) return <span className="text-dimmed">Unknown</span>;
     const short = shortVersion(status.firmware);
     const sensors = status.sensors?.firmware;
     // Watchtower updates the two containers one at a time, so they differ for a moment.
     const label = sensors && sensors !== status.firmware ? `${status.firmware} (sensors ${sensors})` : status.firmware;
-    return <Tooltip label={label} disabled={label === short}><Text span inherit ff="monospace">{short}</Text></Tooltip>;
+    return <Tooltip label={label} disabled={label === short}><span className="font-mono">{short}</span></Tooltip>;
 }
 
 /** "Driving · 42 km/h" or "Parked" from the newest GPS fix, or null when that can't be told. */

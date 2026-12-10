@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Alert, Button, Group, Modal, Stack, TextInput } from '@mantine/core';
 import { createTool, registerTag, type Tag } from '../../lib/tools';
+import { Alert, Button, Modal, TextField } from '../ui';
 import { checkTagCode, useSaving } from './tagHelpers';
 import { EMPTY_TOOL, ToolFields, type ToolValues } from './ToolFields';
 
@@ -48,17 +48,17 @@ export function RegisterTagModal({ opened, onClose, tags, vans, onChanged }: Pro
         if (done) onClose();
     }
 
-    return <Modal opened={opened} onClose={onClose} title="Register tag" centered closeOnEscape={!saving} closeOnClickOutside={!saving} withCloseButton={!saving}>
-        <form onSubmit={submit} noValidate><Stack>
-            <TextInput label="Tag code" description="Printed on the tag, or shown here under new tags once a van has read it." placeholder="E200 3412 0123 4567"
+    return <Modal opened={opened} onClose={onClose} title="Register tag" dismissible={!saving}>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+            <TextField label="Tag code" description="Printed on the tag, or shown here under new tags once a van has read it." placeholder="E200 3412 0123 4567"
                 required value={code} error={codeError} disabled={saving} data-autofocus autoComplete="off" autoCapitalize="characters" spellCheck={false}
-                classNames={{ input: 'tags-code-input' }} onChange={event => { setCode(event.currentTarget.value); if (codeError) setCodeError(''); }} onBlur={() => { if (code.trim()) checkCode(); }} />
+                inputClassName="font-mono tracking-[0.02em]" onChange={event => { setCode(event.currentTarget.value); if (codeError) setCodeError(''); }} onBlur={() => { if (code.trim()) checkCode(); }} />
             <ToolFields values={tool} onChange={next => { setTool(next); if (nameError && next.name.trim()) setNameError(''); }} vans={vans} nameError={nameError} disabled={saving} />
-            {error && <Alert color="red" role="alert">{error}</Alert>}
-            <Group justify="flex-end" gap="xs">
-                <Button variant="default" onClick={onClose} disabled={saving}>Cancel</Button>
+            {error && <Alert tone="red" role="alert">{error}</Alert>}
+            <div className="flex justify-end gap-2.5">
+                <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
                 <Button type="submit" loading={saving}>Register tag</Button>
-            </Group>
-        </Stack></form>
+            </div>
+        </form>
     </Modal>;
 }

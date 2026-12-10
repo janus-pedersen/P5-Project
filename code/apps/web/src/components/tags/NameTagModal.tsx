@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Alert, Button, Group, Modal, SegmentedControl, Select, Stack, Text } from '@mantine/core';
 import { createTool, type Tag, type Tool } from '../../lib/tools';
+import { Alert, Button, Modal, SegmentedControl, Select } from '../ui';
 import { TagCode } from './TagCode';
 import { linkTag, useSaving } from './tagHelpers';
 import { EMPTY_TOOL, ToolFields, type ToolValues } from './ToolFields';
@@ -40,27 +40,26 @@ export function NameTagModal({ opened, onClose, tag, tools, vans, onChanged }: P
         if (done) onClose();
     }
 
-    return <Modal opened={opened} onClose={onClose} title="Name this tag" centered closeOnEscape={!saving} closeOnClickOutside={!saving} withCloseButton={!saving}>
-        <form onSubmit={submit} noValidate><Stack>
+    return <Modal opened={opened} onClose={onClose} title="Name this tag" dismissible={!saving}>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
             <div>
-                <Text size="sm" c="dimmed">Tag code</Text>
+                <div className="text-sm text-dimmed">Tag code</div>
                 <TagCode code={tag.epc} />
             </div>
-            <SegmentedControl fullWidth value={mode} disabled={saving} onChange={value => { setMode(value as Mode); setFieldError(''); }}
+            <SegmentedControl fullWidth value={mode} disabled={saving} onChange={value => { setMode(value); setFieldError(''); }}
                 data={[{ value: 'new', label: 'New tool' }, { value: 'existing', label: 'Existing tool' }]} aria-label="Put the tag on" />
             {mode === 'new'
                 ? <ToolFields values={tool} onChange={next => { setTool(next); if (fieldError && next.name.trim()) setFieldError(''); }} vans={vans} nameError={fieldError} disabled={saving} autoFocusName />
                 : untagged.length
-                    ? <Select label="Tool" description="Only tools that don't have a tag yet are listed." placeholder="Pick a tool" required searchable
-                        data={untagged.map(item => ({ value: item.id, label: item.deviceCn ? `${item.name} (${item.deviceCn})` : item.name }))}
-                        value={toolId} onChange={value => { setToolId(value); setFieldError(''); }} error={fieldError} disabled={saving} nothingFoundMessage="No tool with that name"
-                        comboboxProps={{ withinPortal: true }} />
-                    : <Alert color="gray">Every tool already has a tag. Choose "New tool" to make one for this tag.</Alert>}
-            {error && <Alert color="red" role="alert">{error}</Alert>}
-            <Group justify="flex-end" gap="xs">
-                <Button variant="default" onClick={onClose} disabled={saving}>Cancel</Button>
+                    ? <Select label="Tool" description="Only tools that don't have a tag yet are listed." placeholder="Pick a tool" required
+                        options={untagged.map(item => ({ value: item.id, label: item.deviceCn ? `${item.name} (${item.deviceCn})` : item.name }))}
+                        value={toolId} onChange={value => { setToolId(value); setFieldError(''); }} error={fieldError} disabled={saving} emptyMessage="No tool with that name" />
+                    : <Alert tone="gray">Every tool already has a tag. Choose "New tool" to make one for this tag.</Alert>}
+            {error && <Alert tone="red" role="alert">{error}</Alert>}
+            <div className="flex justify-end gap-2.5">
+                <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
                 <Button type="submit" loading={saving} disabled={mode === 'existing' && !untagged.length}>{mode === 'new' ? 'Create tool' : 'Put tag on tool'}</Button>
-            </Group>
-        </Stack></form>
+            </div>
+        </form>
     </Modal>;
 }

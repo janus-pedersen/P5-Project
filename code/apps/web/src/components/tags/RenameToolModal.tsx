@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Alert, Button, Group, Modal, Stack, TextInput } from '@mantine/core';
 import { updateTool, type Tool } from '../../lib/tools';
+import { Alert, Button, Modal, TextField } from '../ui';
 import { useSaving } from './tagHelpers';
 
 interface Props { opened: boolean; onClose: () => void; tool: Tool; onChanged: () => Promise<void> }
@@ -20,15 +20,15 @@ export function RenameToolModal({ opened, onClose, tool, onChanged }: Props) {
         if (done) onClose();
     }
 
-    return <Modal opened={opened} onClose={onClose} title="Rename tool" centered closeOnEscape={!saving} closeOnClickOutside={!saving} withCloseButton={!saving}>
-        <form onSubmit={submit} noValidate><Stack>
-            <TextInput label="Tool name" description="The new name shows everywhere this tool is listed." required value={name} error={nameError} disabled={saving}
+    return <Modal opened={opened} onClose={onClose} title="Rename tool" dismissible={!saving}>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+            <TextField label="Tool name" description="The new name shows everywhere this tool is listed." required value={name} error={nameError} disabled={saving}
                 data-autofocus onFocus={event => event.currentTarget.select()} onChange={event => { setName(event.currentTarget.value); if (nameError) setNameError(''); }} />
-            {error && <Alert color="red" role="alert">{error}</Alert>}
-            <Group justify="flex-end" gap="xs">
-                <Button variant="default" onClick={onClose} disabled={saving}>Cancel</Button>
+            {error && <Alert tone="red" role="alert">{error}</Alert>}
+            <div className="flex justify-end gap-2.5">
+                <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
                 <Button type="submit" loading={saving}>Save name</Button>
-            </Group>
-        </Stack></form>
+            </div>
+        </form>
     </Modal>;
 }

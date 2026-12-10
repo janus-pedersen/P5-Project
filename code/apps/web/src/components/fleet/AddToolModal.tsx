@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Alert, Anchor, Button, Group, Modal, SegmentedControl, Select, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { TriangleAlert } from 'lucide-react';
 import { RFIDTagDataSchema } from '@rfidtool/contract';
 import { shortWhen } from '../../lib/format';
 import { createTool, fetchTags, registerTag, setToolVan, type Tag, type Tool } from '../../lib/tools';
 import { ToolIcon } from '../ToolIcon';
+import { Alert, Button, LinkButton, Modal, SegmentedControl, Select, TextArea, TextField } from '../ui';
 
 interface Props { opened: boolean; onClose: () => void; vanId: string; tools: Tool[]; onChanged: () => Promise<void> }
 type Mode = 'existing' | 'new';
@@ -82,54 +82,53 @@ export function AddToolModal({ opened, onClose, vanId, tools, onChanged }: Props
     }
 
     const option = (tool: Tool) => ({ value: tool.id, label: tool.name });
-    return <Modal opened={opened} onClose={close} title={<Text fw={700}>Add a tool to {vanId}</Text>} closeOnClickOutside={!saving} closeOnEscape={!saving}>
-        <form onSubmit={submit}><Stack>
-            <SegmentedControl fullWidth value={mode} onChange={value => { setMode(value as Mode); setError(''); }} disabled={saving}
+    return <Modal opened={opened} onClose={close} title={`Add a tool to ${vanId}`} dismissible={!saving}>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+            <SegmentedControl<Mode> fullWidth value={mode} onChange={value => { setMode(value); setError(''); }} disabled={saving} aria-label="Which tool to add"
                 data={[{ value: 'existing', label: 'Existing tool' }, { value: 'new', label: 'New tool' }]} />
 
             {mode === 'existing' ? <>
-                {candidates.length ? <Select label="Tool" placeholder="Search tools" searchable data-autofocus nothingFoundMessage="No tools found" value={toolId} onChange={setToolId}
-                    data={[{ group: 'Not in any van', items: loose.map(option) }, { group: 'In other vans', items: elsewhere.map(option) }].filter(group => group.items.length)}
-                    renderOption={({ option: item }) => {
+                {candidates.length ? <Select label="Tool" placeholder="Search tools" autoFocus emptyMessage="No tools found" value={toolId} onChange={setToolId}
+                    options={[{ group: 'Not in any van', items: loose.map(option) }, { group: 'In other vans', items: elsewhere.map(option) }].filter(group => group.items.length)}
+                    renderOption={item => {
                         const tool = candidates.find(candidate => candidate.id === item.value);
-                        return <Group gap="sm" wrap="nowrap">
+                        return <div className="flex items-center gap-3">
                             {tool && <ToolIcon name={tool.name} description={tool.description} size={28} />}
-                            <div><Text size="sm">{item.label}</Text>{tool?.deviceCn && <Text size="xs" c="dimmed">moves from {tool.deviceCn}</Text>}</div>
-                        </Group>;
+                            <div className="min-w-0"><div className="text-sm">{item.label}</div>{tool?.deviceCn && <div className="text-xs text-dimmed">moves from {tool.deviceCn}</div>}</div>
+                        </div>;
                     }} />
-                    : <Text size="sm" c="dimmed">Every company tool already belongs in this van. Create a new one instead.</Text>}
-                {chosen?.deviceCn && <Text size="sm" c="dimmed">It will move off {chosen.deviceCn}’s list and onto this van’s.</Text>}
+                    : <p className="text-sm text-dimmed">Every company tool already belongs in this van. Create a new one instead.</p>}
+                {chosen?.deviceCn && <p className="text-sm text-dimmed">It will move off {chosen.deviceCn}’s list and onto this van’s.</p>}
             </> : <>
-                <TextInput label="Name" placeholder="Hammer drill" required data-autofocus value={name} onChange={event => setName(event.currentTarget.value)} />
-                <Textarea label="Description" placeholder="Optional, such as the brand or model" autosize minRows={2} value={description} onChange={event => setDescription(event.currentTarget.value)} />
+                <TextField label="Name" placeholder="Hammer drill" required data-autofocus value={name} onChange={event => setName(event.currentTarget.value)} />
+                <TextArea label="Description" placeholder="Optional, such as the brand or model" minRows={2} value={description} onChange={event => setDescription(event.currentTarget.value)} />
                 <div>
                     {typeTag
-                        ? <TextInput label="Tag" description="The code printed on the RFID tag stuck on the tool." placeholder="E200 3412 0123 4567"
-                            styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }} value={typedTag} onChange={event => setTypedTag(event.currentTarget.value)} />
+                        ? <TextField label="Tag" description="The code printed on the RFID tag stuck on the tool." placeholder="E200 3412 0123 4567"
+                            inputClassName="font-mono" value={typedTag} onChange={event => setTypedTag(event.currentTarget.value)} />
                         : <Select label="Tag" description="Tags the vans have read that aren’t on a tool yet. Newest first." placeholder={tags === null ? 'Loading tags…' : 'Choose a tag'}
-                            searchable clearable value={pickedTag} onChange={setPickedTag} disabled={tags === null} nothingFoundMessage="No unused tags"
-                            styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
-                            data={freeTags.map(tag => ({ value: tag.epc, label: tag.epc }))}
-                            renderOption={({ option: item }) => {
+                            clearable mono value={pickedTag} onChange={setPickedTag} disabled={tags === null} emptyMessage="No unused tags"
+                            options={freeTags.map(tag => ({ value: tag.epc, label: tag.epc }))}
+                            renderOption={item => {
                                 const tag = freeTags.find(candidate => candidate.epc === item.value);
-                                return <div><Text size="sm" ff="monospace">{item.label}</Text>{tag && tagTime(tag) > 0 && <Text size="xs" c="dimmed">First read {shortWhen(tagTime(tag))}</Text>}</div>;
+                                return <div><div className="font-mono text-sm">{item.label}</div>{tag && tagTime(tag) > 0 && <div className="text-xs text-dimmed">First read {shortWhen(tagTime(tag))}</div>}</div>;
                             }} />}
                     {typeTag
-                        ? freeTags.length > 0 && <Anchor component="button" type="button" size="sm" mt={6} onClick={() => setTyping(false)}>Choose from unused tags instead</Anchor>
-                        : <Anchor component="button" type="button" size="sm" mt={6} onClick={() => { setTyping(true); setPickedTag(null); }}>Type a tag code instead</Anchor>}
-                    {tagsError && <Text size="xs" c="dimmed" mt={4}>Could not load the unused tags ({tagsError}), but you can type a tag code.</Text>}
+                        ? freeTags.length > 0 && <LinkButton className="mt-1.5 block text-sm" onClick={() => setTyping(false)}>Choose from unused tags instead</LinkButton>
+                        : <LinkButton className="mt-1.5 block text-sm" onClick={() => { setTyping(true); setPickedTag(null); }}>Type a tag code instead</LinkButton>}
+                    {tagsError && <p className="mt-1 text-xs text-dimmed">Could not load the unused tags ({tagsError}), but you can type a tag code.</p>}
                 </div>
-                {!tagGiven && <Group gap={6} wrap="nowrap" align="flex-start">
-                    <TriangleAlert size={16} color="var(--mantine-color-yellow-filled)" style={{ flex: 'none', marginTop: 2 }} aria-hidden />
-                    <Text size="sm" c="dimmed">A tag is optional, but without one no van can see the tool, so it will always show as missing.</Text>
-                </Group>}
+                {!tagGiven && <div className="flex items-start gap-1.5">
+                    <TriangleAlert size={16} className="mt-0.5 shrink-0 text-yellow" aria-hidden />
+                    <p className="text-sm text-dimmed">A tag is optional, but without one no van can see the tool, so it will always show as missing.</p>
+                </div>}
             </>}
 
-            {error && <Alert color="red" role="alert">{error}</Alert>}
-            <Group justify="flex-end" gap="xs">
-                <Button variant="default" onClick={close} disabled={saving}>Cancel</Button>
+            {error && <Alert tone="red" role="alert">{error}</Alert>}
+            <div className="flex justify-end gap-2.5">
+                <Button variant="outline" onClick={close} disabled={saving}>Cancel</Button>
                 <Button type="submit" loading={saving} disabled={mode === 'existing' && !toolId}>{mode === 'existing' ? 'Add to this van' : 'Create tool'}</Button>
-            </Group>
-        </Stack></form>
+            </div>
+        </form>
     </Modal>;
 }

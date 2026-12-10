@@ -1,9 +1,9 @@
 import { useEffect, useState, type RefObject } from 'react';
-import { ActionIcon, Tooltip, type FloatingPosition } from '@mantine/core';
-import { useReducedMotion } from '@mantine/hooks';
 import type { MapRef } from 'react-map-gl/maplibre';
+import { useReducedMotion } from '../hooks/useMediaQuery';
+import { IconButton, Tooltip } from './ui';
 
-interface Props { map: RefObject<MapRef | null>; mapReady: boolean; tooltipPosition: FloatingPosition }
+interface Props { map: RefObject<MapRef | null>; mapReady: boolean; tooltipPosition: 'top' | 'bottom' | 'left' | 'right' }
 
 /** A needle whose red tip always points north; clicking it turns the map back so north is up, keeping the tilt. */
 export function MapCompass({ map, mapReady, tooltipPosition }: Props) {
@@ -19,12 +19,12 @@ export function MapCompass({ map, mapReady, tooltipPosition }: Props) {
         return () => { current.off('rotate', update); };
     }, [map, mapReady]);
     const label = Math.round(bearing) === 0 ? 'North is up' : 'Turn map so north is up';
-    return <Tooltip label={label} position={tooltipPosition}>
-        <ActionIcon aria-label={label} variant="subtle" color="gray" size="lg" onClick={() => map.current?.easeTo({ bearing: 0, duration: reducedMotion ? 0 : 500 })}>
-            <svg className="map-compass-needle" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)` }}>
-                <path d="M10 1.5 14 10H6Z" fill="var(--mantine-color-red-filled)" />
+    return <Tooltip label={label} side={tooltipPosition}>
+        <IconButton aria-label={label} size="lg" onClick={() => map.current?.easeTo({ bearing: 0, duration: reducedMotion ? 0 : 500 })}>
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)` }}>
+                <path d="M10 1.5 14 10H6Z" fill="var(--color-red)" />
                 <path d="M10 18.5 6 10h8Z" fill="currentColor" opacity="0.55" />
             </svg>
-        </ActionIcon>
+        </IconButton>
     </Tooltip>;
 }

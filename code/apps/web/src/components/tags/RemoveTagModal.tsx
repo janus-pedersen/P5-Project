@@ -1,5 +1,5 @@
-import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { deleteTag, type Tag } from '../../lib/tools';
+import { Alert, Button, Modal } from '../ui';
 import { TagCode } from './TagCode';
 import { useSaving } from './tagHelpers';
 
@@ -14,23 +14,22 @@ export function RemoveTagModal({ opened, onClose, tag, onChanged }: Props) {
         if (done) onClose();
     }
 
-    return <Modal opened={opened} onClose={onClose} title={tag.tool ? `Remove "${tag.tool.name}"?` : 'Remove this tag?'} centered
-        closeOnEscape={!saving} closeOnClickOutside={!saving} withCloseButton={!saving}>
-        <Stack>
+    return <Modal opened={opened} onClose={onClose} title={tag.tool ? `Remove "${tag.tool.name}"?` : 'Remove this tag?'} dismissible={!saving}>
+        <div className="flex flex-col gap-4">
             <div>
-                <Text size="sm" c="dimmed">Tag code</Text>
+                <div className="text-sm text-dimmed">Tag code</div>
                 <TagCode code={tag.epc} />
             </div>
-            <Text size="sm">
+            <p className="text-sm">
                 {tag.tool
                     ? <>This deletes the tool <b>"{tag.tool.name}"</b> and its location history. If a van reads this tag again it will show up as a new tag.</>
                     : 'This removes the tag. If a van reads it again it will show up as a new tag again.'}
-            </Text>
-            {error && <Alert color="red" role="alert">{error}</Alert>}
-            <Group justify="flex-end" gap="xs">
-                <Button variant="default" onClick={onClose} disabled={saving} data-autofocus>Cancel</Button>
-                <Button color="red" onClick={() => void remove()} loading={saving}>{tag.tool ? 'Delete tool and tag' : 'Remove tag'}</Button>
-            </Group>
-        </Stack>
+            </p>
+            {error && <Alert tone="red" role="alert">{error}</Alert>}
+            <div className="flex justify-end gap-2.5">
+                <Button variant="outline" onClick={onClose} disabled={saving} data-autofocus>Cancel</Button>
+                <Button tone="red" onClick={() => void remove()} loading={saving}>{tag.tool ? 'Delete tool and tag' : 'Remove tag'}</Button>
+            </div>
+        </div>
     </Modal>;
 }

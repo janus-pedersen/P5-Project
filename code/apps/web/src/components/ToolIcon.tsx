@@ -1,5 +1,4 @@
 import type { ComponentType, SVGProps } from 'react';
-import { ThemeIcon, type MantineColor } from '@mantine/core';
 import ImpactDriver from '~icons/iconoven/impact-driver';
 import DrillCordless from '~icons/iconoven/drill-cordless';
 import Hammer from '~icons/iconoven/hammer';
@@ -66,6 +65,7 @@ import BatteryCharger from '~icons/iconoven/battery-charger';
 import Toolbox from '~icons/iconoven/toolbox';
 import WrenchScrewdriver from '~icons/iconoven/wrench-screwdriver';
 import { toolKind, type ToolKind } from '../lib/toolKinds';
+import { IconBox, type Tone } from './ui';
 
 // Icons from IconOven (MIT), compiled into the bundle by unplugin-icons so nothing is fetched at runtime.
 const ICONS: Record<ToolKind, ComponentType<SVGProps<SVGSVGElement>>> = {
@@ -82,9 +82,9 @@ const ICONS: Record<ToolKind, ComponentType<SVGProps<SVGSVGElement>>> = {
     ladder: Ladder, flashlight: Flashlight, 'battery-charger': BatteryCharger, toolbox: Toolbox, 'wrench-screwdriver': WrenchScrewdriver
 };
 
-interface Props { name: string; description?: string | null; color?: MantineColor; size?: number }
+interface Props { name: string; description?: string | null; color?: Tone; size?: number }
 
 export function ToolIcon({ name, description, color, size = 40 }: Props) {
     const Icon = ICONS[toolKind(name, description)];
-    return <ThemeIcon variant="light" color={color} size={size} radius="md" aria-hidden><Icon width={Math.round(size * 0.6)} height={Math.round(size * 0.6)} /></ThemeIcon>;
+    return <IconBox variant="light" tone={color} size={size} className="rounded-lg"><Icon width={Math.round(size * 0.6)} height={Math.round(size * 0.6)} /></IconBox>;
 }
