@@ -8,7 +8,7 @@ import { TagCode } from './TagCode';
 
 interface Props { tags: Tag[]; onRename: (tag: Tag) => void; onRemove: (tag: Tag) => void }
 
-/** Tags that are on a tool: which tool, which van it belongs in, when the tag was registered. */
+/** Tags that are on a tool: which tool, which van it belongs in, when the tag was registered and last read. */
 export function TagList({ tags, onRename, onRemove }: Props) {
     return <Paper withBorder radius="md" className="tags-list">
         <ul className="tags-list-items">
@@ -19,6 +19,7 @@ export function TagList({ tags, onRename, onRemove }: Props) {
 
 function TagRow({ tag, tool, onRename, onRemove }: { tag: Tag; tool: Tool; onRename: () => void; onRemove: () => void }) {
     const registered = Date.parse(tag.createdAt);
+    const lastRead = tag.lastReadAt ? Date.parse(tag.lastReadAt) : NaN;
     return <li className="tags-row">
         <div className="tags-row-icon"><ToolIcon name={tool.name} description={tool.description} size={36} /></div>
         <div className="tags-row-tool">
@@ -26,6 +27,7 @@ function TagRow({ tag, tool, onRename, onRemove }: { tag: Tag; tool: Tool; onRen
             <Text size="xs" c="dimmed">
                 {tool.deviceCn ? <>Belongs in <Anchor href={routeHref({ page: 'van', vanId: tool.deviceCn })} size="xs" inherit>{tool.deviceCn}</Anchor></> : 'No van set'}
                 {Number.isFinite(registered) && <> · <Tooltip label={fullWhen(registered)}><span>Registered {shortWhen(registered)}</span></Tooltip></>}
+                {Number.isFinite(lastRead) && <> · <Tooltip label={fullWhen(lastRead)}><span>Last read {shortWhen(lastRead)}</span></Tooltip></>}
             </Text>
         </div>
         <div className="tags-row-code">

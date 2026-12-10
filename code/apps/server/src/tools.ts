@@ -1,10 +1,11 @@
-import { packet_tags, tags, ToolInsertSchema, tools } from '@rfidtool/database/schema';
+import { packet_tags, packets, tags, ToolInsertSchema, tools } from '@rfidtool/database/schema';
 import { Hono } from 'hono';
 import { db } from './lib/drizzle';
 import { zValidator } from '@hono/zod-validator';
 import { RFIDTagDataSchema } from '@rfidtool/contract';
 import z from 'zod';
 import { eq } from 'drizzle-orm/sql/expressions/index';
+import { max } from 'drizzle-orm';
 
 /**
  * The tool router should be responsible for the following
@@ -28,10 +29,21 @@ export const toolRouter = new Hono()
 
         return c.json(insertedTag);
     })
-    /** Every tag the server knows, including ones a van has read but nobody has put on a tool yet. */
+    /** Every tag the server knows, including ones a van has read but nobody has put on a tool yet, with when a van last read it. */
     .get('/tag', async c => {
-        const result = await db(c).query.tags.findMany({ with: { tool: true } });
-        return c.json(result);
+        const [result, reads] = await db(c).batch([
+            db(c).query.tags.findMany({ with: { tool: true } }),
+            db(c)
+                .select({ epc: packet_tags.epc, lastReadAt: max(packets.timestamp) })
+                .from(packet_tags)
+                .innerJoin(packets, eq(packets.id, packet_tags.packetId))
+                .groupBy(packet_tags.epc)
+        ]);
+        const lastRead = new Map(reads.map(read => [read.epc, read.lastReadAt]));
+        return c.json(result.map(tag => {
+            const lastReadAt = lastRead.get(tag.epc);
+            return { ...tag, lastReadAt: lastReadAt ? new Date(lastReadAt).toISOString() : null };
+        }));
     })
     /** Remove a tag, the tool it is on and the readings of it. A van that reads it again adds it back as a new tag. */
     .delete('/tag/:epc', async c => {

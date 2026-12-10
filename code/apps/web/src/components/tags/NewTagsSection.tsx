@@ -19,10 +19,15 @@ export function NewTagsSection({ tags, onName, onRemove }: Props) {
         <ul className="tags-new-list">
             {tags.map(tag => {
                 const found = Date.parse(tag.createdAt);
+                const lastRead = tag.lastReadAt ? Date.parse(tag.lastReadAt) : NaN;
                 return <li key={tag.epc} className="tags-new-row">
                     <div className="tags-grow">
                         <TagCode code={tag.epc} />
-                        {Number.isFinite(found) && <Tooltip label={fullWhen(found)}><Text size="xs" c="dimmed" span>First read {shortWhen(found)}</Text></Tooltip>}
+                        <Text size="xs" c="dimmed">
+                            {Number.isFinite(found) && <Tooltip label={fullWhen(found)}><span>First read {shortWhen(found)}</span></Tooltip>}
+                            {Number.isFinite(found) && Number.isFinite(lastRead) && ' · '}
+                            {Number.isFinite(lastRead) && <Tooltip label={fullWhen(lastRead)}><span>Last read {shortWhen(lastRead)}</span></Tooltip>}
+                        </Text>
                     </div>
                     <Group gap="xs" wrap="nowrap" className="tags-new-actions">
                         <Button size="xs" onClick={() => onName(tag)}>Name it</Button>
