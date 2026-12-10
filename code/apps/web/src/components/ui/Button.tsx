@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { cn } from './cn';
 import { Spinner } from './Spinner';
+import { Tooltip } from './Tooltip';
 import { FILLED, SOFT, TEXT, type Tone } from './tones';
 
 interface Common {
@@ -86,7 +87,7 @@ export function IconButton({ variant = 'subtle', tone = 'gray', size = 'md', loa
     )}>{loading ? <Spinner size={size === 'lg' ? 18 : 15} /> : children}</button>;
 }
 
-/** An × button that closes something. */
+/** An × button that closes something, with its label as a tooltip. */
 export function CloseButton({ size = 'md', 'aria-label': label = 'Close', ...props }: Omit<IconButtonProps, 'aria-label' | 'children' | 'size'> & { size?: 'sm' | 'md'; 'aria-label'?: string }) {
-    return <IconButton size={size} aria-label={label} {...props}><X size={size === 'sm' ? 14 : 16} /></IconButton>;
+    return <Tooltip label={label}><IconButton size={size} aria-label={label} {...props}><X size={size === 'sm' ? 14 : 16} /></IconButton></Tooltip>;
 }

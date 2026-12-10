@@ -27,12 +27,19 @@ export function statusSentence(status: ToolStatus): string {
     }
 }
 
-/** The status as a light rounded label in the same colours as the counts above the list, with the full sentence in a tooltip. */
-export function ToolStatusBadge({ status }: { status: ToolStatus }) {
+/** The status in a word or two, such as "Missing". */
+export const statusLabel = (status: ToolStatus) => LOOK[status.kind].label;
+
+/**
+ * The status as a light rounded label in the same colours as the counts above the list, with the full sentence in a
+ * tooltip. `compact` drops the word and keeps the icon (its shape still tells the statuses apart), for rows under a
+ * heading that already says it; the word stays in the tooltip and for screen readers.
+ */
+export function ToolStatusBadge({ status, compact }: { status: ToolStatus; compact?: boolean }) {
     const { color, label, icon: Icon } = LOOK[status.kind];
-    return <Tooltip label={statusSentence(status)} className="max-w-64">
-        <span className={cn('inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full pl-1.5 pr-2 text-xs font-semibold', SOFT[color])}>
-            <Icon size={14} aria-hidden className="shrink-0" />{label}<span className="visually-hidden">: {statusSentence(status)}</span>
+    return <Tooltip label={compact ? `${label}: ${statusSentence(status)}` : statusSentence(status)} className="max-w-64">
+        <span className={cn('inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full text-xs font-semibold', compact ? 'w-6 justify-center' : 'pl-1.5 pr-2', SOFT[color])}>
+            <Icon size={14} aria-hidden className="shrink-0" />{compact ? <span className="visually-hidden">{label}</span> : label}<span className="visually-hidden">: {statusSentence(status)}</span>
         </span>
     </Tooltip>;
 }

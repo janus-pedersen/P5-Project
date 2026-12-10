@@ -12,12 +12,14 @@ export function VanInfoCard({ id, point, interpolated, matched, onOpen, onClose 
             <p className="truncate text-sm font-bold">{id}</p>
             {onClose && <CloseButton size="sm" onClick={onClose} className="-mr-1" />}
         </div>
-        <p className="text-xs text-dimmed">{interpolated ? 'Estimated position' : matched ? 'Road-matched position' : 'Last recorded position'}</p>
-        <p className="text-xs text-dimmed" title={fullWhen(point.timestamp)}>GPS fix · {shortWhen(point.timestamp)}</p>
+        {/* The time of the position, and "estimated" when it is between two GPS fixes; how it was worked out is in the tooltip. */}
+        <p className="text-xs text-dimmed" title={`${interpolated ? 'Estimated position' : matched ? 'Road-matched position' : 'Last recorded position'} · ${fullWhen(point.timestamp)}`}>
+            {shortWhen(point.timestamp)}{interpolated && ' · estimated'}
+        </p>
         {(point.speed != null || point.accuracy != null) && <div className="mt-1 flex flex-nowrap gap-3 text-xs">
             {point.speed != null && <span className="flex items-center gap-[3px]"><Gauge size={13} aria-hidden="true" />{Math.round(point.speed * 3.6)} km/h</span>}
             {point.accuracy != null && <span className="flex items-center gap-[3px]"><MapPin size={13} aria-hidden="true" />±{Math.round(point.accuracy)} m</span>}
         </div>}
-        {onOpen && <Button size="tiny" variant="light" fullWidth className="mt-2" leftSection={<Truck size={13} />} onClick={onOpen}>Open inventory</Button>}
+        {onOpen && <Button size="tiny" variant="light" fullWidth className="mt-2" leftSection={<Truck size={13} />} onClick={onOpen}>Inventory</Button>}
     </div>;
 }

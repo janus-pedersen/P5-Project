@@ -22,7 +22,7 @@ export function RenameToolModal({ opened, onClose, tool, onChanged }: Props) {
 
     return <Modal opened={opened} onClose={onClose} title="Rename tool" dismissible={!saving}>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-            <TextField label="Tool name" description="The new name shows everywhere this tool is listed." required value={name} error={nameError} disabled={saving}
+            <TextField label="Tool name" required value={name} error={nameError} disabled={saving}
                 data-autofocus onFocus={event => event.currentTarget.select()} onChange={event => { setName(event.currentTarget.value); if (nameError) setNameError(''); }} />
             {error && <Alert tone="red" role="alert">{error}</Alert>}
             <ModalActions stacked>

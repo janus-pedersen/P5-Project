@@ -1,17 +1,20 @@
 import { Menu as Base } from '@base-ui/react/menu';
 import type { ReactElement, ReactNode } from 'react';
 import { cn } from './cn';
+import { Tooltip } from './Tooltip';
 
 interface Props {
     /** The button that opens the menu. It must accept a ref (a ui/ Button does). */
     trigger: ReactElement;
+    /** A tooltip for the button, such as "More" on a ⋯ icon button. */
+    label?: string;
     children: ReactNode;
 }
 
 /** A drop-down list of actions under a button. Fill it with MenuLabel and MenuItem. */
-export function Menu({ trigger, children }: Props) {
+export function Menu({ trigger, label, children }: Props) {
     return <Base.Root>
-        <Base.Trigger render={trigger} />
+        <Tooltip label={label}><Base.Trigger render={trigger} /></Tooltip>
         <Base.Portal>
             <Base.Positioner align="end" sideOffset={6} collisionPadding={8} className="z-[300] outline-none">
                 <Base.Popup className="min-w-36 origin-(--transform-origin) rounded-md border border-line bg-raised p-1 text-fg shadow-lg outline-none transition-[opacity,scale] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">

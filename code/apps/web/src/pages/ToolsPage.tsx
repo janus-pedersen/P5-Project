@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Tag } from 'lucide-react';
 import { LoadError } from '../components/LoadError';
 import { Page } from '../components/Page';
-import { BelongsIn, mapHref, NoToolsMatch, ShowOnMap, StatCard, StatRow, ToolGroup, ToolListLoading, ToolNameCell, ToolSearchRow, ToolTable, ToolTd, ToolTh, ToolTr, WhereNow, whereNowText, WIDE } from '../components/ToolList';
+import { BelongsIn, LastSeen, mapHref, NoToolsMatch, ShowOnMap, StatCard, StatRow, ToolGroup, ToolListLoading, ToolNameCell, ToolSearchRow, ToolTable, ToolTd, ToolTh, ToolTr, whereNowText, WIDE } from '../components/ToolList';
 import { ToolStatusBadge } from '../components/ToolStatusBadge';
 import { Button, EmptyState } from '../components/ui';
 import { useFleetData } from '../data/FleetData';
@@ -45,7 +45,7 @@ export function ToolsPage() {
     const firstLoad = catalog.loading && !catalog.tools.length;
     const stat = (key: Filter) => ({ value: count(key), loading: firstLoad, active: filter === key, onClick: () => toggle(key) });
 
-    return <Page title="Company tools" subtitle="Where every tool is now, and whether it is in its own van." hideSubtitleOnPhone>
+    return <Page title="Company tools">
         {catalog.error && <LoadError message={catalog.error} loading={catalog.loading} onRetry={() => void catalog.refresh()} />}
         {/* Five cards in a row; narrower screens put "All tools" on a row of its own above the other four, phones one row of chips. */}
         <StatRow label="Filter tools by status" className="grid-cols-5 max-lg:grid-cols-4">
@@ -56,14 +56,14 @@ export function ToolsPage() {
             <StatCard label="In their van" color="green" {...stat('inPlace')} />
             <StatCard label="Not tracked" quiet hint="No tag, never seen by a van, or its readings could not be loaded" {...stat('untracked')} />
         </StatRow>
-        {(firstLoad || rows.length > 0) && <ToolSearchRow label="Search tools" placeholder="Search by name, van or tag" query={query} onQuery={setQuery}
+        {(firstLoad || rows.length > 0) && <ToolSearchRow label="Search tools" placeholder="Search tools" query={query} onQuery={setQuery}
             shown={shown.length} total={rows.length} filterName={filter ? FILTER_NAME[filter] : undefined} onClearFilter={() => setFilter(null)} />}
         {firstLoad ? <ToolListLoading />
             : !rows.length ? (catalog.error ? null : <EmptyState icon={<Tag size={22} />} title="No tools yet"
                 action={<Button variant="light" leftSection={<Tag size={15} />} onClick={() => navigate({ page: 'tags' })}>Go to RFID tags</Button>}>
-                Register a tag on the RFID tags page, then give it a tool name.
+                Register a tag, then name its tool.
             </EmptyState>)
-            : !shown.length ? <NoToolsMatch filtered={filter !== null} onClear={() => { setQuery(''); setFilter(null); }} />
+            : !shown.length ? <NoToolsMatch onClear={() => { setQuery(''); setFilter(null); }} />
             : <ToolsTable rows={shown} now={now} />}
     </Page>;
 }
@@ -71,25 +71,27 @@ export function ToolsPage() {
 function ToolsTable({ rows, now }: { rows: Row[]; now: number }) {
     return <ToolTable head={<>
         <ToolTh>Tool</ToolTh>
-        <ToolTh>Status</ToolTh>
-        <ToolTh>Where now</ToolTh>
+        <ToolTh className="w-px">Status</ToolTh>
+        <ToolTh>Last seen</ToolTh>
         <ToolTh>Belongs in</ToolTh>
         <ToolTh className="w-px"><span className="visually-hidden">Map</span></ToolTh>
     </>}>
         {GROUPS.map(group => {
             const items = rows.filter(row => group.kinds.includes(row.status.kind));
+            // The heading names the status, so its rows show just the status icon; "Not tracked" covers several, so keeps the words.
+            const compact = group.kinds.length === 1;
             return items.length > 0 && <ToolGroup key={group.label} label={group.label} count={items.length} colSpan={5}>
-                {items.map(row => <ToolRow key={row.tool.id} {...row} now={now} />)}
+                {items.map(row => <ToolRow key={row.tool.id} {...row} now={now} compact={compact} />)}
             </ToolGroup>;
         })}
     </ToolTable>;
 }
 
-function ToolRow({ tool, status, now }: Row & { now: number }) {
+function ToolRow({ tool, status, now, compact }: Row & { now: number; compact: boolean }) {
     return <ToolTr>
-        <ToolNameCell tool={tool} status={status} meta={whereNowText(status, tool.deviceCn, now)} href={mapHref(tool, status)} />
-        <ToolTd className={WIDE}><ToolStatusBadge status={status} /></ToolTd>
-        <ToolTd className={WIDE}><WhereNow status={status} home={tool.deviceCn} now={now} /></ToolTd>
+        <ToolNameCell tool={tool} status={status} meta={whereNowText(status, tool.deviceCn, now)} href={mapHref(tool, status)} compact={compact} />
+        <ToolTd className={WIDE}><ToolStatusBadge status={status} compact={compact} /></ToolTd>
+        <ToolTd className={WIDE}><LastSeen status={status} home={tool.deviceCn} now={now} /></ToolTd>
         <ToolTd className={WIDE}><BelongsIn van={tool.deviceCn} /></ToolTd>
         <ToolTd className="w-px text-right"><ShowOnMap tool={tool} status={status} /></ToolTd>
     </ToolTr>;

@@ -87,7 +87,7 @@ function LastRead({ tag, now }: { tag: Tag; now: number }) {
 }
 
 function RowMenu({ tool, onRename, onRemove }: { tool: Tool; onRename: () => void; onRemove: () => void }) {
-    return <Menu trigger={<IconButton aria-label={`Actions for ${tool.name}`}><Ellipsis size={16} /></IconButton>}>
+    return <Menu label="More" trigger={<IconButton aria-label={`More: ${tool.name}`}><Ellipsis size={16} /></IconButton>}>
         <MenuItem leftSection={<Pencil size={14} />} onClick={onRename}>Rename</MenuItem>
         <MenuItem tone="red" leftSection={<Trash2 size={14} />} onClick={onRemove}>Remove</MenuItem>
     </Menu>;

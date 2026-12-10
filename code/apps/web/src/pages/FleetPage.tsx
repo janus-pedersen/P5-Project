@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { ChevronRight, MapPin, Search, Truck } from 'lucide-react';
+import { ChevronRight, MapPin, Search, Truck, Wrench } from 'lucide-react';
 import { LoadError } from '../components/LoadError';
 import { Page } from '../components/Page';
 import { SearchField } from '../components/SearchField';
@@ -17,7 +17,7 @@ import { routeHref } from '../router';
 interface ToolCount { onBoard: number; missing: number; expected: number }
 type Filter = 'missing' | 'offline' | 'driving';
 const FILTERS: { key: Filter; label: string; tone: Tone }[] = [
-    { key: 'missing', label: 'With missing tools', tone: 'red' },
+    { key: 'missing', label: 'Missing tools', tone: 'red' },
     { key: 'offline', label: 'Offline', tone: 'gray' },
     { key: 'driving', label: 'Driving', tone: 'blue' }
 ];
@@ -50,7 +50,7 @@ export function FleetPage() {
     const toggle = (key: Filter | null) => setFilter(current => current === key ? null : key);
     const clear = () => { setQuery(''); setFilter(null); };
 
-    return <Page title="Fleet" subtitle="Every van, whether its tools are on board, and where it is." hideSubtitleOnPhone>
+    return <Page title="Fleet">
         {fleet.error && <LoadError title="Could not load the vans" message={fleet.error} loading={fleet.loading} onRetry={() => void fleet.refresh()} />}
         {catalog.error && <Alert tone="yellow">Tool counts may be off: {catalog.error}</Alert>}
         {fleet.devices.length > 0 && <div className="flex flex-col gap-3">
@@ -111,6 +111,12 @@ function Whereabouts({ device, now }: { device: Device; now: number }) {
 }
 
 const missingBadge = (missing: number) => <Badge tone="red" variant="filled">{missing} missing</Badge>;
+const onBoardText = ({ onBoard, expected }: ToolCount) => `${onBoard} of ${expected} tools on board`;
+
+/** "2/3" for the eye, the words for screen readers. */
+function OnBoard({ count }: { count: ToolCount }) {
+    return <span className="shrink-0 tabular-nums"><span aria-hidden>{count.onBoard}/{count.expected}</span><span className="visually-hidden">{onBoardText(count)}</span></span>;
+}
 
 /** Wide screens: the whole card opens the van's inventory, with "Show on map" as its own button in the corner. */
 function VanCard({ device, now, count, countsLoading }: { device: Device; now: number; count?: ToolCount; countsLoading: boolean }) {
@@ -135,23 +141,22 @@ function VanCard({ device, now, count, countsLoading }: { device: Device; now: n
             </Tooltip>}
         </div>
 
-        <div>
-            {countsLoading ? <p className="text-sm text-dimmed">Counting tools…</p>
-                : !count?.expected ? <p className="text-sm text-dimmed">No tools on its list yet</p>
+        {/* One row: how full the van is as a bar and "2/3", then the missing badge. */}
+        <div className="flex min-h-5 items-center gap-2.5 text-sm">
+            {countsLoading ? <Skeleton className="h-1.5 flex-1" />
+                : !count?.expected ? <span className="text-dimmed">No tools listed</span>
                     : <>
-                        <div className="mb-1.5 flex items-center justify-between gap-2.5">
-                            <span className="text-sm">{count.onBoard} of {count.expected} tools on board</span>
-                            {missing > 0 && missingBadge(missing)}
-                        </div>
-                        {/* Neutral on purpose: the badge already says something is missing, the bar just shows how full the van is. */}
-                        <Progress value={(count.onBoard / count.expected) * 100} aria-label={`${count.onBoard} of ${count.expected} tools on board`} />
+                        {/* Green whatever the count: the badge says something is missing, the bar just shows how full the van is. */}
+                        <div className="flex-1"><Progress value={(count.onBoard / count.expected) * 100} aria-label={onBoardText(count)} /></div>
+                        <span aria-hidden className="shrink-0 tabular-nums">{count.onBoard}/{count.expected}</span>
+                        {missing > 0 && missingBadge(missing)}
                     </>}
         </div>
 
         <div className="mt-auto flex items-center justify-between gap-2 text-xs text-dimmed">
             {/* Health sits down here, not beside the name, so the name has the whole top row. */}
             <span className="flex min-w-0 items-center gap-1.5"><HealthMark device={device} now={now} focusable className="relative z-10" /><Whereabouts device={device} now={now} /></span>
-            <span aria-hidden className="flex shrink-0 items-center gap-0.5 font-medium transition-colors group-hover:text-fg">Inventory <ChevronRight size={14} /></span>
+            <ChevronRight size={16} aria-hidden className="shrink-0 transition-colors group-hover:text-fg" />
         </div>
     </Card>;
 }
@@ -159,7 +164,8 @@ function VanCard({ device, now, count, countsLoading }: { device: Device; now: n
 /** Phones: one row per van, the whole row opens its inventory. */
 function VanRow({ device, now, count, countsLoading }: { device: Device; now: number; count?: ToolCount; countsLoading: boolean }) {
     const missing = count?.missing ?? 0;
-    const tools = countsLoading ? 'Counting tools…' : count?.expected ? `${count.onBoard} of ${count.expected} on board` : 'No tools listed';
+    // A wrench before "2/3" says what is counted, as phones have no bar.
+    const tools = countsLoading ? null : count?.expected ? <><Wrench size={12} aria-hidden className="shrink-0" /><OnBoard count={count} /></> : 'No tools listed';
     return <li>
         <a href={routeHref({ page: 'van', vanId: device.id })} className="flex min-h-[72px] items-center gap-3 px-3 py-2.5 no-underline active:bg-hover">
             <IconBox variant="light" tone="gray" size={40}><Truck size={20} /></IconBox>
@@ -168,7 +174,10 @@ function VanRow({ device, now, count, countsLoading }: { device: Device; now: nu
                     <span className="min-w-0 truncate text-sm font-semibold text-strong">{device.id}</span>
                     <HealthMark device={device} now={now} />
                 </div>
-                <div className="mt-0.5 truncate text-xs text-dimmed">{tools} · <Whereabouts device={device} now={now} /></div>
+                <div className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-dimmed">
+                    {tools && <>{tools}<span aria-hidden>·</span></>}
+                    <span className="min-w-0 truncate"><Whereabouts device={device} now={now} /></span>
+                </div>
             </div>
             {missing > 0 && missingBadge(missing)}
             <ChevronRight size={18} className="shrink-0 text-dimmed" aria-hidden />

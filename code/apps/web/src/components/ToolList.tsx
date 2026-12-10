@@ -1,10 +1,10 @@
 import type { ComponentProps, CSSProperties, ReactNode } from 'react';
-import { MapPin, Search, Tag } from 'lucide-react';
+import { MapPin, Search } from 'lucide-react';
 import { SearchField } from './SearchField';
 import { ToolIcon } from './ToolIcon';
 import { ToolStatusBadge } from './ToolStatusBadge';
 import { Button, Card, cn, EmptyState, IconButton, LinkButton, Skeleton, toneColor, toneSoftColor, Tooltip, type Tone } from './ui';
-import { fullWhen, relativeWhen, shortWhen } from '../lib/format';
+import { fullWhen, relativeWhen } from '../lib/format';
 import type { ToolStatus } from '../lib/toolStatus';
 import type { Tool } from '../lib/tools';
 import { navigate, routeHref } from '../router';
@@ -12,9 +12,6 @@ import { navigate, routeHref } from '../router';
 // The pieces the Company tools page and a van's page share, so both lists look and read the same.
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-// "aarhus-van · taken out", or "Taken out" when there is no van in front: van names keep their own case.
-const afterVan = (van: string, text: string) => van ? `${van} · ${text}` : text.charAt(0).toUpperCase() + text.slice(1);
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 interface SearchRowProps {
     label: string; placeholder: string; query: string; onQuery: (query: string) => void;
@@ -29,17 +26,15 @@ export function ToolSearchRow({ label, placeholder, query, onQuery, shown, total
     return <div className="flex flex-wrap items-center gap-3">
         <SearchField className="flex-[1_1_260px]" label={label} placeholder={placeholder} value={query} onChange={onQuery} />
         {(filterName || query.trim()) && <p className="text-sm text-dimmed">
-            Showing {shown} of {plural(total, 'tool')}{filterName && <> · {filterName} <LinkButton onClick={onClearFilter}>Show all</LinkButton></>}
+            {shown} of {plural(total, 'tool')}{filterName && <> · {filterName} <LinkButton onClick={onClearFilter}>Show all</LinkButton></>}
         </p>}
     </div>;
 }
 
-/** Shown instead of the table when the search and filter leave nothing. */
-export function NoToolsMatch({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
+/** Shown instead of the table when the search and filter leave nothing. The button says what to do, so no sentence. */
+export function NoToolsMatch({ onClear }: { onClear: () => void }) {
     return <EmptyState icon={<Search size={22} />} title="No tools match"
-        action={<Button variant="light" size="xs" onClick={onClear}>Clear search and filter</Button>}>
-        Try another search{filtered ? ' or show all tools' : ''}.
-    </EmptyState>;
+        action={<Button variant="light" size="xs" onClick={onClear}>Show all tools</Button>} />;
 }
 
 /** The row of StatCards. A grid on wider screens (set the columns with `className`); on phones one row of chips that scrolls sideways. */
@@ -85,19 +80,20 @@ export function StatCard({ label, value, color, loading, active, onClick, quiet,
 }
 
 /**
- * The first cell of a row. Wider screens: icon, name and (on large screens) the tag code. Phones: two lines, the name
- * with the status on the first and `meta` on the second; with `href` the whole cell is a link, to the map.
+ * The first cell of a row. Wider screens: icon and name. Phones: two lines, the name with the status on the first and
+ * `meta` (if any) on the second; with `href` the whole cell is a link, to the map. `compact` shows the status as just
+ * its icon, for lists grouped under a heading that already says it.
  */
-export function ToolNameCell({ tool, status, meta, href }: { tool: Tool; status: ToolStatus; meta: string; href?: string | null }) {
+export function ToolNameCell({ tool, status, meta, href, compact }: { tool: Tool; status: ToolStatus; meta: string; href?: string | null; compact?: boolean }) {
     const title = [tool.description, tool.epc ? `RFID tag ${tool.epc}` : 'No RFID tag'].filter(Boolean).join('\n');
     const phone = <>
         <ToolIcon name={tool.name} description={tool.description} size={36} />
         <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-strong">{tool.name}</span>
-                <ToolStatusBadge status={status} />
+                <ToolStatusBadge status={status} compact={compact} />
             </div>
-            <div className="mt-0.5 truncate text-xs text-dimmed">{meta}</div>
+            {meta && <div className="mt-0.5 truncate text-xs text-dimmed">{meta}</div>}
         </div>
     </>;
     // On phones the padding is inside the link, so the whole cell is tappable.
@@ -105,14 +101,8 @@ export function ToolNameCell({ tool, status, meta, href }: { tool: Tool; status:
     return <ToolTd className="max-md:p-0">
         <div className="flex items-center gap-3 max-md:hidden">
             <ToolIcon name={tool.name} description={tool.description} size={28} />
-            {/* Name and tag share one line so every row stays one line tall; the description and tag show on hover. */}
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <span className="min-w-[4em] truncate text-sm font-semibold text-strong" title={title}>{tool.name}</span>
-                {/* Only large screens have room for the tag code; it shrinks before the name does. */}
-                {tool.epc && <span className="flex min-w-0 shrink-[1000] items-center gap-1 overflow-hidden whitespace-nowrap text-xs text-dimmed/75 max-lg:hidden" title="RFID tag code">
-                    <Tag size={11} aria-hidden className="shrink-0" /><span className="truncate font-mono text-[11px]">{tool.epc}</span>
-                </span>}
-            </div>
+            {/* The tag code lives on the RFID tags page (search still finds it); here it only shows on hover, with the description. */}
+            <span className="min-w-0 truncate text-sm font-semibold text-strong" title={title}>{tool.name}</span>
         </div>
         {href
             ? <a href={href} className={cn(phoneClass, 'text-inherit no-underline focus-visible:-outline-offset-2')}>{phone}<span className="visually-hidden">, show on the map</span></a>
@@ -126,40 +116,35 @@ export function BelongsIn({ van }: { van?: string | null }) {
     return <a href={routeHref({ page: 'van', vanId: van })} className="font-medium text-fg underline-offset-2 hover:text-primary-text hover:underline">{van}</a>;
 }
 
-function When({ timestamp, now, relative }: { timestamp: number; now: number; relative?: boolean }) {
-    return <Tooltip label={fullWhen(timestamp)}><span className="text-dimmed"> · {relative ? relativeWhen(timestamp, now) : shortWhen(timestamp, now)}</span></Tooltip>;
-}
-
-/** Where the tool is now, for a wide column. `home` is the van it belongs in; that van is only named when the tool isn't in it. */
-export function WhereNow({ status, home, now }: { status: ToolStatus; home?: string | null; now: number }) {
+/**
+ * The "Last seen" column: just the time ("12 min ago" within the hour), with the van in front only when it isn't the
+ * one the tool belongs in (`home`). The status pill already says whether it is in its van or taken out, and an
+ * untracked tool has no time, so its cell stays empty.
+ */
+export function LastSeen({ status, home, now }: { status: ToolStatus; home?: string | null; now: number }) {
     const at = status.last?.timestamp;
-    switch (status.kind) {
-        case 'inPlace': return <span className="text-dimmed">In its van{at && <When timestamp={at} now={now} />}</span>;
-        case 'wrongVan': return <>In <span className="font-medium text-orange-text">{status.vanId}</span>{at && <When timestamp={at} now={now} />}</>;
-        case 'inVan': return <>In {status.vanId}{at && <When timestamp={at} now={now} />}</>;
-        // How long ago matters for a missing tool: a few minutes means it's probably still nearby.
-        case 'lost': return <><span className="font-medium text-red-text">{status.vanId === home ? 'Taken out' : `Taken out of ${status.vanId}`}</span>{at && <When timestamp={at} now={now} relative />}</>;
-        case 'neverSeen': return <span className="text-dimmed">Not seen by any van yet</span>;
-        case 'noTag': return <span className="text-dimmed">Can’t tell without a tag</span>;
-        case 'unknown': return <span className="text-dimmed">Couldn’t load its readings</span>;
-    }
+    if (at === undefined) return null;
+    const otherVan = status.vanId && status.vanId !== home ? status.vanId : null;
+    return <span className={cn(status.kind === 'lost' ? 'text-fg' : 'text-dimmed')}>
+        {otherVan && <><span className={cn('font-medium', status.kind === 'wrongVan' ? 'text-orange-text' : 'text-fg')}>{otherVan}</span> · </>}
+        <Tooltip label={fullWhen(at)}><span>{relativeWhen(at, now)}</span></Tooltip>
+    </span>;
 }
 
 /**
- * The second line of a phone row, such as "aarhus-van · taken out 12 min ago". On a van's page pass `here`, so that van
- * isn't repeated on every row.
+ * The second line of a phone row, such as "aarhus-van · 12 min ago". On a van's page pass `here`, so that van isn't
+ * repeated on every row. The status pill on the line above says what happened.
  */
 export function whereNowText(status: ToolStatus, home: string | null | undefined, now: number, here = false): string {
-    const at = status.last ? shortWhen(status.last.timestamp, now) : '';
+    const at = status.last ? relativeWhen(status.last.timestamp, now) : '';
     const homeVan = here ? '' : home ?? 'No van';
     switch (status.kind) {
-        case 'inPlace': return here ? `In the van · ${at}` : `${status.vanId} · ${at}`;
-        case 'wrongVan': return here || !home ? `In ${status.vanId} · ${at}` : `In ${status.vanId} · belongs in ${home}`;
-        case 'inVan': return `In ${status.vanId} · ${at}`;
-        case 'lost': return afterVan(here && status.vanId === home ? '' : status.vanId ?? '', `taken out ${status.last ? lowerFirst(relativeWhen(status.last.timestamp, now)) : ''}`.trim());
-        case 'neverSeen': return afterVan(homeVan, 'not seen by any van yet');
-        case 'noTag': return afterVan(homeVan, 'can’t be tracked without a tag');
-        case 'unknown': return afterVan(homeVan, 'couldn’t load its readings');
+        case 'inPlace': return here ? at : `${status.vanId} · ${at}`;
+        // Where it is, and (off the van page) where it should go back to.
+        case 'wrongVan': return here || !home ? `${status.vanId} · ${at}` : `${status.vanId} · belongs in ${home}`;
+        case 'inVan': return `${status.vanId} · ${at}`;
+        case 'lost': return here && status.vanId === home ? at : [status.vanId, at].filter(Boolean).join(' · ');
+        case 'neverSeen': case 'noTag': case 'unknown': return homeVan;
     }
 }
 
@@ -172,8 +157,9 @@ export function mapHref(tool: Tool, status: ToolStatus): string | null {
 /** A map pin when there is somewhere to show. */
 export function ShowOnMap({ tool, status, className }: { tool: Tool; status: ToolStatus; className?: string }) {
     if (!mapHref(tool, status)) return null;
-    return <Tooltip label={status.kind === 'lost' ? 'Show where it was taken out' : 'Show on map'}>
-        <IconButton className={className} aria-label={`Show ${tool.name} on the map`} onClick={() => navigate({ page: 'map', focus: { kind: 'tool', id: tool.id } })}><MapPin size={17} /></IconButton>
+    const label = status.kind === 'lost' ? 'Show where it was taken out' : 'Show on map';
+    return <Tooltip label={label}>
+        <IconButton className={className} aria-label={`${label}: ${tool.name}`} onClick={() => navigate({ page: 'map', focus: { kind: 'tool', id: tool.id } })}><MapPin size={17} /></IconButton>
     </Tooltip>;
 }
 

@@ -94,20 +94,20 @@ export function AddToolModal({ opened, onClose, vanId, tools, onChanged }: Props
                         </div>;
                     }} />
                     : <p className="text-sm text-dimmed">Every company tool already belongs in this van. Create a new one instead.</p>}
-                {chosen?.deviceCn && <p className="text-sm text-dimmed">It will move off {chosen.deviceCn}’s list and onto this van’s.</p>}
+                {chosen?.deviceCn && <p className="text-sm text-dimmed">Moves from {chosen.deviceCn} to this van.</p>}
             </> : <>
-                <TextField label="Name" placeholder="Hammer drill" required data-autofocus value={name} onChange={event => setName(event.currentTarget.value)} />
-                <TextArea label="Description" placeholder="Optional, such as the brand or model" value={description} onChange={event => setDescription(event.currentTarget.value)} />
+                <TextField label="Tool name" placeholder="Hammer drill" required data-autofocus value={name} onChange={event => setName(event.currentTarget.value)} />
+                <TextArea label="Description" placeholder="Make, model, serial no. (optional)" value={description} onChange={event => setDescription(event.currentTarget.value)} />
                 <div>
                     {typeTag
-                        ? <TextField label="Tag" description="The code printed on the RFID tag stuck on the tool." placeholder="E200 3412 0123 4567"
+                        ? <TextField label="Tag code" description="Printed on the tag." placeholder="E200 3412 0123 4567"
                             inputClassName="font-mono" value={typedTag} onChange={event => setTypedTag(event.currentTarget.value)} />
-                        : <Select label="Tag" description="Tags the vans have read that aren’t on a tool yet. Newest first." placeholder={tags === null ? 'Loading tags…' : 'Choose a tag'}
+                        : <Select label="Tag code" placeholder={tags === null ? 'Loading tags…' : 'Choose an unused tag'}
                             clearable mono value={pickedTag} onChange={setPickedTag} disabled={tags === null} emptyMessage="No unused tags"
                             options={freeTags.map(tag => ({ value: tag.epc, label: tag.epc }))}
                             renderOption={item => {
                                 const tag = freeTags.find(candidate => candidate.epc === item.value);
-                                return <div><div className="font-mono text-sm">{item.label}</div>{tag && <div className="text-xs text-dimmed">First read {shortWhen(tagTime(tag))}</div>}</div>;
+                                return <div><div className="font-mono text-sm">{item.label}</div>{tag && <div className="text-xs text-dimmed">{shortWhen(tagTime(tag))}</div>}</div>;
                             }} />}
                     {typeTag
                         ? freeTags.length > 0 && <LinkButton className="mt-1.5 block text-sm" onClick={() => setTyping(false)}>Choose from unused tags instead</LinkButton>
@@ -116,7 +116,7 @@ export function AddToolModal({ opened, onClose, vanId, tools, onChanged }: Props
                 </div>
                 {!tagGiven && <div className="flex items-start gap-1.5">
                     <TriangleAlert size={16} className="mt-0.5 shrink-0 text-yellow" aria-hidden />
-                    <p className="text-sm text-dimmed">A tag is optional, but without one no van can see the tool, so it will always show as missing.</p>
+                    <p className="text-sm text-dimmed">Without a tag, no van can see it, so it always counts as missing.</p>
                 </div>}
             </>}
 

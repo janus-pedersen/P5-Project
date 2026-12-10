@@ -63,10 +63,10 @@ export function LostToolMarkers({ tools, openId, onOpen, focusedId, vans }: Prop
                             <span className="text-[13px] font-semibold leading-[1.3] wrap-anywhere">{tool.name}</span>
                             {open && <CloseButton size="sm" onClick={() => onOpen(null)} className="-mr-1" />}
                         </div>
-                        <span className="text-xs font-semibold leading-[1.3] text-red-text">Taken out of {tool.vanId}</span>
-                        <span className="text-[11px] leading-[1.3] text-dimmed" title={fullWhen(tool.at)}>{shortWhen(tool.at)}</span>
+                        {/* The red pin already says it is missing: the van it was taken out of and when, as in the missing tools list. */}
+                        <span className="text-xs leading-[1.3] text-dimmed" title={`Taken out of ${tool.vanId} · ${fullWhen(tool.at)}`}>{tool.vanId} · {shortWhen(tool.at)}</span>
                         <div className="mt-1.5 flex flex-wrap gap-1">
-                            <Button size="tiny" variant="light" leftSection={<Truck size={13} />} onClick={() => navigate({ page: 'van', vanId: tool.vanId })}>Van inventory</Button>
+                            <Button size="tiny" variant="light" leftSection={<Truck size={13} />} onClick={() => navigate({ page: 'van', vanId: tool.vanId })}>Inventory</Button>
                             {focusedId !== tool.id && <Button size="tiny" variant="subtle" tone="gray" leftSection={<History size={13} />}
                                 onClick={() => navigate({ page: 'map', focus: { kind: 'tool', id: tool.id } })}>History</Button>}
                         </div>

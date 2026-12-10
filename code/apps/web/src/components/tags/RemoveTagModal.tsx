@@ -16,14 +16,9 @@ export function RemoveTagModal({ opened, onClose, tag, onChanged }: Props) {
 
     return <Modal opened={opened} onClose={onClose} title={tag.tool ? `Remove "${tag.tool.name}"?` : 'Remove this tag?'} dismissible={!saving}>
         <div className="flex flex-col gap-4">
-            <div>
-                <div className="text-sm text-dimmed">Tag code</div>
-                <TagCode code={tag.epc} />
-            </div>
+            <TagCode code={tag.epc} />
             <p className="text-sm">
-                {tag.tool
-                    ? <>This deletes the tool <b>"{tag.tool.name}"</b> and its location history. If a van reads this tag again it will show up as a new tag.</>
-                    : 'This removes the tag. If a van reads it again it will show up as a new tag again.'}
+                {tag.tool ? 'This also deletes the tool and its location history.' : 'If a van reads it again, it shows up as a new tag.'}
             </p>
             {error && <Alert tone="red" role="alert">{error}</Alert>}
             <ModalActions stacked>

@@ -8,7 +8,7 @@ import { NavSlot, NavSlotContext } from '../components/NavSlot';
 import { cn } from '../components/ui';
 import { SelectionCard } from '../components/SelectionCard';
 import { TimelineControl } from '../components/TimelineControl';
-import { statusSentence } from '../components/ToolStatusBadge';
+import { statusLabel } from '../components/ToolStatusBadge';
 import { LostToolMarkers } from '../components/map/LostToolMarkers';
 import { MissingToolsCard, MissingToolsPanel } from '../components/map/MissingToolsCard';
 import { lostTools, type LostTool } from '../components/map/lostTools';
@@ -17,6 +17,7 @@ import { useColorScheme } from '../hooks/useMediaQuery';
 import { useNow } from '../hooks/useNow';
 import { useTimelinePlayback } from '../hooks/useTimelinePlayback';
 import type { Device } from '../lib/devices';
+import { shortWhen } from '../lib/format';
 import { boundsForPositions } from '../lib/mapBounds';
 import { devicePositionAtTime } from '../lib/routePlayback';
 import { readStored, store } from '../lib/storage';
@@ -261,7 +262,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
             The toolbar (phones) sits close to the bottom edge, where a thumb reaches it. */}
         <div className={cn('pointer-events-none absolute inset-x-3 z-10 flex flex-col items-center gap-2 *:pointer-events-auto', docked ? 'bottom-6' : 'bottom-3')}>
             <SelectionCard mounted={!!focusedTool} icon={<Wrench size={18} />} color={focusedStatus?.kind === 'lost' ? 'red' : undefined}
-                title={focusedTool?.name ?? ''} description={focusedStatus ? statusSentence(focusedStatus) : ''} onClose={() => navigate({ page: 'map' })} />
+                title={focusedTool?.name ?? ''} description={focusedStatus ? [statusLabel(focusedStatus), focusedStatus.vanId, focusedStatus.last && shortWhen(focusedStatus.last.timestamp)].filter(Boolean).join(' · ') : ''} onClose={() => navigate({ page: 'map' })} />
             {!docked && <MapToolbar {...viewProps} {...zoomProps} />}
         </div>
         {/* Above the map credits button in the bottom-right corner. */}

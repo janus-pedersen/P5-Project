@@ -41,7 +41,7 @@ export function RegisterTagModal({ opened, onClose, tags, vans, onChanged }: Pro
             try { await createTool(name, tool.description.trim(), epc, tool.van); }
             catch (e) {
                 await onChanged();
-                throw new Error(`The tag was saved, but the tool could not be created. ${e instanceof Error ? e.message : ''} You can name it under "New tags found".`, { cause: e });
+                throw new Error(`The tag was saved, but the tool could not be created. ${e instanceof Error ? e.message : ''} You can name it under "New tags".`, { cause: e });
             }
             await onChanged();
         });
@@ -50,7 +50,7 @@ export function RegisterTagModal({ opened, onClose, tags, vans, onChanged }: Pro
 
     return <Modal opened={opened} onClose={onClose} title="Register tag" dismissible={!saving}>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-            <TextField label="Tag code" description="Printed on the tag, or shown here under new tags once a van has read it." placeholder="E200 3412 0123 4567"
+            <TextField label="Tag code" description="Printed on the tag." placeholder="E200 3412 0123 4567"
                 required value={code} error={codeError} disabled={saving} data-autofocus autoComplete="off" autoCapitalize="characters" spellCheck={false}
                 inputClassName="font-mono tracking-[0.02em]" onChange={event => { setCode(event.currentTarget.value); if (codeError) setCodeError(''); }} onBlur={() => { if (code.trim()) checkCode(); }} />
             <ToolFields values={tool} onChange={next => { setTool(next); if (nameError && next.name.trim()) setNameError(''); }} vans={vans} nameError={nameError} disabled={saving} />

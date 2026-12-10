@@ -34,12 +34,10 @@ export function HealthMark({ device, now, focusable, className }: { device: Devi
     return <Tooltip className="max-w-65" label={healthDetails(health)}>{mark}</Tooltip>;
 }
 
-/** The short firmware version, with the full one in a tooltip. */
-export function Firmware({ device }: { device: Device }) {
-    const status = device.status;
-    if (!status) return <span className="text-dimmed">Unknown</span>;
-    const short = shortVersion(status.firmware);
-    return <Tooltip label={status.firmware} disabled={status.firmware === short}><span className="font-mono">{short}</span></Tooltip>;
+/** The short firmware version as a bare number; the tooltip and screen readers say what it is, with the full version. */
+export function Firmware({ firmware }: { firmware: string }) {
+    const label = `Firmware ${firmware}`;
+    return <Tooltip label={label}><span tabIndex={0} aria-label={label} role="img" className="cursor-default font-mono">{shortVersion(firmware)}</span></Tooltip>;
 }
 
 /** "Driving · 42 km/h" or "Parked" from the newest GPS fix, or null when that can't be told. */

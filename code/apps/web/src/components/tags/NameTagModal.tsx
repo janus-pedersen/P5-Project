@@ -42,16 +42,13 @@ export function NameTagModal({ opened, onClose, tag, tools, vans, onChanged }: P
 
     return <Modal opened={opened} onClose={onClose} title="Name this tag" dismissible={!saving}>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-            <div>
-                <div className="text-sm text-dimmed">Tag code</div>
-                <TagCode code={tag.epc} />
-            </div>
+            <TagCode code={tag.epc} />
             <SegmentedControl fullWidth value={mode} disabled={saving} onChange={value => { setMode(value); setFieldError(''); }}
                 data={[{ value: 'new', label: 'New tool' }, { value: 'existing', label: 'Existing tool' }]} aria-label="Put the tag on" />
             {mode === 'new'
                 ? <ToolFields values={tool} onChange={next => { setTool(next); if (fieldError && next.name.trim()) setFieldError(''); }} vans={vans} nameError={fieldError} disabled={saving} autoFocusName />
                 : untagged.length
-                    ? <Select label="Tool" description="Only tools that don't have a tag yet are listed." placeholder="Pick a tool" required
+                    ? <Select label="Tool" description="Only tools without a tag." placeholder="Pick a tool" required
                         options={untagged.map(item => ({ value: item.id, label: item.deviceCn ? `${item.name} (${item.deviceCn})` : item.name }))}
                         value={toolId} onChange={value => { setToolId(value); setFieldError(''); }} error={fieldError} disabled={saving} emptyMessage="No tool with that name" />
                     : <Alert tone="gray">Every tool already has a tag. Choose "New tool" to make one for this tag.</Alert>}

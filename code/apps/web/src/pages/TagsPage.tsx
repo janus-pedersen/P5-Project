@@ -39,16 +39,16 @@ export function TagsPage() {
     const shownNamed = namedTags.filter(matches);
     const firstLoad = loading && !tags.length;
 
-    return <Page title="RFID tags" subtitle="Register new tags, say which tool each one is on, rename tools and remove old tags." hideSubtitleOnPhone
+    return <Page title="RFID tags"
         actions={<Button leftSection={<Plus size={16} />} onClick={() => open({ kind: 'register' })}>Register tag</Button>}>
         {error && <LoadError message={error} loading={loading} onRetry={() => void refresh()} />}
         {firstLoad && <div className="flex justify-center py-[60px] text-primary"><Spinner size={36} label="Loading tags" /></div>}
         {!firstLoad && !tags.length && !error && <EmptyState icon={<TagIcon size={24} />} title="No tags yet"
             action={<Button leftSection={<Plus size={16} />} onClick={() => open({ kind: 'register' })}>Register tag</Button>}>
-            Register a tag to start tracking a tool. Tags a van's reader picks up also show up here by themselves.
+            Register one, or wait for a van to read one.
         </EmptyState>}
         {!firstLoad && tags.length > 0 && <>
-            <SearchField label="Search tags" placeholder="Search by tag code or tool name" value={query} onChange={setQuery} />
+            <SearchField label="Search tags" placeholder="Search tags" value={query} onChange={setQuery} />
             {shownNew.length > 0 && <NewTagsSection tags={shownNew} onName={tag => open({ kind: 'name', tag })} onRemove={tag => open({ kind: 'remove', tag })} />}
             <section aria-labelledby="tags-named-title">
                 <div className="mb-2 flex items-baseline justify-between gap-2.5">
@@ -61,8 +61,8 @@ export function TagsPage() {
                         ? <EmptyState icon={<Search size={24} />} title="No matches" action={<Button variant="outline" onClick={() => setQuery('')}>Clear search</Button>}>
                             <span className="[overflow-wrap:anywhere]">No tag on a tool matches “{query.trim()}”.</span>
                         </EmptyState>
-                        : <EmptyState icon={<TagIcon size={24} />} title="No tags are on a tool yet">
-                            {newTags.length ? 'Name the new tags above, or register one.' : 'Register a tag to put it on a tool.'}
+                        : <EmptyState icon={<TagIcon size={24} />} title="No tags on tools yet">
+                            {newTags.length ? 'Name a new tag above, or register one.' : 'Register a tag to put it on a tool.'}
                         </EmptyState>}
             </section>
         </>}
