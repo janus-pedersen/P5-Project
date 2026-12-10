@@ -34,18 +34,18 @@ function useZoomedOut() {
 }
 
 /**
- * `focusedId` is the tool whose history the map already shows, so its pin has no History button. `vans` are where the
- * vans are now: a tool is usually taken out where its van parked, so its pin steps aside to leave the van in sight.
+ * `focusedId` is the tool whose history the map already shows, so its pin has no History button. Pins stand exactly on
+ * the spot the tool was taken out, even when a van is parked there, so they never point at the wrong place.
  */
-interface Props { tools: LostTool[]; openId: string | null; onOpen: (id: string | null) => void; focusedId?: string; vans: [number, number][] }
+interface Props { tools: LostTool[]; openId: string | null; onOpen: (id: string | null) => void; focusedId?: string }
 
-export function LostToolMarkers({ tools, openId, onOpen, focusedId, vans }: Props) {
+export function LostToolMarkers({ tools, openId, onOpen, focusedId }: Props) {
     const [hovered, setHovered] = useState<string | null>(null);
     const size = useZoomedOut() ? 24 : 30;
     // Pins drop in when a tool goes missing (or the timeline reaches it) and fade out when it is found again.
     const shown = usePresence(tools, tool => tool.id, useAppearMs());
-    // Pull apart pins that would overlap, and move them off the vans.
-    const offsets = useSpreadOffsets(shown.map(({ item }) => item.position), size + 2, { positions: vans, width: size, height: size * 1.25 });
+    // Only pins that would cover each other are pulled apart, so each stays clickable.
+    const offsets = useSpreadOffsets(shown.map(({ item }) => item.position), size + 2);
     return <>{shown.map(({ item: tool, leaving }, index) => {
         const open = openId === tool.id && !leaving;
         const calloutId = `lost-tool-${tool.id}`;
