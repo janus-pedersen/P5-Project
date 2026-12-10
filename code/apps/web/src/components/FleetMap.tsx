@@ -7,7 +7,7 @@ import { VanMarkers, type Van } from './VanMarkers';
 import { routeAtTime } from '../lib/routePlayback';
 import { VanInfoCard } from './VanInfoCard';
 import type { ToolEvent } from '../lib/tools';
-import { Transition } from './ui';
+import { Spinner, Transition } from './ui';
 import { useReducedMotion } from '../hooks/useMediaQuery';
 import { accuracyCircle, type AccuracyFeature } from '../lib/accuracyCircle';
 import { AccuracyOverlay } from './AccuracyOverlay';
@@ -27,20 +27,26 @@ function collapseAttribution(map: MaplibreMap) {
 const EMPTY_STYLE: StyleSpecification = { version: 8, sources: {}, layers: [] };
 
 // Where the map opens: where it was last left, so the first tiles drawn are the ones you will look at, rather than
-// a fixed spot the camera then jumps away from.
+// a fixed spot the camera then jumps away from. Always flat, though: the map page frames the vans from straight above,
+// and only tilts when it flies to a van or tool (a tilted view of a whole region is mostly sky).
 const VIEW_KEY = 'map-view';
-const DEFAULT_VIEW = { longitude: 9.921, latitude: 57.0486, zoom: 16, pitch: 60, bearing: -20 };
+const DEFAULT_VIEW = { longitude: 9.921, latitude: 57.0486, zoom: 16, pitch: 0, bearing: 0 };
 type View = typeof DEFAULT_VIEW;
 function readStoredView(): View {
     try {
         const view = JSON.parse(localStorage.getItem(VIEW_KEY) ?? 'null') as Partial<View> | null;
-        return view && Object.keys(DEFAULT_VIEW).every(key => Number.isFinite(view[key as keyof View])) ? view as View : DEFAULT_VIEW;
+        return view && Object.keys(DEFAULT_VIEW).every(key => Number.isFinite(view[key as keyof View])) ? { ...view as View, pitch: 0 } : DEFAULT_VIEW;
     } catch { return DEFAULT_VIEW; }
 }
 function storeView(map: MaplibreMap) {
     const { lng, lat } = map.getCenter();
     const view: View = { longitude: lng, latitude: lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
     try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* Private windows can block storage; the map opens at the default spot. */ }
+}
+
+/** Whether the real map has drawn: its style is in (not the empty stand-in) and the tiles in view have arrived. */
+function mapDrawn(map: MaplibreMap) {
+    return map.isStyleLoaded() && map.getLayersOrder().length > 0 && map.areTilesLoaded();
 }
 
 // Shown inside the map's info button, next to the data credits.
@@ -63,6 +69,9 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
     const mapStyle = useMapStyle(dark, aerial);
     const reducedMotion = useReducedMotion();
     const [hoveredVan, setHoveredVan] = useState<string | null>(null);
+    // Until the first tiles are in, the map is a blank box, so say it is loading.
+    const [drawn, setDrawn] = useState(false);
+    const checkDrawn = (map: MaplibreMap) => { if (!drawn && mapDrawn(map)) setDrawn(true); };
     const routes = devices.map(device => {
         const view = routeAtTime(device, time);
         const points = device.points.filter(point => point.timestamp <= time);
@@ -85,7 +94,11 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
     return <Map ref={ref} reuseMaps projection="globe" renderWorldCopies={false} maxPitch={80} initialViewState={initialView} onMoveEnd={event => storeView(event.target)}
         attributionControl={{ customAttribution: FIX_THE_MAP, compact: true }}
         mapStyle={mapStyle ?? EMPTY_STYLE} style={{ width: '100%', height: '100%' }} onPitchEnd={event => onPitchEnd(event.viewState.pitch)}
-        onLoad={event => { registerPoiIcons(event.target); collapseAttribution(event.target); onReady?.(); }}>
+        onLoad={event => { registerPoiIcons(event.target); collapseAttribution(event.target); onReady?.(); checkDrawn(event.target); }} onIdle={event => checkDrawn(event.target)}>
+        {/* Fades in only if loading takes a moment (global.css), so a map that is already there doesn't flash it. */}
+        {!drawn && <div role="status" className="map-loading pointer-events-none absolute left-1/2 top-1/2 z-[5] flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full border border-line bg-surface py-1.5 pl-2.5 pr-3.5 text-sm font-medium text-dimmed shadow-md">
+            <Spinner size={15} className="text-primary" />Loading map…
+        </div>}
         <TrackpadControls />
         <AccuracyOverlay id="vehicle-gps-accuracy" features={accuracyFeatures} />
         <ToolEventMarkers key={toolId ?? 'no-tool'} events={toolEvents} time={time} toolName={toolName} />

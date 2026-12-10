@@ -1,5 +1,6 @@
 import { Menu as Base } from '@base-ui/react/menu';
 import type { ReactElement, ReactNode } from 'react';
+import { cn } from './cn';
 
 interface Props {
     /** The button that opens the menu. It must accept a ref (a ui/ Button does). */
@@ -27,8 +28,11 @@ export function MenuLabel({ children }: { children: ReactNode }) {
     return <div className="px-2 pb-1 pt-1.5 text-xs font-medium text-dimmed">{children}</div>;
 }
 
-export function MenuItem({ children, onClick, leftSection, rightSection }: { children: ReactNode; onClick?: () => void; leftSection?: ReactNode; rightSection?: ReactNode }) {
-    return <Base.Item onClick={onClick} className="flex cursor-default select-none items-center gap-2 rounded px-2 py-1.5 text-sm outline-none data-highlighted:bg-hover">
+interface MenuItemProps { children: ReactNode; onClick?: () => void; leftSection?: ReactNode; rightSection?: ReactNode; /** red for actions that remove or delete something. */ tone?: 'red'; disabled?: boolean }
+
+export function MenuItem({ children, onClick, leftSection, rightSection, tone, disabled }: MenuItemProps) {
+    return <Base.Item onClick={onClick} disabled={disabled} className={cn('flex cursor-default select-none items-center gap-2 rounded px-2 py-1.5 text-sm outline-none data-highlighted:bg-hover data-disabled:opacity-50 max-md:py-2.5',
+        tone === 'red' && 'text-red-text data-highlighted:bg-red-soft')}>
         {leftSection && <span className="flex shrink-0">{leftSection}</span>}
         <span className="flex-1">{children}</span>
         {rightSection && <span className="flex shrink-0 text-primary-text">{rightSection}</span>}

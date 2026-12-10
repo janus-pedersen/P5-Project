@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, Search, Tag as TagIcon } from 'lucide-react';
 import { Page } from '../components/Page';
-import { Alert, Button, Card, CloseButton, IconBox, Spinner, TextField } from '../components/ui';
+import { Alert, Button, CloseButton, EmptyState, Spinner, TextField } from '../components/ui';
 import { NameTagModal } from '../components/tags/NameTagModal';
 import { NewTagsSection } from '../components/tags/NewTagsSection';
 import { RegisterTagModal } from '../components/tags/RegisterTagModal';
@@ -37,31 +37,38 @@ export function TagsPage() {
     const shownNamed = namedTags.filter(matches);
     const firstLoad = loading && !tags.length;
 
-    return <Page title="RFID tags" subtitle="Register new tags, say which tool each one is on, rename tools and remove old tags."
+    return <Page title="RFID tags" subtitle="Register new tags, say which tool each one is on, rename tools and remove old tags." hideSubtitleOnPhone
         actions={<Button leftSection={<Plus size={16} />} onClick={() => open({ kind: 'register' })}>Register tag</Button>}>
         {error && <Alert tone="red" role="alert" title="Something went wrong">
-            <div className="flex flex-col items-start gap-2.5">
-                <p>{error}</p>
-                <Button size="xs" variant="light" tone="red" onClick={() => void refresh()} loading={loading}>Try again</Button>
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <span className="min-w-0">{error}</span>
+                <Button size="xs" variant="outline" className="text-red-text" onClick={() => void refresh()} loading={loading}>Try again</Button>
             </div>
         </Alert>}
         {firstLoad && <div className="flex justify-center py-[60px] text-primary"><Spinner size={36} label="Loading tags" /></div>}
-        {!firstLoad && !tags.length && !error && <EmptyState onRegister={() => open({ kind: 'register' })} />}
+        {!firstLoad && !tags.length && !error && <EmptyState icon={<TagIcon size={24} />} title="No tags yet"
+            action={<Button leftSection={<Plus size={16} />} onClick={() => open({ kind: 'register' })}>Register tag</Button>}>
+            Register a tag to start tracking a tool. Tags a van's reader picks up also show up here by themselves.
+        </EmptyState>}
         {!firstLoad && tags.length > 0 && <>
-            <TextField aria-label="Search tags" placeholder="Search by tag code or tool name" leftSection={<Search size={16} />} value={query}
+            <TextField className="max-w-[420px] max-md:max-w-none" aria-label="Search tags" placeholder="Search by tag code or tool name" leftSection={<Search size={16} />} value={query}
                 onChange={event => setQuery(event.currentTarget.value)}
                 rightSection={query && <CloseButton size="sm" aria-label="Clear search" onClick={() => setQuery('')} />} />
             {shownNew.length > 0 && <NewTagsSection tags={shownNew} onName={tag => open({ kind: 'name', tag })} onRemove={tag => open({ kind: 'remove', tag })} />}
             <section aria-labelledby="tags-named-title">
-                <div className="mb-2.5 flex items-center justify-between gap-2.5">
-                    <h2 id="tags-named-title" className="text-lg font-bold leading-snug">Tags on tools</h2>
-                    <span className="text-sm text-dimmed">{search ? `${shownNamed.length} of ${namedTags.length}` : namedTags.length}</span>
+                <div className="mb-2 flex items-baseline justify-between gap-2.5">
+                    <h2 id="tags-named-title" className="text-base font-semibold leading-snug text-strong">Tags on tools</h2>
+                    <span className="text-xs text-dimmed tabular-nums">{search ? `${shownNamed.length} of ${namedTags.length}` : namedTags.length}</span>
                 </div>
                 {shownNamed.length
                     ? <TagList tags={shownNamed} onRename={tag => open({ kind: 'rename', tag })} onRemove={tag => open({ kind: 'remove', tag })} />
-                    : <Card className="p-5 text-center text-sm text-dimmed [overflow-wrap:anywhere]">
-                        {search ? `No tags on tools match "${query.trim()}".` : newTags.length ? 'No tags are on a tool yet. Name the new tags above, or register one.' : 'No tags are on a tool yet.'}
-                    </Card>}
+                    : search
+                        ? <EmptyState icon={<Search size={24} />} title="No matches" action={<Button variant="outline" onClick={() => setQuery('')}>Clear search</Button>}>
+                            <span className="[overflow-wrap:anywhere]">No tag on a tool matches “{query.trim()}”.</span>
+                        </EmptyState>
+                        : <EmptyState icon={<TagIcon size={24} />} title="No tags are on a tool yet">
+                            {newTags.length ? 'Name the new tags above, or register one.' : 'Register a tag to put it on a tool.'}
+                        </EmptyState>}
             </section>
         </>}
 
@@ -70,13 +77,4 @@ export function TagsPage() {
         {dialog?.kind === 'rename' && dialog.tag.tool && <RenameToolModal key={dialogKey} opened={dialogOpen} onClose={close} tool={dialog.tag.tool} onChanged={changed} />}
         {dialog?.kind === 'remove' && <RemoveTagModal key={dialogKey} opened={dialogOpen} onClose={close} tag={dialog.tag} onChanged={changed} />}
     </Page>;
-}
-
-function EmptyState({ onRegister }: { onRegister: () => void }) {
-    return <Card className="flex flex-col items-center gap-3 p-8 text-center max-md:px-5">
-        <IconBox size={48} variant="light" round><TagIcon size={24} /></IconBox>
-        <h2 className="text-lg font-bold leading-snug">No tags yet</h2>
-        <p className="max-w-[420px] text-sm text-dimmed">Register a tag to start tracking a tool. Tags a van's reader picks up also show up here by themselves.</p>
-        <Button leftSection={<Plus size={16} />} onClick={onRegister}>Register tag</Button>
-    </Card>;
 }

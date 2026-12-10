@@ -55,7 +55,8 @@ export function RegisterTagModal({ opened, onClose, tags, vans, onChanged }: Pro
                 inputClassName="font-mono tracking-[0.02em]" onChange={event => { setCode(event.currentTarget.value); if (codeError) setCodeError(''); }} onBlur={() => { if (code.trim()) checkCode(); }} />
             <ToolFields values={tool} onChange={next => { setTool(next); if (nameError && next.name.trim()) setNameError(''); }} vans={vans} nameError={nameError} disabled={saving} />
             {error && <Alert tone="red" role="alert">{error}</Alert>}
-            <div className="flex justify-end gap-2.5">
+            {/* Phones: full-width buttons stacked at the bottom of the sheet, the main one on top within thumb reach. */}
+            <div className="flex justify-end gap-2.5 max-md:flex-col-reverse max-md:*:w-full">
                 <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
                 <Button type="submit" loading={saving}>Register tag</Button>
             </div>

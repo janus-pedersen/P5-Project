@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, CircleCheck, Truck } from 'lucide-react';
-import { fullWhen, shortWhen } from '../../lib/format';
+import { fullWhen, relativeWhen, shortWhen } from '../../lib/format';
 import { Badge, Card, cn, Spinner } from '../ui';
 import type { LostTool } from './lostTools';
 import { LostPin } from './LostToolMarkers';
@@ -32,7 +32,11 @@ function Body({ tools, loading, live, time, openId, onShow, docked }: Props & { 
                     <button type="button" aria-current={openId === tool.id || undefined} onClick={() => onShow(tool)}
                         className="block w-full rounded px-2 py-1.5 text-left hover:bg-hover focus-visible:-outline-offset-2 [&[aria-current]]:bg-hover">
                         <span className="block truncate text-sm font-medium">{tool.name}</span>
-                        <span className="block truncate text-xs text-dimmed" title={`Taken out of ${tool.vanId} · ${fullWhen(tool.at)}`}>{shortWhen(tool.at)} · {tool.vanId}</span>
+                        {/* The van first and the time on the right, so a long van name is cut short rather than the time. Live, the time counts up ("12 min ago"); replaying, it is a clock time. */}
+                        <span className="flex flex-nowrap items-baseline gap-2 text-xs text-dimmed" title={`Taken out of ${tool.vanId} · ${fullWhen(tool.at)}`}>
+                            <span className="min-w-0 flex-1 truncate">{tool.vanId}</span>
+                            <span className="flex-none whitespace-nowrap tabular-nums">{live ? relativeWhen(tool.at, time) : shortWhen(tool.at)}</span>
+                        </span>
                     </button>
                 </li>)}</ul>
                 : <div className="flex flex-nowrap items-center gap-2 px-3 py-2.5"><CircleCheck size={16} className="flex-none text-green-text" aria-hidden="true" /><span className="text-sm">No missing tools</span></div>}

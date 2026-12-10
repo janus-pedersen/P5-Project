@@ -28,6 +28,12 @@
 .map-page-docked .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button { width: 38px; height: 38px; border-radius: calc(8px - 1px); background-position: center; background-size: 28px; }
 .map-page-docked .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button:hover { background-color: var(--color-hover); }
 
+/* Narrow maps (phones): the toolbar along the bottom reaches the corner, so the credits button sits just above it.
+   The map page is a size container, so this follows the map's width. */
+@container (width < 420px) {
+    .map-page:not(.map-page-docked) .maplibregl-ctrl-bottom-right { bottom: 62px; }
+}
+
 /* Our own map pieces sit in the components layer, so a Tailwind class on the same element still wins. */
 @layer components {
     /* A small card on the map with an arrow pointing down at its marker. Clicks pass through unless `pointer-events-auto` is added. */
@@ -51,6 +57,9 @@
     .map-appear { animation: map-appear 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
     .map-leave { animation: map-leave 280ms ease-in both; pointer-events: none; }
 
+    /* "Loading map…": fades in only after a moment, so a map that is ready at once never flashes it. */
+    .map-loading { animation: map-loading 200ms ease 400ms both; }
+
     /* The timeline's bar while it follows live: green with stripes that keep moving, so it reads as "running". */
     .live-stripes {
         background-color: var(--color-primary);
@@ -63,6 +72,8 @@
         .tool-event-marker, .lost-tool-callout-wrap { transition: none; }
         .van-glow::after { animation: none; opacity: 0.45; transform: scale(0.75); }
         .map-appear, .map-leave, .live-stripes { animation: none; }
+        /* Still waits before showing, but without the fade. */
+        .map-loading { animation-duration: 1ms; }
     }
 }
 
@@ -70,3 +81,4 @@
 @keyframes map-leave { to { opacity: 0; transform: scale(0.4); } }
 @keyframes van-pulse { 0% { transform: scale(0.3); opacity: 0.8; } 100% { transform: scale(1.25); opacity: 0; } }
 @keyframes live-stripes { to { background-position: 12px 0; } }
+@keyframes map-loading { from { opacity: 0; } }

@@ -1,16 +1,16 @@
-import { useMemo, useState } from 'react';
-import { ArrowLeft, MapPin, PackagePlus, Plus, Search, X } from 'lucide-react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { ArrowLeft, Ellipsis, MapPin, PackagePlus, Plus, Search, Trash2 } from 'lucide-react';
 import { AddToolModal } from '../components/fleet/AddToolModal';
-import { Firmware, useNow } from '../components/fleet/vanInfo';
+import { Firmware, HealthBadge, useNow, vanMotion } from '../components/fleet/vanInfo';
 import { Page } from '../components/Page';
-import { BelongsIn, plural, ShowOnMap, StatCard, ToolListLoading, ToolNameCell, ToolTable, ToolTd, ToolTh, ToolTr, WhereNow, WIDE } from '../components/ToolList';
+import { BelongsIn, LoadError, mapHref, plural, ShowOnMap, StatCard, StatRow, ToolListLoading, ToolNameCell, ToolTable, ToolTd, ToolTh, ToolTr, WhereNow, whereNowText, WIDE } from '../components/ToolList';
 import { ToolStatusBadge } from '../components/ToolStatusBadge';
-import { Alert, Badge, Button, Card, CloseButton, IconBox, IconButton, LinkButton, Modal, Spinner, TextField, TextLink, Tooltip } from '../components/ui';
+import { Alert, Badge, Button, CloseButton, EmptyState, IconButton, LinkButton, Menu, MenuItem, Modal, Spinner, TextField, TextLink, Tooltip } from '../components/ui';
 import { useFleetData } from '../data/FleetData';
 import { fullWhen, shortWhen } from '../lib/format';
 import { toolStatus, type ToolStatus, type ToolStatusKind } from '../lib/toolStatus';
 import { setToolVan, type Tool } from '../lib/tools';
-import { routeHref } from '../router';
+import { navigate, routeHref } from '../router';
 
 // The same counts, statuses and table as the Company tools page, narrowed to the tools that belong in one van.
 type Filter = 'here' | 'missing' | 'untracked';
@@ -42,10 +42,7 @@ export function VanPage({ vanId }: { vanId: string }) {
         if (fleet.loading) return <Page back={back} title={vanId}><div className="flex justify-center py-8 text-primary-text"><Spinner size={36} label="Loading the van" /></div></Page>;
         return <Page back={back} title={vanId}>
             {fleet.error
-                ? <Alert tone="red" title="Could not load the vans">
-                    <p className="mb-2.5">{fleet.error}</p>
-                    <Button size="xs" variant="outline" className="text-red-text" onClick={() => void fleet.refresh()}>Try again</Button>
-                </Alert>
+                ? <LoadError title="Could not load the vans" message={fleet.error} onRetry={() => void fleet.refresh()} />
                 : <Alert tone="gray" title="This van wasn’t found">
                     There’s no van called “{vanId}”. It may have been renamed or removed. <TextLink href={routeHref({ page: 'fleet' })}>Go back to the fleet</TextLink>
                 </Alert>}
@@ -63,6 +60,8 @@ export function VanPage({ vanId }: { vanId: string }) {
     const toggle = (key: Filter) => setFilter(current => current === key ? null : key);
     const firstLoad = catalog.loading && !catalog.tools.length;
     const lastPoint = device.points.at(-1);
+    // Hidden when there is nothing to show, unless it is the chosen filter.
+    const showUntracked = count('untracked') > 0 || filter === 'untracked';
 
     async function assign(toolId: string, deviceCn: string | null): Promise<boolean> {
         setSavingId(toolId); setError('');
@@ -77,9 +76,18 @@ export function VanPage({ vanId }: { vanId: string }) {
         setRemoving(null);
     }
 
-    const subtitle = <>Firmware <Firmware device={device} /> · {device.lastSeen
-        ? <Tooltip label={fullWhen(device.lastSeen)}><span>last heard from {shortWhen(device.lastSeen, now)}</span></Tooltip>
-        : 'never heard from'}</>;
+    // What a technician wants first: is the van working and where is it ("Online · Parked · GPS 15:45"); firmware last.
+    const motion = vanMotion(lastPoint, now);
+    const facts: ReactNode[] = [
+        motion && <span className="text-fg">{motion}</span>,
+        lastPoint && <Tooltip label={fullWhen(lastPoint.timestamp)}><span className="text-fg">GPS {shortWhen(lastPoint.timestamp, now)}</span></Tooltip>,
+        <span>Firmware <Firmware device={device} /></span>
+    ].filter(Boolean);
+    const subtitle = <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <HealthBadge device={device} now={now} />
+        {facts.map((fact, index) => <Fragment key={index}>{index > 0 && <span aria-hidden>·</span>}{fact}</Fragment>)}
+    </span>;
+    // Page gives these a row of their own on phones and shares its width between them.
     const actions = <>
         {lastPoint && <Button href={routeHref({ page: 'map', focus: { kind: 'vehicle', id: vanId } })} variant="outline" leftSection={<MapPin size={16} />}>Show on map</Button>}
         <Button leftSection={<Plus size={16} />} onClick={() => setAdding(true)}>Add tool</Button>
@@ -87,21 +95,16 @@ export function VanPage({ vanId }: { vanId: string }) {
 
     return <Page back={back} title={vanId} subtitle={subtitle} actions={actions}>
         {error && <Alert tone="red" role="alert" onClose={() => setError('')}>{error}</Alert>}
-        {catalog.error && <Alert tone="red" title="Something went wrong">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <span className="min-w-0">{catalog.error}</span>
-                <Button size="xs" variant="outline" className="text-red-text" onClick={() => void catalog.refresh()}>Try again</Button>
-            </div>
-        </Alert>}
+        {catalog.error && <LoadError message={catalog.error} onRetry={() => void catalog.refresh()} />}
 
-        {(firstLoad || belonging.length > 0) && <div className="grid grid-cols-4 gap-3 max-md:grid-cols-2 max-md:gap-2" role="group" aria-label="Filter this van’s tools by status">
+        {(firstLoad || belonging.length > 0) && <StatRow label="Filter this van’s tools by status" className={showUntracked ? 'grid-cols-4' : 'grid-cols-3'}>
             <StatCard label="All tools" value={belonging.length} loading={firstLoad} active={!filter} onClick={() => setFilter(null)} />
-            <StatCard label="In the van" value={count('here')} color="green" loading={firstLoad} active={filter === 'here'} onClick={() => toggle('here')} />
             <StatCard label="Missing" value={count('missing')} color="red" loading={firstLoad} active={filter === 'missing'} onClick={() => toggle('missing')}
                 hint="Taken out of the van, or seen in another van" />
-            <StatCard label="Not tracked" value={count('untracked')} loading={firstLoad} active={filter === 'untracked'} onClick={() => toggle('untracked')} quiet
-                hint="No tag, never seen by a van, or its readings could not be loaded" />
-        </div>}
+            <StatCard label="In the van" value={count('here')} color="green" loading={firstLoad} active={filter === 'here'} onClick={() => toggle('here')} />
+            {showUntracked && <StatCard label="Not tracked" value={count('untracked')} loading={firstLoad} active={filter === 'untracked'} onClick={() => toggle('untracked')} quiet
+                hint="No tag, never seen by a van, or its readings could not be loaded" />}
+        </StatRow>}
 
         {(firstLoad || belonging.length + extras.length > 0) && <div className="flex flex-wrap items-center gap-3">
             <TextField className="max-w-[420px] flex-[1_1_260px] max-md:max-w-none" aria-label="Search this van’s tools" placeholder="Search by name or tag" leftSection={<Search size={16} />} value={query}
@@ -113,55 +116,56 @@ export function VanPage({ vanId }: { vanId: string }) {
         </div>}
 
         {firstLoad ? <ToolListLoading />
-            : !belonging.length ? <Card className="flex flex-col items-center p-8 text-center">
-                <IconBox variant="light" tone="gray" size={48} round className="mb-3"><PackagePlus size={24} /></IconBox>
-                <p className="font-semibold">No tools on this van’s list yet</p>
-                <p className="mb-4 text-sm text-dimmed">Add the tools that should always be in {vanId}. Then you can see at a glance if one is missing.</p>
-                <Button leftSection={<Plus size={16} />} onClick={() => setAdding(true)}>Add tool</Button>
-            </Card>
-            : !shown.length ? <Card className="flex flex-col items-center gap-2.5 p-8 text-center">
-                <p className="font-semibold">No tools match</p>
-                <p className="text-sm text-dimmed">Try another search{filter ? ' or show all tools' : ''}.</p>
-                <Button variant="light" size="xs" onClick={() => { setQuery(''); setFilter(null); }}>Clear search and filter</Button>
-            </Card>
+            : !belonging.length ? <EmptyState icon={<PackagePlus size={24} />} title="No tools on this van’s list yet"
+                action={<Button leftSection={<Plus size={16} />} onClick={() => setAdding(true)}>Add tool</Button>}>
+                Add the tools that should always be in {vanId}. Then you can see at a glance if one is missing.
+            </EmptyState>
+            : !shown.length ? <EmptyState icon={<Search size={22} />} title="No tools match"
+                action={<Button variant="light" size="xs" onClick={() => { setQuery(''); setFilter(null); }}>Clear search and filter</Button>}>
+                Try another search{filter ? ' or show all tools' : ''}.
+            </EmptyState>
             : <ToolTable head={<>
                 <ToolTh>Tool</ToolTh>
-                <ToolTh className={WIDE}>Where it is now</ToolTh>
                 <ToolTh>Status</ToolTh>
+                <ToolTh>Where now</ToolTh>
                 <ToolTh className="w-px"><span className="visually-hidden">Actions</span></ToolTh>
-            </>}>{shown.map(({ tool, status }) => {
+            </>}><tbody>{shown.map(({ tool, status }) => {
                 const saving = savingId === tool.id;
+                const map = mapHref(tool, status);
                 return <ToolTr key={tool.id}>
-                    <ToolTd><ToolNameCell tool={tool} narrowMeta={<>Now: <WhereNow status={status} here={vanId} /></>} /></ToolTd>
-                    <ToolTd className={WIDE}><WhereNow status={status} here={vanId} /></ToolTd>
-                    <ToolTd><ToolStatusBadge status={status} /></ToolTd>
+                    <ToolNameCell tool={tool} status={status} meta={whereNowText(status, vanId, now, true)} href={map} />
+                    <ToolTd className={WIDE}><ToolStatusBadge status={status} pill /></ToolTd>
+                    <ToolTd className={WIDE}><WhereNow status={status} home={vanId} now={now} /></ToolTd>
                     <ToolTd className="w-px">
+                        {/* One ⋯ menu for everything, so removing isn't a second "✕" next to a red status. Phones open
+                            the map by tapping the row, so they leave out the pin to give the name room. */}
                         <div className="flex items-center justify-end gap-1">
-                            <ShowOnMap tool={tool} status={status} />
-                            <Tooltip label="Remove from this van’s list. The tool itself is kept.">
-                                <IconButton aria-label={`Remove ${tool.name} from ${vanId}’s list`} loading={saving} disabled={savingId !== null && !saving}
-                                    onClick={() => setRemoving(tool)}><X size={17} /></IconButton>
-                            </Tooltip>
+                            <ShowOnMap tool={tool} status={status} className="max-md:hidden" />
+                            <Menu trigger={<IconButton aria-label={`More for ${tool.name}`} loading={saving} disabled={savingId !== null && !saving}><Ellipsis size={17} /></IconButton>}>
+                                {map && <MenuItem leftSection={<MapPin size={15} />} onClick={() => navigate({ page: 'map', focus: { kind: 'tool', id: tool.id } })}>Show on map</MenuItem>}
+                                <MenuItem tone="red" leftSection={<Trash2 size={15} />} onClick={() => setRemoving(tool)}>Remove from this van…</MenuItem>
+                            </Menu>
                         </div>
                     </ToolTd>
                 </ToolTr>;
-            })}</ToolTable>}
+            })}</tbody></ToolTable>}
 
         {shownExtras.length > 0 && <section>
-            <div className="mb-0.5 flex items-center gap-1.5">
-                <h2 className="text-sm font-semibold">In this van but belongs elsewhere</h2>
+            <div className="mb-0.5 flex items-center gap-2">
+                <span className="size-2 shrink-0 rounded-full bg-orange" aria-hidden />
+                <h2 className="text-base font-semibold text-strong">In this van but belongs elsewhere</h2>
                 <Badge size="sm" tone="gray">{shownExtras.length}</Badge>
             </div>
             <p className="mb-2 text-xs text-dimmed">The van’s reader sees these tools, but they aren’t on its list.</p>
             <ToolTable head={<>
                 <ToolTh>Tool</ToolTh>
-                <ToolTh className={WIDE}>Belongs in</ToolTh>
                 <ToolTh>Status</ToolTh>
+                <ToolTh>Belongs in</ToolTh>
                 <ToolTh className="w-px"><span className="visually-hidden">Actions</span></ToolTh>
-            </>}>{shownExtras.map(({ tool, status }) => <ToolTr key={tool.id}>
-                <ToolTd><ToolNameCell tool={tool} narrowMeta={<>Belongs in <BelongsIn van={tool.deviceCn} /></>} /></ToolTd>
+            </>}><tbody>{shownExtras.map(({ tool, status }) => <ToolTr key={tool.id}>
+                <ToolNameCell tool={tool} status={status} meta={tool.deviceCn ? `Belongs in ${tool.deviceCn}` : 'Not on any van’s list'} />
+                <ToolTd className={WIDE}><ToolStatusBadge status={status} pill /></ToolTd>
                 <ToolTd className={WIDE}><BelongsIn van={tool.deviceCn} /></ToolTd>
-                <ToolTd><ToolStatusBadge status={status} /></ToolTd>
                 <ToolTd className="w-px text-right">
                     <Tooltip label={tool.deviceCn ? `Moves it off ${tool.deviceCn}’s list and onto this van’s` : 'Puts it on this van’s list'}>
                         <Button size="compact" variant="light" aria-label={`Add ${tool.name} to this van`} leftSection={<Plus size={14} />} loading={savingId === tool.id} disabled={savingId !== null && savingId !== tool.id}
@@ -171,7 +175,7 @@ export function VanPage({ vanId }: { vanId: string }) {
                         </Button>
                     </Tooltip>
                 </ToolTd>
-            </ToolTr>)}</ToolTable>
+            </ToolTr>)}</tbody></ToolTable>
         </section>}
 
         <AddToolModal opened={adding} onClose={() => setAdding(false)} vanId={vanId} tools={catalog.tools} onChanged={catalog.refresh} />
@@ -180,7 +184,7 @@ export function VanPage({ vanId }: { vanId: string }) {
             <div className="flex flex-col gap-4 text-sm">
                 <p>“{removing?.name}” will no longer belong in {vanId}, so it stops showing as missing here.</p>
                 <p className="text-dimmed">The tool itself is kept, with its tag and history. You can add it to a van again at any time.</p>
-                <div className="flex justify-end gap-2.5">
+                <div className="flex justify-end gap-2.5 max-md:*:flex-1">
                     <Button variant="outline" onClick={() => setRemoving(null)} disabled={savingId !== null}>Keep it</Button>
                     <Button tone="red" loading={savingId !== null} onClick={() => void confirmRemove()}>Remove from van</Button>
                 </div>

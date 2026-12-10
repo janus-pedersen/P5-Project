@@ -84,7 +84,8 @@ const ICONS: Record<ToolKind, ComponentType<SVGProps<SVGSVGElement>>> = {
 
 interface Props { name: string; description?: string | null; color?: Tone; size?: number }
 
-export function ToolIcon({ name, description, color, size = 40 }: Props) {
+// Neutral grey by default: green is kept for "in its van" and the main buttons.
+export function ToolIcon({ name, description, color = 'gray', size = 40 }: Props) {
     const Icon = ICONS[toolKind(name, description)];
     return <IconBox variant="light" tone={color} size={size} className="rounded-lg"><Icon width={Math.round(size * 0.6)} height={Math.round(size * 0.6)} /></IconBox>;
 }

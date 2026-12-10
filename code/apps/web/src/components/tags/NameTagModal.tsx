@@ -56,7 +56,8 @@ export function NameTagModal({ opened, onClose, tag, tools, vans, onChanged }: P
                         value={toolId} onChange={value => { setToolId(value); setFieldError(''); }} error={fieldError} disabled={saving} emptyMessage="No tool with that name" />
                     : <Alert tone="gray">Every tool already has a tag. Choose "New tool" to make one for this tag.</Alert>}
             {error && <Alert tone="red" role="alert">{error}</Alert>}
-            <div className="flex justify-end gap-2.5">
+            {/* Phones: full-width buttons stacked at the bottom of the sheet, the main one on top within thumb reach. */}
+            <div className="flex justify-end gap-2.5 max-md:flex-col-reverse max-md:*:w-full">
                 <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
                 <Button type="submit" loading={saving} disabled={mode === 'existing' && !untagged.length}>{mode === 'new' ? 'Create tool' : 'Put tag on tool'}</Button>
             </div>

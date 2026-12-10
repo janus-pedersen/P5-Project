@@ -4,6 +4,7 @@ import { APPEAR_MS, usePresence } from '../hooks/usePresence';
 import { Marker } from 'react-map-gl/maplibre';
 import { ImageOff } from 'lucide-react';
 import { accuracyCircle } from '../lib/accuracyCircle';
+import { fullWhen } from '../lib/format';
 import type { ToolEvent } from '../lib/tools';
 import { AccuracyOverlay } from './AccuracyOverlay';
 import { useSpreadOffsets } from './map/useSpreadOffsets';
@@ -41,7 +42,7 @@ export function ToolEventMarkers({ events, time, toolName }: Props) {
                         <span className="flex min-w-0 flex-1 flex-col items-start gap-[3px]">
                             <span className="block max-w-full truncate text-xs font-semibold leading-tight">{toolName ?? 'Tool'}</span>
                             <span className={cn('text-[11px] font-semibold leading-[1.2]', event.kind === 'REMOVED' ? 'text-red-text' : event.kind === 'ADDED' ? 'text-green-text' : 'text-dimmed')}>{action} · {event.deviceId}</span>
-                            <span className="text-[10px] leading-[1.2] text-dimmed">{new Date(event.timestamp).toLocaleString()}{event.accuracy != null ? ` · GPS ±${Math.round(event.accuracy)} m` : ''}</span>
+                            <span className="text-[10px] leading-[1.2] text-dimmed">{fullWhen(event.timestamp)}{event.accuracy != null ? ` · GPS ±${Math.round(event.accuracy)} m` : ''}</span>
                         </span>
                     </div>
                 </div>

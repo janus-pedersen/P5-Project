@@ -125,7 +125,8 @@ export function AddToolModal({ opened, onClose, vanId, tools, onChanged }: Props
             </>}
 
             {error && <Alert tone="red" role="alert">{error}</Alert>}
-            <div className="flex justify-end gap-2.5">
+            {/* On phones the dialog is a bottom sheet, and the two buttons share its width. */}
+            <div className="flex justify-end gap-2.5 max-md:*:flex-1">
                 <Button variant="outline" onClick={close} disabled={saving}>Cancel</Button>
                 <Button type="submit" loading={saving} disabled={mode === 'existing' && !toolId}>{mode === 'existing' ? 'Add to this van' : 'Create tool'}</Button>
             </div>

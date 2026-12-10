@@ -7,13 +7,14 @@ import { Card, cn, IconButton, SegmentedControl, Tooltip } from './ui';
 interface ViewProps { loading: boolean; error: string; is3D: boolean; aerial: boolean; onToggleAerial: () => void; onRefresh: () => void; onToggleView: () => void }
 interface ZoomProps { onZoomIn: () => void; onZoomOut: () => void; map: RefObject<MapRef | null>; mapReady: boolean }
 
-/** All map buttons in one floating bar; used on phones, where there is no menu to hold the view settings. */
+/** All map buttons in one floating bar; used on phones, where there is no menu to hold the view settings. On a phone the
+    buttons are 44px with no gaps, so all of them (even with the error button) fit a 360px wide screen. */
 export function MapToolbar({ loading, error, is3D, aerial, onToggleAerial, onRefresh, onZoomIn, onZoomOut, onToggleView, map, mapReady, className }: ViewProps & ZoomProps & { className?: string }) {
     return <Card as="nav" aria-label="Map tools" className={cn('max-w-full overflow-x-auto p-1 shadow-md', className)}>
-        <div className="flex w-max flex-nowrap items-center gap-0.5">
+        <div className="flex w-max flex-nowrap items-center gap-0.5 max-md:gap-0">
             <Tooltip label="Refresh data"><IconButton aria-label="Refresh data" size="lg" loading={loading} onClick={onRefresh}><RefreshCw size={19} /></IconButton></Tooltip>
             {error && <Tooltip label={error} className="max-w-60"><IconButton aria-label={`Data error: ${error}. Try again`} tone="red" size="lg" onClick={onRefresh}><AlertCircle size={19} /></IconButton></Tooltip>}
-            <span aria-hidden="true" className="mx-[3px] h-6 w-px shrink-0 bg-line" />
+            <span aria-hidden="true" className="mx-[3px] h-6 w-px shrink-0 bg-line max-md:mx-0.5" />
             <Tooltip label="Zoom in"><IconButton aria-label="Zoom in" size="lg" onClick={onZoomIn}><Plus size={19} /></IconButton></Tooltip>
             <Tooltip label="Zoom out"><IconButton aria-label="Zoom out" size="lg" onClick={onZoomOut}><Minus size={19} /></IconButton></Tooltip>
             <MapCompass map={map} mapReady={mapReady} tooltipPosition="top" />

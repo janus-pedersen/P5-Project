@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Marker } from 'react-map-gl/maplibre';
+import { useEffect, useState } from 'react';
+import { Marker, useMap } from 'react-map-gl/maplibre';
 import { useReducedMotion } from '../../hooks/useMediaQuery';
 import { APPEAR_MS, usePresence } from '../../hooks/usePresence';
 import { History, Truck, Wrench } from 'lucide-react';
@@ -20,15 +20,36 @@ export function LostPin({ size = 30 }: { size?: number }) {
     </span>;
 }
 
-/** `focusedId` is the tool whose history the map already shows, so its pin has no History button. */
-interface Props { tools: LostTool[]; openId: string | null; onOpen: (id: string | null) => void; focusedId?: string }
+// Zoomed out further than this (whole towns or the country), pins are drawn smaller so they don't bury the vans.
+const SMALL_PIN_ZOOM = 9;
 
-export function LostToolMarkers({ tools, openId, onOpen, focusedId }: Props) {
+/** Whether the map is zoomed out past SMALL_PIN_ZOOM; only re-renders when that changes, not on every zoom step. */
+function useZoomedOut() {
+    const { current: map } = useMap();
+    const [zoomedOut, setZoomedOut] = useState(() => !!map && map.getZoom() < SMALL_PIN_ZOOM);
+    useEffect(() => {
+        if (!map) return;
+        const update = () => setZoomedOut(map.getZoom() < SMALL_PIN_ZOOM);
+        update();
+        map.on('zoom', update);
+        return () => { map.off('zoom', update); };
+    }, [map]);
+    return zoomedOut;
+}
+
+/**
+ * `focusedId` is the tool whose history the map already shows, so its pin has no History button. `vans` are where the
+ * vans are now: a tool is usually taken out where its van parked, so its pin steps aside to leave the van in sight.
+ */
+interface Props { tools: LostTool[]; openId: string | null; onOpen: (id: string | null) => void; focusedId?: string; vans?: [number, number][] }
+
+export function LostToolMarkers({ tools, openId, onOpen, focusedId, vans = [] }: Props) {
     const [hovered, setHovered] = useState<string | null>(null);
+    const size = useZoomedOut() ? 24 : 30;
     // Pins drop in when a tool goes missing (or the timeline reaches it) and fade out when it is found again.
     const shown = usePresence(tools, tool => tool.id, useReducedMotion() ? 0 : APPEAR_MS);
-    // Pins are about 30 px wide, so pull apart any that would overlap.
-    const offsets = useSpreadOffsets(shown.map(({ item }) => item.position), 32);
+    // Pull apart pins that would overlap, and move them off the vans.
+    const offsets = useSpreadOffsets(shown.map(({ item }) => item.position), size + 2, { positions: vans, width: size, height: size * 1.25 });
     return <>{shown.map(({ item: tool, leaving }, index) => {
         const open = openId === tool.id && !leaving;
         const calloutId = `lost-tool-${tool.id}`;
@@ -38,7 +59,7 @@ export function LostToolMarkers({ tools, openId, onOpen, focusedId }: Props) {
             <div className={cn('lost-tool relative grid origin-bottom justify-items-center', leaving ? 'map-leave' : 'map-appear', open && 'lost-tool-open')} onMouseEnter={() => setHovered(tool.id)} onMouseLeave={() => setHovered(null)}>
                 <button type="button" aria-label={`${tool.name}, missing. Taken out of ${tool.vanId}, ${shortWhen(tool.at)}`} aria-expanded={open} aria-controls={calloutId} onClick={() => onOpen(open ? null : tool.id)}
                     className={cn('block origin-bottom border-0 bg-transparent p-0 leading-[0] transition-transform duration-[120ms] hover:scale-115 focus-visible:rounded-full motion-reduce:transition-none', open && 'scale-115')}>
-                    <LostPin />
+                    <LostPin size={size} />
                 </button>
                 <div className="lost-tool-callout-wrap">
                     <div id={calloutId} className="map-callout pointer-events-auto flex min-w-[190px] max-w-[250px] flex-col gap-0.5" role="group" aria-label={`${tool.name}, missing`}>

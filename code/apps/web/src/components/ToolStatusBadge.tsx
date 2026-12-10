@@ -1,7 +1,7 @@
 import { CircleCheck, CircleHelp, CircleX, Shuffle, TagIcon, Truck, EyeOff } from 'lucide-react';
 import type { ToolStatus, ToolStatusKind } from '../lib/toolStatus';
 import { fullWhen } from '../lib/format';
-import { toneColor, type Tone } from './ui';
+import { cn, SOFT, toneColor, Tooltip, type Tone } from './ui';
 
 const LOOK: Record<ToolStatusKind, { color: Tone; label: string; icon: typeof CircleCheck }> = {
     inPlace: { color: 'green', label: 'In its van', icon: CircleCheck },
@@ -30,10 +30,18 @@ export function statusSentence(status: ToolStatus): string {
     }
 }
 
-/** The status as a single coloured icon, in the same colours as the counts above the list; the words are read out to screen readers only. */
-export function ToolStatusBadge({ status }: { status: ToolStatus }) {
+/**
+ * The status in the same colours as the counts above the list. By default a single coloured icon with the words read out
+ * to screen readers only; with `pill`, a light rounded label with icon and words, and the full sentence in a tooltip.
+ */
+export function ToolStatusBadge({ status, pill, className }: { status: ToolStatus; pill?: boolean; className?: string }) {
     const { color, label, icon: Icon } = LOOK[status.kind];
-    return <span role="img" aria-label={`${label}: ${statusSentence(status)}`} className="inline-flex align-middle" style={{ color: toneColor(color) }}>
+    if (pill) return <Tooltip label={statusSentence(status)} className="max-w-64">
+        <span className={cn('inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full pl-1.5 pr-2 text-xs font-semibold', SOFT[color], className)}>
+            <Icon size={14} aria-hidden className="shrink-0" />{label}<span className="visually-hidden">: {statusSentence(status)}</span>
+        </span>
+    </Tooltip>;
+    return <span role="img" aria-label={`${label}: ${statusSentence(status)}`} className={cn('inline-flex align-middle', className)} style={{ color: toneColor(color) }}>
         <Icon size={20} aria-hidden />
     </span>;
 }
