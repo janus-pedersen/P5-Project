@@ -1,18 +1,20 @@
 import type { ReactNode } from 'react';
-import { CloseButton, Group, Paper, Text, ThemeIcon, Transition, type MantineColor } from '@mantine/core';
-import { useReducedMotion } from '@mantine/hooks';
+import { Card, CloseButton, IconBox, Transition, type Tone } from './ui';
 
-interface Props { mounted: boolean; icon: ReactNode; color?: MantineColor; title: string; description: string; onClose: () => void }
+interface Props { mounted: boolean; icon: ReactNode; color?: Tone; title: string; description: string; onClose: () => void }
 
 /** Names what the map is showing, such as one tool's history, with a button to stop showing it. */
-export function SelectionCard({ mounted, icon, color, title, description, onClose }: Props) {
-    const reducedMotion = useReducedMotion();
-    return <Transition mounted={mounted} transition="slide-up" duration={reducedMotion ? 0 : 180}>
-        {style => <Paper className="selection-card" component="section" aria-label="Shown on the map" shadow="md" radius="md" p="sm" withBorder style={style}>
-            <Group gap="sm" wrap="nowrap"><ThemeIcon variant="light" color={color} size="lg" radius="md">{icon}</ThemeIcon>
-                <div className="selection-card-text"><Text size="sm" fw={600} truncate>{title}</Text><Text size="xs" c="dimmed" truncate>{description}</Text></div>
+export function SelectionCard({ mounted, icon, color = 'primary', title, description, onClose }: Props) {
+    return <Transition mounted={mounted} transition="slide-up" duration={180}>
+        {style => <Card as="section" aria-label="Shown on the map" className="w-[290px] max-w-full p-3 shadow-md" style={style}>
+            <div className="flex flex-nowrap items-center gap-3">
+                <IconBox variant="light" tone={color} size={34}>{icon}</IconBox>
+                <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{title}</p>
+                    <p className="truncate text-xs text-dimmed">{description}</p>
+                </div>
                 <CloseButton aria-label="Stop showing" onClick={onClose} />
-            </Group>
-        </Paper>}
+            </div>
+        </Card>}
     </Transition>;
 }

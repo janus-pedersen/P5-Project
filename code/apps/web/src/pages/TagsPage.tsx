@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Alert, Button, Center, CloseButton, Group, Loader, Paper, Stack, Text, TextInput, ThemeIcon, Title } from '@mantine/core';
 import { Plus, Search, Tag as TagIcon } from 'lucide-react';
+import { LoadError } from '../components/LoadError';
 import { Page } from '../components/Page';
+import { SearchField } from '../components/SearchField';
+import { Button, EmptyState, Spinner } from '../components/ui';
 import { NameTagModal } from '../components/tags/NameTagModal';
 import { NewTagsSection } from '../components/tags/NewTagsSection';
 import { RegisterTagModal } from '../components/tags/RegisterTagModal';
@@ -12,7 +14,6 @@ import { searchKey } from '../components/tags/tagHelpers';
 import { useFleetData } from '../data/FleetData';
 import { useTags } from '../hooks/useTags';
 import type { Tag } from '../lib/tools';
-import './TagsPage.css';
 
 type Dialog = { kind: 'register' } | { kind: 'name' | 'rename' | 'remove'; tag: Tag };
 
@@ -38,31 +39,31 @@ export function TagsPage() {
     const shownNamed = namedTags.filter(matches);
     const firstLoad = loading && !tags.length;
 
-    return <Page title="RFID tags" subtitle="Register new tags, say which tool each one is on, rename tools and remove old tags."
+    return <Page title="RFID tags"
         actions={<Button leftSection={<Plus size={16} />} onClick={() => open({ kind: 'register' })}>Register tag</Button>}>
-        {error && <Alert color="red" role="alert" title="Something went wrong">
-            <Stack gap="xs" align="flex-start">
-                <Text size="sm">{error}</Text>
-                <Button size="xs" variant="light" color="red" onClick={() => void refresh()} loading={loading}>Try again</Button>
-            </Stack>
-        </Alert>}
-        {firstLoad && <Center py={60}><Loader aria-label="Loading tags" /></Center>}
-        {!firstLoad && !tags.length && !error && <EmptyState onRegister={() => open({ kind: 'register' })} />}
+        {error && <LoadError message={error} loading={loading} onRetry={() => void refresh()} />}
+        {firstLoad && <div className="flex justify-center py-[60px] text-primary"><Spinner size={36} label="Loading tags" /></div>}
+        {!firstLoad && !tags.length && !error && <EmptyState icon={<TagIcon size={24} />} title="No tags yet"
+            action={<Button leftSection={<Plus size={16} />} onClick={() => open({ kind: 'register' })}>Register tag</Button>}>
+            Register one, or wait for a van to read one.
+        </EmptyState>}
         {!firstLoad && tags.length > 0 && <>
-            <TextInput aria-label="Search tags" placeholder="Search by tag code or tool name" leftSection={<Search size={16} />} value={query}
-                onChange={event => setQuery(event.currentTarget.value)} className="tags-search"
-                rightSection={query && <CloseButton size="sm" aria-label="Clear search" onClick={() => setQuery('')} />} />
+            <SearchField label="Search tags" placeholder="Search tags" value={query} onChange={setQuery} />
             {shownNew.length > 0 && <NewTagsSection tags={shownNew} onName={tag => open({ kind: 'name', tag })} onRemove={tag => open({ kind: 'remove', tag })} />}
             <section aria-labelledby="tags-named-title">
-                <Group justify="space-between" mb="xs" gap="xs">
-                    <Title order={2} size="h4" id="tags-named-title">Tags on tools</Title>
-                    <Text size="sm" c="dimmed">{search ? `${shownNamed.length} of ${namedTags.length}` : namedTags.length}</Text>
-                </Group>
+                <div className="mb-2 flex items-baseline justify-between gap-2.5">
+                    <h2 id="tags-named-title" className="text-base font-semibold leading-snug text-strong">Tags on tools</h2>
+                    <span className="text-xs text-dimmed tabular-nums">{search ? `${shownNamed.length} of ${namedTags.length}` : namedTags.length}</span>
+                </div>
                 {shownNamed.length
                     ? <TagList tags={shownNamed} onRename={tag => open({ kind: 'rename', tag })} onRemove={tag => open({ kind: 'remove', tag })} />
-                    : <Paper withBorder radius="md" p="lg"><Text size="sm" c="dimmed" ta="center">
-                        {search ? `No tags on tools match "${query.trim()}".` : newTags.length ? 'No tags are on a tool yet. Name the new tags above, or register one.' : 'No tags are on a tool yet.'}
-                    </Text></Paper>}
+                    : search
+                        ? <EmptyState icon={<Search size={24} />} title="No matches" action={<Button variant="outline" onClick={() => setQuery('')}>Clear search</Button>}>
+                            <span className="[overflow-wrap:anywhere]">No tag on a tool matches “{query.trim()}”.</span>
+                        </EmptyState>
+                        : <EmptyState icon={<TagIcon size={24} />} title="No tags on tools yet">
+                            {newTags.length ? 'Name a new tag above, or register one.' : 'Register a tag to put it on a tool.'}
+                        </EmptyState>}
             </section>
         </>}
 
@@ -71,15 +72,4 @@ export function TagsPage() {
         {dialog?.kind === 'rename' && dialog.tag.tool && <RenameToolModal key={dialogKey} opened={dialogOpen} onClose={close} tool={dialog.tag.tool} onChanged={changed} />}
         {dialog?.kind === 'remove' && <RemoveTagModal key={dialogKey} opened={dialogOpen} onClose={close} tag={dialog.tag} onChanged={changed} />}
     </Page>;
-}
-
-function EmptyState({ onRegister }: { onRegister: () => void }) {
-    return <Paper withBorder radius="md" p="xl">
-        <Stack align="center" gap="sm" ta="center">
-            <ThemeIcon size={48} radius="xl" variant="light" aria-hidden><TagIcon size={24} /></ThemeIcon>
-            <Title order={2} size="h4">No tags yet</Title>
-            <Text size="sm" c="dimmed" maw={420}>Register a tag to start tracking a tool. Tags a van's reader picks up also show up here by themselves.</Text>
-            <Button leftSection={<Plus size={16} />} onClick={onRegister}>Register tag</Button>
-        </Stack>
-    </Paper>;
 }

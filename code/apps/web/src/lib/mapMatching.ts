@@ -159,7 +159,7 @@ async function fetchWithRetry(url: URL, body: string, signal?: AbortSignal, onRe
 }
 
 /** Decode a Valhalla polyline (six decimal places) into [longitude, latitude] pairs. */
-export function decodePolyline6(encoded: string): Coordinate[] {
+function decodePolyline6(encoded: string): Coordinate[] {
     const coordinates: Coordinate[] = [];
     let index = 0, latitude = 0, longitude = 0;
     const next = () => {

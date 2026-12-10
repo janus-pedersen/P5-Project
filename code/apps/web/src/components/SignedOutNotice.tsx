@@ -1,6 +1,6 @@
-import { Button, Modal, Stack, Text } from '@mantine/core';
 import { useEffect, useSyncExternalStore } from 'react';
 import { isSignedOut, onSignedOut } from '../lib/session';
+import { Button, Modal } from './ui';
 
 const LAST_RELOAD_KEY = 'signed-out-reload-at';
 const RELOAD_GUARD_MS = 60_000;
@@ -27,11 +27,10 @@ export function SignedOutNotice() {
     useEffect(() => {
         if (signedOut && !typing()) reloadOnce();
     }, [signedOut]);
-    return <Modal opened={signedOut} onClose={() => window.location.reload()} withCloseButton={false} closeOnClickOutside={false} closeOnEscape={false}
-        centered title={<Text fw={700}>You have been signed out</Text>}>
-        <Stack>
-            <Text size="sm">Your sign-in ran out, so the site can't load new data. Sign in again to carry on.</Text>
-            <Button onClick={() => window.location.reload()}>Sign in again</Button>
-        </Stack>
+    return <Modal opened={signedOut} onClose={() => window.location.reload()} dismissible={false} title="You have been signed out">
+        <div className="flex flex-col gap-4">
+            <p className="text-sm">Your sign-in ran out, so the site can't load new data. Sign in again to carry on.</p>
+            <Button onClick={() => window.location.reload()} fullWidth>Sign in again</Button>
+        </div>
     </Modal>;
 }

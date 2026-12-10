@@ -1,12 +1,5 @@
 import { useState } from 'react';
 import { RFIDTagDataSchema } from '@rfidtool/contract';
-import { api } from '../../lib/api';
-
-/** Put a registered tag on a tool that has no tag yet. */
-export async function linkTag(toolId: string, epc: string): Promise<void> {
-    const response = await api.tool.link.$put({ json: { toolId, epc } });
-    if (!response.ok) throw new Error(`Could not put the tag on the tool (HTTP ${response.status}).`);
-}
 
 /** Checks a typed tag code. Spaces are dropped because codes are often printed in groups of four. */
 export function checkTagCode(value: string): { code: string; error?: undefined } | { code?: undefined; error: string } {

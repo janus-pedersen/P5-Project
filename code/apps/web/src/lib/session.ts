@@ -24,7 +24,7 @@ export async function sessionFetch(input: RequestInfo | URL, init?: RequestInit)
     return response;
 }
 
-export function markSignedOut() {
+function markSignedOut() {
     if (expired) return;
     expired = true;
     listeners.forEach(listener => listener());

@@ -3,7 +3,7 @@ import type { Device } from './devices';
 type Coordinate = [number, number];
 const MAX_INTERPOLATION_GAP_MS = 5 * 60 * 1000;
 
-export interface RouteAtTime {
+interface RouteAtTime {
     position?: Coordinate;
     heading?: number;
     /** Lines driven so far; the route breaks where the tracker was silent for a long time. */

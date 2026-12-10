@@ -4,7 +4,7 @@ import { devicePositionAtTime } from './routePlayback.ts';
 import type { ToolEvent } from './tools';
 import { latestReport } from './vanInventory.ts';
 
-export interface StatusTool { id: string; epc?: string | null; deviceCn?: string | null }
+interface StatusTool { id: string; epc?: string | null; deviceCn?: string | null }
 
 /**
  * Where a tool is compared with where it belongs.

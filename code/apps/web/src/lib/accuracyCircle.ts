@@ -6,7 +6,7 @@ export interface AccuracyFeature {
 
 /** A ground-distance radius around a recorded GPS fix, in metres. */
 export function accuracyCircle(position: [number, number], metres: number, color: string): AccuracyFeature | null {
-    if (!Number.isFinite(metres) || metres <= 0 || metres >= Math.PI * 6371008.8 || !position.every(Number.isFinite) || Math.abs(position[1]) > 90) return null;
+    if (!Number.isFinite(metres) || metres <= 0) return null;
     const radians = Math.PI / 180;
     const longitude = position[0] * radians;
     const latitude = position[1] * radians;
