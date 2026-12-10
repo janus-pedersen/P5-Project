@@ -26,12 +26,16 @@ export function Modal({ opened, onClose, title, children, dismissible = true, wi
             <Dialog.Backdrop className="fixed inset-0 z-[200] bg-black/45 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
             <Dialog.Popup ref={popup} initialFocus={() => popup.current?.querySelector<HTMLElement>('[data-autofocus]') ?? true}
                 className={cn(
-                    'fixed left-1/2 top-1/2 z-[201] flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-line bg-surface text-fg shadow-2xl outline-none',
-                    'transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
-                    size === 'sm' && 'max-w-sm', size === 'md' && 'max-w-md', size === 'lg' && 'max-w-xl'
+                    'fixed z-[201] flex flex-col border border-line bg-surface text-fg shadow-2xl outline-none',
+                    // Wider screens: centred card that zooms in. Phones: a sheet docked to the bottom that slides up, within thumb reach.
+                    'md:left-1/2 md:top-1/2 md:max-h-[calc(100dvh-2rem)] md:w-[calc(100vw-2rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl',
+                    'md:transition-[opacity,scale] md:duration-150 md:data-ending-style:scale-95 md:data-ending-style:opacity-0 md:data-starting-style:scale-95 md:data-starting-style:opacity-0',
+                    'max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[calc(100dvh-3rem)] max-md:rounded-t-2xl max-md:border-x-0 max-md:border-b-0 max-md:pb-[env(safe-area-inset-bottom)]',
+                    'max-md:transition-transform max-md:duration-200 max-md:data-ending-style:translate-y-full max-md:data-starting-style:translate-y-full',
+                    size === 'sm' && 'md:max-w-sm', size === 'md' && 'md:max-w-md', size === 'lg' && 'md:max-w-xl'
                 )}>
                 <div className="flex items-start gap-3 px-5 pb-2 pt-4">
-                    <Dialog.Title className="m-0 min-w-0 flex-1 text-base font-bold leading-snug">{title}</Dialog.Title>
+                    <Dialog.Title className="m-0 min-w-0 flex-1 text-base font-bold leading-snug text-strong">{title}</Dialog.Title>
                     {withCloseButton && <CloseButton onClick={onClose} className="-mr-1.5 -mt-0.5" />}
                 </div>
                 <div className="overflow-y-auto px-5 pb-5 pt-1">{children}</div>

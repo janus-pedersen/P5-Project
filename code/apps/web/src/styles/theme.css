@@ -7,6 +7,7 @@
  *   canvas      page background behind the cards
  *   surface     cards, menus, dialogs, inputs
  *   fg          normal text            dimmed   secondary text
+ *   strong      headings and the names in list rows
  *   line        borders and dividers   hover    background of a hovered row or quiet button
  *
  * Each tone (primary, red, orange, yellow, green, blue, gray) has three shades:
@@ -22,8 +23,9 @@
     --color-surface: light-dark(#ffffff, #25262b);
     --color-raised: light-dark(#ffffff, #2c2e33);
     --color-fg: light-dark(#212529, #d4d5d9);
+    --color-strong: light-dark(#111418, #f1f3f5);
     --color-dimmed: light-dark(#5f6b76, #9a9ca3);
-    --color-line: light-dark(#dee2e6, #3a3c42);
+    --color-line: light-dark(#dee2e6, #44474e);
     --color-hover: light-dark(#f1f3f5, #2f3136);
 
     --color-primary: light-dark(#218443, #2c974f);
@@ -40,8 +42,8 @@
     --color-orange-text: light-dark(#d9480f, #ffa94d);
 
     --color-yellow: light-dark(#f59f00, #e67700);
-    --color-yellow-soft: light-dark(#fff9db, rgb(250 176 5 / 0.14));
-    --color-yellow-line: light-dark(#ffe066, rgb(250 176 5 / 0.35));
+    --color-yellow-soft: light-dark(#fff9db, rgb(245 159 0 / 0.10));
+    --color-yellow-line: light-dark(#ffe066, rgb(245 159 0 / 0.40));
     --color-yellow-text: light-dark(#8a5a00, #ffd43b);
 
     --color-green: light-dark(#2f9e44, #2b8a3e);

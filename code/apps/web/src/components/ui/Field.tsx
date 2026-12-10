@@ -34,7 +34,8 @@ export const describedBy = (ids: ReturnType<typeof useFieldIds>, { description, 
 
 /** The box look shared by text inputs, text areas and selects. */
 export const INPUT_BOX = cn(
-    'w-full min-w-0 rounded-md border border-line bg-surface text-sm text-fg placeholder:text-dimmed transition-colors',
+    // 16px text on phones stops iOS zooming into the field.
+    'w-full min-w-0 rounded-md border border-line bg-surface text-sm text-fg max-md:text-base placeholder:text-dimmed transition-colors',
     'focus:border-primary focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60',
     'aria-invalid:border-red aria-invalid:text-red-text'
 );
@@ -54,7 +55,7 @@ export function TextField({ label, description, error, required, className, left
         <div className="relative">
             {leftSection && <span className="pointer-events-none absolute inset-y-0 left-0 flex w-9 items-center justify-center text-dimmed">{leftSection}</span>}
             <input id={ids.input} required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy(ids, { description, error })} {...input}
-                className={cn(INPUT_BOX, 'h-9 px-3', leftSection && 'pl-9', rightSection && 'pr-9', inputClassName)} />
+                className={cn(INPUT_BOX, 'h-9 px-3 max-md:h-11', leftSection && 'pl-9', rightSection && 'pr-9', inputClassName)} />
             {rightSection && <span className="absolute inset-y-0 right-0 flex w-9 items-center justify-center">{rightSection}</span>}
         </div>
     </FieldFrame>;

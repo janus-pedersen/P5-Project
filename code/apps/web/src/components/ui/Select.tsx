@@ -48,7 +48,7 @@ export function Select({ label, description, error, required, className, value, 
             <Combobox.InputGroup className="relative">
                 <Combobox.Input id={ids.input} placeholder={placeholder} aria-label={ariaLabel} aria-invalid={error ? true : undefined}
                     aria-describedby={describedBy(ids, { description, error })} data-autofocus={autoFocus || undefined}
-                    className={cn(INPUT_BOX, 'h-9 pl-3', clearable && selected ? 'pr-14' : 'pr-8', mono && 'font-mono')} />
+                    className={cn(INPUT_BOX, 'h-9 pl-3 max-md:h-11', clearable && selected ? 'pr-14' : 'pr-8', mono && 'font-mono')} />
                 <span className="absolute inset-y-0 right-1 flex items-center text-dimmed">
                     {clearable && selected && <Combobox.Clear aria-label="Clear" className="flex size-6 items-center justify-center rounded hover:bg-hover hover:text-fg"><X size={14} /></Combobox.Clear>}
                     <Combobox.Trigger aria-label="Show options" className="flex size-6 items-center justify-center rounded hover:text-fg"><ChevronDown size={16} /></Combobox.Trigger>
@@ -58,7 +58,7 @@ export function Select({ label, description, error, required, className, value, 
                 <Combobox.Positioner sideOffset={4} className="z-[300] outline-none">
                     <Combobox.Popup className="w-(--anchor-width) max-w-(--available-width) origin-(--transform-origin) rounded-md border border-line bg-raised text-fg shadow-lg transition-[scale,opacity] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
                         <Combobox.Empty><div className="px-3 py-2 text-sm text-dimmed empty:hidden">{emptyMessage}</div></Combobox.Empty>
-                        <Combobox.List className="max-h-[min(18rem,var(--available-height))] overflow-y-auto overscroll-contain p-1 outline-none empty:p-0">
+                        <Combobox.List className="max-h-[min(280px,var(--available-height))] overflow-y-auto overscroll-contain p-1 outline-none empty:p-0">
                             {grouped
                                 ? (group: { value: string; items: SelectOption[] }) => <Combobox.Group key={group.value} items={group.items} className="pb-1 last:pb-0">
                                     <Combobox.GroupLabel className="px-2 pb-1 pt-2 text-xs font-medium text-dimmed">{group.value}</Combobox.GroupLabel>

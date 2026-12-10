@@ -4,6 +4,7 @@ export { Badge } from './Badge';
 export { Button, buttonClasses, CloseButton, IconButton, type ButtonProps } from './Button';
 export { Card } from './Card';
 export { cn } from './cn';
+export { EmptyState } from './EmptyState';
 export { TextArea, TextField } from './Field';
 export { IconBox } from './IconBox';
 export { Menu, MenuItem, MenuLabel } from './Menu';

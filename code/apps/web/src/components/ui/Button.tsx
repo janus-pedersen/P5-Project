@@ -37,9 +37,10 @@ export function buttonClasses({ variant = 'filled', tone = 'primary', size = 'sm
     return cn(
         'inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-md font-semibold no-underline transition-[background-color,filter,border-color]',
         'disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
-        size === 'compact' && 'h-7 gap-1.5 px-2.5 text-sm',
-        size === 'xs' && 'h-[30px] gap-1.5 px-3 text-xs',
-        size === 'sm' && 'h-9 px-4 text-sm',
+        // Phones get taller buttons so they are easy to hit with a thumb.
+        size === 'compact' && 'h-7 gap-1.5 px-2.5 text-sm max-md:h-10 max-md:px-3.5',
+        size === 'xs' && 'h-[30px] gap-1.5 px-3 text-xs max-md:h-10 max-md:px-3.5 max-md:text-sm',
+        size === 'sm' && 'h-9 px-4 text-sm max-md:h-11',
         variant === 'filled' && [FILLED[tone], 'hover:brightness-[0.92] active:brightness-[0.86]'],
         variant === 'light' && [SOFT[tone], HOVER_LAYER],
         variant === 'outline' && 'border border-line bg-surface text-fg hover:bg-hover',
@@ -82,7 +83,8 @@ interface IconButtonProps extends ComponentProps<'button'> {
 export function IconButton({ variant = 'subtle', tone = 'gray', size = 'md', loading, className, children, type = 'button', disabled, ...props }: IconButtonProps) {
     return <button type={type} {...props} disabled={disabled || loading} aria-busy={loading || undefined} className={cn(
         'inline-flex shrink-0 select-none items-center justify-center rounded-md transition-[background-color,filter,color] disabled:pointer-events-none disabled:opacity-45',
-        size === 'sm' && 'size-6', size === 'md' && 'size-7', size === 'lg' && 'size-[34px]',
+        // Phones get bigger hit areas (40-44px) so they are easy to hit with a thumb.
+        size === 'sm' && 'size-6 max-md:size-10', size === 'md' && 'size-7 max-md:size-10', size === 'lg' && 'size-[34px] max-md:size-11',
         variant === 'subtle' && [SUBTLE_TEXT[tone], tone === 'gray' ? 'text-gray-text hover:bg-hover' : HOVER_LAYER],
         variant === 'transparent' && [SUBTLE_TEXT[tone], tone === 'gray' && 'text-gray-text', 'hover:opacity-75'],
         variant === 'filled' && [FILLED[tone], 'hover:brightness-[0.92]'],
