@@ -1,10 +1,10 @@
 .fleet-search { max-width: 360px; }
 .fleet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; }
 .fleet-card { display: flex; flex-direction: column; gap: 14px; }
-.fleet-card-missing { border-left: 4px solid var(--mantine-color-red-filled); }
+.fleet-card-missing { border-left: 4px solid var(--color-red); }
 .fleet-card-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .fleet-card-facts { display: flex; flex-direction: column; gap: 6px; }
-.fleet-card-fact-icon { flex: none; margin-top: 2px; color: var(--mantine-color-dimmed); }
+.fleet-card-fact-icon { flex: none; margin-top: 2px; color: var(--color-dimmed); }
 .fleet-card-actions { margin-top: auto; }
 .fleet-card-inventory { flex: 1; }
 @media (max-width: 47.99em) { .fleet-search { max-width: none; } }

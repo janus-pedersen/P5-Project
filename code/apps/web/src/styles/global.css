@@ -3,35 +3,35 @@ html, body, #root { width: 100%; height: 100%; margin: 0; }
 .map-toolbar { max-width: 100%; overflow-x: auto; }
 .map-toolbar-actions { width: max-content; }
 .map-toolbar-actions .mantine-Divider-root { align-self: center; flex: 0 0 auto; }
-.maplibregl-ctrl.maplibregl-ctrl-attrib { background-color: var(--mantine-color-body); color: var(--mantine-color-text); border-radius: var(--mantine-radius-sm) 0 0 0; }
+.maplibregl-ctrl.maplibregl-ctrl-attrib { background-color: var(--color-surface); color: var(--color-fg); border-radius: 4px 0 0 0; }
 .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact { border-radius: 12px; }
-.maplibregl-ctrl.maplibregl-ctrl-attrib a { color: var(--mantine-color-text); }
-.maplibregl-ctrl.maplibregl-ctrl-attrib a:hover { color: var(--mantine-primary-color-filled); }
+.maplibregl-ctrl.maplibregl-ctrl-attrib a { color: var(--color-fg); }
+.maplibregl-ctrl.maplibregl-ctrl-attrib a:hover { color: var(--color-primary); }
 .maplibregl-ctrl.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button { background-color: transparent; }
 /* MapLibre's "i" icon, drawn white in dark mode. */
-[data-mantine-color-scheme="dark"] .maplibregl-ctrl-attrib-button { background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill-rule='evenodd' viewBox='0 0 20 20' fill='%23fff'%3E %3Cpath d='M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0'/%3E %3C/svg%3E"); }
-.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button { background-color: var(--mantine-color-default-hover); }
+@media (prefers-color-scheme: dark) { .maplibregl-ctrl-attrib-button { background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill-rule='evenodd' viewBox='0 0 20 20' fill='%23fff'%3E %3Cpath d='M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0'/%3E %3C/svg%3E"); } }
+.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button { background-color: var(--color-hover); }
 /* MapLibre's blue focus glow also shows after a mouse click; ring the whole box on keyboard focus instead. */
 .maplibregl-ctrl .maplibregl-ctrl-attrib-button:focus { box-shadow: none; }
-.maplibregl-ctrl.maplibregl-ctrl-attrib:has(.maplibregl-ctrl-attrib-button:focus-visible) { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
+.maplibregl-ctrl.maplibregl-ctrl-attrib:has(.maplibregl-ctrl-attrib-button:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 /* The map canvas takes focus when clicked, and the browser then draws its blue focus outline around the whole map. */
 .maplibregl-canvas:focus { outline: none; }
 .tool-event-point { position: relative; display: grid; place-items: center; }
-.tool-event-dot { display: block; width: 14px; height: 14px; padding: 0; border: 2px solid white; border-radius: 50%; background: var(--mantine-primary-color-filled); cursor: pointer; box-shadow: 0 1px 5px #0008; }
-.tool-event-dot-removed { background: var(--mantine-color-red-filled); }
-.tool-event-dot:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 3px; }
-.map-callout { position: relative; box-sizing: border-box; width: max-content; min-width: 150px; max-width: 220px; padding: 8px 12px; border: 1px solid var(--mantine-color-default-border); border-radius: var(--mantine-radius-md); background: var(--mantine-color-body); color: var(--mantine-color-text); text-align: left; font-family: inherit; pointer-events: none; box-shadow: 0 2px 8px #0003; }
-.map-callout::after { content: ''; position: absolute; bottom: -6px; left: 50%; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg); background: var(--mantine-color-body); border-right: 1px solid var(--mantine-color-default-border); border-bottom: 1px solid var(--mantine-color-default-border); }
+.tool-event-dot { display: block; width: 14px; height: 14px; padding: 0; border: 2px solid white; border-radius: 50%; background: var(--color-primary); cursor: pointer; box-shadow: 0 1px 5px #0008; }
+.tool-event-dot-removed { background: var(--color-red); }
+.tool-event-dot:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.map-callout { position: relative; box-sizing: border-box; width: max-content; min-width: 150px; max-width: 220px; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-surface); color: var(--color-fg); text-align: left; font-family: inherit; pointer-events: none; box-shadow: 0 2px 8px #0003; }
+.map-callout::after { content: ''; position: absolute; bottom: -6px; left: 50%; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg); background: var(--color-surface); border-right: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); }
 .tool-event-marker { position: absolute; bottom: calc(100% + 9px); left: 50%; transform: translate(-50%, 4px); display: flex; opacity: 0; visibility: hidden; transition: opacity 160ms ease, transform 160ms ease, visibility 160ms; align-items: center; gap: 10px; }
 .tool-event-point:hover .tool-event-marker, .tool-event-point:focus-within .tool-event-marker, .tool-event-point-open .tool-event-marker { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
 .tool-event-point:hover, .tool-event-point:focus-within, .tool-event-point-open { z-index: 1; }
-.tool-event-image { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: var(--mantine-radius-sm); color: var(--mantine-color-dimmed); background: var(--mantine-color-default-hover); }
+.tool-event-image { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 4px; color: var(--color-dimmed); background: var(--color-hover); }
 .tool-event-label { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 3px; }
 .tool-event-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 1.25; }
-.tool-event-action { color: var(--mantine-color-dimmed); font-size: 11px; font-weight: 600; line-height: 1.2; }
-.tool-event-action-added { color: var(--mantine-color-green-text); }
-.tool-event-action-removed { color: var(--mantine-color-red-text); }
-.tool-event-time { color: var(--mantine-color-dimmed); font-size: 10px; line-height: 1.2; }
+.tool-event-action { color: var(--color-dimmed); font-size: 11px; font-weight: 600; line-height: 1.2; }
+.tool-event-action-added { color: var(--color-green-text); }
+.tool-event-action-removed { color: var(--color-red-text); }
+.tool-event-time { color: var(--color-dimmed); font-size: 10px; line-height: 1.2; }
 .selection-card { width: min(290px, calc(100vw - 32px)); max-width: 100%; }
 .selection-card-text { flex: 1; min-width: 0; }
 .timeline-control { width: min(680px, calc(100vw - 32px)); }
@@ -63,10 +63,10 @@ html, body, #root { width: 100%; height: 100%; margin: 0; }
 }
 
 /* App frame: left menu and pages */
-.app-navbar { background: var(--mantine-color-body); }
+.app-navbar { background: var(--color-surface); }
 .app-nav-slot { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .app-nav-slot:empty { display: none; }
-.app-nav-link { border-radius: var(--mantine-radius-md); margin-bottom: 2px; font-weight: 500; }
+.app-nav-link { border-radius: 8px; margin-bottom: 2px; font-weight: 500; }
 .app-main { min-height: calc(100dvh - var(--app-shell-header-offset, 0px)); background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8)); }
 .app-main-map { box-sizing: border-box; height: 100dvh; }
 .page { box-sizing: border-box; width: 100%; max-width: 1180px; margin: 0 auto; padding: 32px 32px 48px; }

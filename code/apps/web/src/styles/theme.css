@@ -1,0 +1,73 @@
+@import 'tailwindcss';
+
+/*
+ * The app's colours. Every colour follows the system's light or dark setting by itself (light-dark()), so a class
+ * like `bg-surface` or `text-red-text` is right in both modes and no `dark:` variant is needed.
+ *
+ *   canvas      page background behind the cards
+ *   surface     cards, menus, dialogs, inputs
+ *   fg          normal text            dimmed   secondary text
+ *   line        borders and dividers   hover    background of a hovered row or quiet button
+ *
+ * Each tone (primary, red, orange, yellow, green, blue, gray) has three shades:
+ *   bg-red        filled: solid buttons, badges, dots (white text on top)
+ *   bg-red-soft   light: tinted backgrounds of alerts, light buttons and badges
+ *   text-red-text coloured text on a surface or on the soft shade
+ */
+@theme {
+    --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+
+    --color-canvas: light-dark(#f8f9fa, #1a1b1e);
+    --color-surface: light-dark(#ffffff, #25262b);
+    --color-raised: light-dark(#ffffff, #2c2e33);
+    --color-fg: light-dark(#212529, #d4d5d9);
+    --color-dimmed: light-dark(#5f6b76, #9a9ca3);
+    --color-line: light-dark(#dee2e6, #3a3c42);
+    --color-hover: light-dark(#f1f3f5, #2f3136);
+
+    --color-primary: light-dark(#218443, #2c974f);
+    --color-primary-hover: light-dark(#18743a, #218443);
+    --color-primary-soft: light-dark(#e7f6ec, rgb(58 164 90 / 0.18));
+    --color-primary-text: light-dark(#18743a, #78c18d);
+
+    --color-red: light-dark(#e03131, #c92a2a);
+    --color-red-soft: light-dark(#fff0f0, rgb(224 49 49 / 0.18));
+    --color-red-text: light-dark(#c92a2a, #ff8787);
+
+    --color-orange: light-dark(#f76707, #e8590c);
+    --color-orange-soft: light-dark(#fff4e6, rgb(247 103 7 / 0.18));
+    --color-orange-text: light-dark(#d9480f, #ffa94d);
+
+    --color-yellow: light-dark(#f59f00, #e67700);
+    --color-yellow-soft: light-dark(#fff9db, rgb(250 176 5 / 0.14));
+    --color-yellow-line: light-dark(#ffe066, rgb(250 176 5 / 0.35));
+    --color-yellow-text: light-dark(#8a5a00, #ffd43b);
+
+    --color-green: light-dark(#2f9e44, #2b8a3e);
+    --color-green-soft: light-dark(#ebfbee, rgb(47 158 68 / 0.18));
+    --color-green-text: light-dark(#2b8a3e, #69db7c);
+
+    --color-blue: light-dark(#1c7ed6, #1971c2);
+    --color-blue-soft: light-dark(#e7f5ff, rgb(34 139 230 / 0.18));
+    --color-blue-text: light-dark(#1971c2, #74c0fc);
+
+    --color-gray: light-dark(#868e96, #5c5f66);
+    --color-gray-soft: light-dark(#f1f3f5, rgb(255 255 255 / 0.08));
+    --color-gray-text: light-dark(#495057, #c1c2c5);
+}
+
+/* Phones are narrower than 768px: use `max-md:` for phone-only styles and `md:` for everything wider. */
+
+@layer base {
+    :root { color-scheme: light dark; }
+    html, body, #root { width: 100%; height: 100%; margin: 0; }
+    body { background: var(--color-canvas); color: var(--color-fg); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+    /* Tailwind resets buttons to the default cursor; buttons in this app are links-like and should show a pointer. */
+    button:not(:disabled), [role='button']:not([aria-disabled='true']) { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+}
+
+@utility visually-hidden {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
