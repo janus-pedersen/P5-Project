@@ -240,7 +240,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
             toolId={focusedTool?.id} toolName={focusedTool?.name} toolEvents={focusedEvents}
             selectedVanId={selectedVan} onVanClick={selectVan} onVanDoubleClick={zoomToVan} onVanClose={closeVan} onOpenVan={openVan}
             onPitchEnd={pitch => setIs3D(pitch > 1)} onReady={() => setMapReady(true)}>
-            <LostToolMarkers tools={lost} openId={openLost} onOpen={openLostTool} focusedId={focusedTool?.id} vans={vehiclePositions} />
+            <LostToolMarkers tools={lost} openId={openLost} onOpen={openLostTool} focusedId={focusedTool?.id} />
         </FleetMap>
         {/* Top of the map: the timeline centred, the missing-tools card under it on the left; on wide maps the card moves up
             to the top-left corner beside the timeline. The box stops above the bottom controls so a long list scrolls instead
