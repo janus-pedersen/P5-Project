@@ -18,7 +18,7 @@ The diagram came from the requirements tables (see \autoref{tab:Functional_requi
 \subsubsection{Conciderations} \label{sec:conciderations}
 Cloudflare Workers (ref?) was chosen as the cloud compute, due to existing experience with the system. Previous experience has shown that services like AWS, Azure or GCP require considerably more configuration and tinkering to get to the same starting point as with Cloudflare Workers.
 
-The monorepo structure was also chosen over something closer to microservices, due to the small team size. Since the team consisted of 4 members, it made more sense to separate the project into 3 different smaller "products". One for the code that would run on the edge devices, one for the backend server that would talk to the database, and one for the frontend web-app. 
+The monorepo structure was also chosen over something closer to microservices, due to the small team size. Since the team consisted of 4 members, it made more sense to separate the project into different smaller "products". One for the code that would run on the edge devices, one for the backend server that would talk to the database, and one for the frontend web-app. Then, each part could be worked on independently of eachother.
 
 The frontend web-app was decided to be out-of-scope, as it was determined that the time it would take to get a good-looking, usable product would be better spent elsewhere. Instead, gen-ai was used to generate a vertical slice, to view and present the data collected by the hardware prototypes.
 

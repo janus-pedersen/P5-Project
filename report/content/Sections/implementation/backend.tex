@@ -10,10 +10,13 @@
 This section will go into details regarding the actual implementation of the backend server. What libraries and packages were used, and how we went about deploying it to the cloud.
 
 \subsubsection{Monorepo}
-All of the coded related to this project lies in a monorepo, with both the code for the backend, edge device, and frontend. 
+All of the coded related to this project lies in a monorepo. The repository contains the source code for the backend server, the frontend client, as well as the edge device containers. That way, they are able to leverage references to each other to catch syntax and logical errors at build time instead of later on while testing the final product.
 
-- app / package structure
-- shared libraries
+The repository also contained a shared package that was used by both the backend server and the edge device. It described the interface between the two, how each request from the edge device should be structured, and what data was expected. That allowed the two to be developed independently of each other, as long as they both conformed to the shared 'contract'. It was defined using a library called Zod, which specializes in data validation. This allowed each definition to define strict limits and restrictions, such as regular expressions for strings, min. and max. values for numbers and other more detailed requirements. 
+
+As an example, see the definition for a \acrshort{gps} location that was defined relatively early on (see \autoref{code-block:packages/contract/src/packets.ts:10-19}). It describes both the coordinates, but also additional optional metadata that some \acrshort{gps} modules might implement. Each parameter has been realistic limits, such that invalid data will be disregarded. 
+
+\insertcodeblock{../code/packages/contract/src/packets.ts}{10}{19}{\acrshort{gps} data model}
 
 \subsubsection{Cloud} % Web Framework?
 As mentioned earlier in the design section (see \autoref{sec:conciderations}), Cloudflare Workers were chosen as the primary cloud compute, and web server for the backend. This allowed the implementation to be more focused on the actual code and logic rather than infrastructure and systems design.
@@ -25,8 +28,16 @@ The primary framework used to implement the web-server is Hono (ref), it's built
 An examples of this is making sure that a request to upload data from the edge-device is coming from an authenticated device, and not a third part trying to emulate a device. This runs through a reusable middleware function, that verifies the provided \acrshort{mtls} information, and handles any cases in which it isn't valid. That way, the final endpoint only has to handle the happy-path, if the certificate is valid.
 
 \subsubsection{Database}
-- Cloudflare D1
-- Drizzle ORM
+Due to the nature of the data that was to be stored, non-\acrshort{sql} databases were out of the picture. A strict data-model was already defined, so there was no need for dynamic data. Furthermore, the ability to relate edge devices with the tags that they detected, and those to the tools they related to was a much more relevant ability to have.
+
+The choice was then, what database provider and database language to use. There was a discussion about what solution would fit our use-case the best, wether it be self hosting a database somewhere, or hosting via a cloud provider. The conclusion was that self-hosting, while a great learning experience, was out of the scope of this project and would consume too much time that could be better spent elsewhere, as it's not a new or innovate thing to do. Instead, the discussion ended with choosing Cloudflare's D1 database, an SQLite style database, with a great integration with the Cloudflare Workers that were already being used. 
+
+In previous projects, raw SQL commands were used to interact with the database, both to configure the tables, but also for running queries and inserting rows. This ended up being tedious to maintain, and in some cases hard to understand as the queries grew bigger. This time however, due to the previous experience, a decision was made to add a layer between the database, and the beckend application. For this, Drizzle was chosen. It allows for the data-model to be defined in TypeScript, and to then be translated into their corresponding \acrshort{sql} commands. If a data-model was changed after the fact, it would also only generate the commands needed to update the table, instead of having to re-create it, which was the biggest pain point with the previous solution.
+
+Drizzle is also an \acrfull{orm}, so even running the queries becomes a lot easier. Instead of having to write out complicated \verb|JOIN|'s, you write out a query in a much more human readable way (see ...). 
+
+\textbf{EXAMPLE DRIZZLE QUERY}
+
 
 \subsubsection{CI/CD}
 To aid with faster iteration and deployment, a ci/cd pipeline was developed to automatically build and deploy a new version of the backend whenever new code was pushed to the repository. This was achieved with Github Actions, that together with the Wrangler CLI helped speed up development and testing dramatically. 
