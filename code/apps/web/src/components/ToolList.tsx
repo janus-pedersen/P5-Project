@@ -80,21 +80,19 @@ export function StatCard({ label, value, color, loading, active, onClick, quiet,
 }
 
 /**
- * The first cell of a row. Wider screens: icon and name. Phones: two lines, the name with the status on the first and
- * `meta` (if any) on the second; with `href` the whole cell is a link, to the map. `compact` shows the status as just
- * its icon, for lists grouped under a heading that already says it.
+ * The first cell of a row. Wider screens: icon and name. Phones: the name over `meta` (if any), with the status pill
+ * centred after them; with `href` the whole cell is a link, to the map. `compact` is for lists grouped under a heading
+ * that already says the status, so phones leave the pill out.
  */
 export function ToolNameCell({ tool, status, meta, href, compact }: { tool: Tool; status: ToolStatus; meta: string; href?: string | null; compact?: boolean }) {
     const title = [tool.description, tool.epc ? `RFID tag ${tool.epc}` : 'No RFID tag'].filter(Boolean).join('\n');
     const phone = <>
         <ToolIcon name={tool.name} description={tool.description} size={36} />
         <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-strong">{tool.name}</span>
-                <ToolStatusBadge status={status} compact={compact} />
-            </div>
+            <div className="truncate text-[15px] font-semibold text-strong">{tool.name}</div>
             {meta && <div className="mt-0.5 truncate text-xs text-dimmed">{meta}</div>}
         </div>
+        {!compact && <ToolStatusBadge status={status} />}
     </>;
     // On phones the padding is inside the link, so the whole cell is tappable.
     const phoneClass = 'hidden min-h-16 items-center gap-3 px-2.5 py-2.5 max-md:flex';
