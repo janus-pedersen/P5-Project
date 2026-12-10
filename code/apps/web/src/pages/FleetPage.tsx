@@ -124,12 +124,9 @@ function VanCard({ device, now, count, countsLoading }: { device: Device; now: n
     )}>
         <div className="flex items-center gap-3">
             <IconBox variant="light" tone="gray" size={36}><Truck size={20} /></IconBox>
-            <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                <h2 className="min-w-0 truncate text-base font-semibold leading-tight text-strong" title={device.id}>
-                    <a href={routeHref({ page: 'van', vanId: device.id })} data-card-link className="no-underline outline-none after:absolute after:inset-0 after:rounded-[inherit]">{device.id}</a>
-                </h2>
-                <HealthMark device={device} now={now} focusable className="relative z-10" />
-            </div>
+            <h2 className="min-w-0 flex-1 truncate text-base font-semibold leading-tight text-strong" title={device.id}>
+                <a href={routeHref({ page: 'van', vanId: device.id })} data-card-link className="no-underline outline-none after:absolute after:inset-0 after:rounded-[inherit]">{device.id}</a>
+            </h2>
             {last && <Tooltip label="Show on map">
                 <a href={routeHref({ page: 'map', focus: { kind: 'vehicle', id: device.id } })} aria-label={`Show ${device.id} on map`}
                     className="relative z-10 -mr-1 -mt-1 inline-flex size-8 shrink-0 items-center justify-center self-start rounded-md border border-line bg-surface text-fg hover:bg-hover">
@@ -152,7 +149,8 @@ function VanCard({ device, now, count, countsLoading }: { device: Device; now: n
         </div>
 
         <div className="mt-auto flex items-center justify-between gap-2 text-xs text-dimmed">
-            <span className="min-w-0"><Whereabouts device={device} now={now} /></span>
+            {/* Health sits down here, not beside the name, so the name has the whole top row. */}
+            <span className="flex min-w-0 items-center gap-1.5"><HealthMark device={device} now={now} focusable className="relative z-10" /><Whereabouts device={device} now={now} /></span>
             <span aria-hidden className="flex shrink-0 items-center gap-0.5 font-medium transition-colors group-hover:text-fg">Inventory <ChevronRight size={14} /></span>
         </div>
     </Card>;

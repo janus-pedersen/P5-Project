@@ -12,7 +12,8 @@ import { navigate, routeHref } from '../router';
 // The pieces the Company tools page and a van's page share, so both lists look and read the same.
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+// "aarhus-van · taken out", or "Taken out" when there is no van in front: van names keep their own case.
+const afterVan = (van: string, text: string) => van ? `${van} · ${text}` : text.charAt(0).toUpperCase() + text.slice(1);
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 interface SearchRowProps {
@@ -150,15 +151,15 @@ export function WhereNow({ status, home, now }: { status: ToolStatus; home?: str
  */
 export function whereNowText(status: ToolStatus, home: string | null | undefined, now: number, here = false): string {
     const at = status.last ? shortWhen(status.last.timestamp, now) : '';
-    const homeVan = here ? '' : `${home ?? 'No van'} · `;
+    const homeVan = here ? '' : home ?? 'No van';
     switch (status.kind) {
         case 'inPlace': return here ? `In the van · ${at}` : `${status.vanId} · ${at}`;
         case 'wrongVan': return here || !home ? `In ${status.vanId} · ${at}` : `In ${status.vanId} · belongs in ${home}`;
         case 'inVan': return `In ${status.vanId} · ${at}`;
-        case 'lost': return capitalize(`${here && status.vanId === home ? '' : `${status.vanId} · `}taken out ${status.last ? lowerFirst(relativeWhen(status.last.timestamp, now)) : ''}`.trim());
-        case 'neverSeen': return capitalize(`${homeVan}not seen by any van yet`);
-        case 'noTag': return capitalize(`${homeVan}can’t be tracked without a tag`);
-        case 'unknown': return capitalize(`${homeVan}couldn’t load its readings`);
+        case 'lost': return afterVan(here && status.vanId === home ? '' : status.vanId ?? '', `taken out ${status.last ? lowerFirst(relativeWhen(status.last.timestamp, now)) : ''}`.trim());
+        case 'neverSeen': return afterVan(homeVan, 'not seen by any van yet');
+        case 'noTag': return afterVan(homeVan, 'can’t be tracked without a tag');
+        case 'unknown': return afterVan(homeVan, 'couldn’t load its readings');
     }
 }
 
