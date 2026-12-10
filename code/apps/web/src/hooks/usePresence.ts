@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { useReducedMotion } from './useMediaQuery';
 
-/** How long things on the map take to appear or disappear, in milliseconds. */
-export const APPEAR_MS = 280;
+/** How long things on the map take to appear or disappear, in milliseconds: 0 when the system asks for less motion. */
+export const useAppearMs = () => useReducedMotion() ? 0 : 280;
 
 export interface Presence<T> {
     id: string;

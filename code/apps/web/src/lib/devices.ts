@@ -3,7 +3,7 @@ import type { MatchedRoute } from './mapMatching';
 import { api, decodePayload } from './api';
 
 export interface GpsPoint { position: [number, number]; timestamp: number; heading?: number; accuracy?: number; speed?: number }
-export type DeviceStatus = ReturnType<typeof DeviceStatusPacketSchema.parse>;
+type DeviceStatus = ReturnType<typeof DeviceStatusPacketSchema.parse>;
 /** What the server knows about a device besides its GPS history. */
 export interface DeviceInfo { id: string; lastSeen?: number; status?: DeviceStatus }
 export interface Device extends DeviceInfo { points: GpsPoint[]; matched?: MatchedRoute; matching?: boolean; matchError?: string }
@@ -30,7 +30,7 @@ export async function fetchDevice(id: string, signal?: AbortSignal): Promise<Dev
     const rows = await response.json();
     const points: GpsPoint[] = [];
     for (const row of rows) {
-        if (!row || typeof row !== 'object' || row.type !== 'GPS_UPDATE') continue;
+        if (row.type !== 'GPS_UPDATE') continue;
         const parsed = GpsUpdatePacketSchema.safeParse(decodePayload(row.payload));
         if (!parsed.success) continue;
         const { coordinates, timestamp, heading, accuracy, speed } = parsed.data;

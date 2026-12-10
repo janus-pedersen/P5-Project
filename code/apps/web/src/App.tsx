@@ -102,7 +102,7 @@ export function App() {
 
 function Brand() {
     return <div className="flex items-center gap-2.5">
-        <IconBox size={30} className="rounded-lg"><Radio size={17} /></IconBox>
+        <IconBox size={30}><Radio size={17} /></IconBox>
         <span className="font-bold text-strong">RFID Fleet</span>
     </div>;
 }

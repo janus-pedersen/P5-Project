@@ -3,7 +3,7 @@ import { useMap } from 'react-map-gl/maplibre';
 import { spreadOffsets, type ScreenPoint } from '../../lib/markerSpread';
 
 /** Things the markers should not cover, such as vans, and the size of a marker standing up from its point (anchored at the bottom). */
-export interface Avoid { positions: [number, number][]; width: number; height: number }
+interface Avoid { positions: [number, number][]; width: number; height: number }
 
 /**
  * Moves aside any marker that would stand on top of something to avoid: a pin drawn where a tool left a van usually

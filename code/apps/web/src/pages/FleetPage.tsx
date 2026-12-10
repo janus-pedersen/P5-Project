@@ -1,10 +1,13 @@
 import { useState, type CSSProperties } from 'react';
 import { ChevronRight, MapPin, Search, Truck } from 'lucide-react';
+import { LoadError } from '../components/LoadError';
 import { Page } from '../components/Page';
-import { HealthMark, useNow, vanMotion } from '../components/fleet/vanInfo';
-import { Alert, Badge, Button, Card, CloseButton, cn, EmptyState, IconBox, Progress, Skeleton, TextField, toneColor, toneSoftColor, Tooltip, type Tone } from '../components/ui';
+import { SearchField } from '../components/SearchField';
+import { HealthMark, vanMotion } from '../components/fleet/vanInfo';
+import { Alert, Badge, Button, Card, cn, EmptyState, IconBox, Progress, Skeleton, toneColor, toneSoftColor, Tooltip, type Tone } from '../components/ui';
 import { useFleetData } from '../data/FleetData';
 import { usePhone } from '../hooks/useMediaQuery';
+import { useNow } from '../hooks/useNow';
 import { deviceHealth } from '../lib/deviceHealth';
 import type { Device } from '../lib/devices';
 import { fullWhen, shortWhen } from '../lib/format';
@@ -48,17 +51,10 @@ export function FleetPage() {
     const clear = () => { setQuery(''); setFilter(null); };
 
     return <Page title="Fleet" subtitle="Every van, whether its tools are on board, and where it is." hideSubtitleOnPhone>
-        {fleet.error && <Alert tone="red" title="Could not load the vans">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <span className="min-w-0">{fleet.error}</span>
-                <Button size="xs" variant="outline" className="text-red-text" onClick={() => void fleet.refresh()} loading={fleet.loading}>Try again</Button>
-            </div>
-        </Alert>}
+        {fleet.error && <LoadError title="Could not load the vans" message={fleet.error} loading={fleet.loading} onRetry={() => void fleet.refresh()} />}
         {catalog.error && <Alert tone="yellow">Tool counts may be off: {catalog.error}</Alert>}
         {fleet.devices.length > 0 && <div className="flex flex-col gap-3">
-            <TextField className="max-w-[420px] max-md:max-w-none" aria-label="Search vans" placeholder="Search vans" leftSection={<Search size={16} />}
-                value={query} onChange={event => setQuery(event.currentTarget.value)}
-                rightSection={query && <CloseButton size="sm" aria-label="Clear search" onClick={() => setQuery('')} />} />
+            <SearchField label="Search vans" placeholder="Search vans" value={query} onChange={setQuery} />
             <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
                 <FilterChip label="All vans" count={fleet.devices.length} active={!filter} onClick={() => setFilter(null)} />
                 {FILTERS.map(({ key, label, tone }) => <FilterChip key={key} label={label} tone={tone} active={filter === key} onClick={() => toggle(key)}
@@ -127,7 +123,7 @@ function VanCard({ device, now, count, countsLoading }: { device: Device; now: n
         'hover:border-primary/50 hover:shadow-sm has-[[data-card-link]:focus-visible]:outline-2 has-[[data-card-link]:focus-visible]:outline-offset-2 has-[[data-card-link]:focus-visible]:outline-primary'
     )}>
         <div className="flex items-center gap-3">
-            <IconBox variant="light" tone="gray" size={36} className="rounded-lg"><Truck size={20} /></IconBox>
+            <IconBox variant="light" tone="gray" size={36}><Truck size={20} /></IconBox>
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
                 <h2 className="min-w-0 truncate text-base font-semibold leading-tight text-strong" title={device.id}>
                     <a href={routeHref({ page: 'van', vanId: device.id })} data-card-link className="no-underline outline-none after:absolute after:inset-0 after:rounded-[inherit]">{device.id}</a>
@@ -151,8 +147,7 @@ function VanCard({ device, now, count, countsLoading }: { device: Device; now: n
                             {missing > 0 && missingBadge(missing)}
                         </div>
                         {/* Neutral on purpose: the badge already says something is missing, the bar just shows how full the van is. */}
-                        <Progress value={(count.onBoard / count.expected) * 100} tone="green" className="bg-gray-soft"
-                            aria-label={`${count.onBoard} of ${count.expected} tools on board`} />
+                        <Progress value={(count.onBoard / count.expected) * 100} aria-label={`${count.onBoard} of ${count.expected} tools on board`} />
                     </>}
         </div>
 
@@ -169,7 +164,7 @@ function VanRow({ device, now, count, countsLoading }: { device: Device; now: nu
     const tools = countsLoading ? 'Counting tools…' : count?.expected ? `${count.onBoard} of ${count.expected} on board` : 'No tools listed';
     return <li>
         <a href={routeHref({ page: 'van', vanId: device.id })} className="flex min-h-[72px] items-center gap-3 px-3 py-2.5 no-underline active:bg-hover">
-            <IconBox variant="light" tone="gray" size={40} className="rounded-lg"><Truck size={20} /></IconBox>
+            <IconBox variant="light" tone="gray" size={40}><Truck size={20} /></IconBox>
             <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-1.5">
                     <span className="min-w-0 truncate text-sm font-semibold text-strong">{device.id}</span>

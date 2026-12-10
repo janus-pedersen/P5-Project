@@ -17,7 +17,7 @@ interface Props {
 
 /** A small dark label that appears when the pointer rests on, or keyboard focus reaches, its child. */
 export function Tooltip({ label, children, side = 'top', disabled, delay = 150, className }: Props) {
-    if (disabled || label === null || label === undefined || label === '') return children;
+    if (disabled || !label) return children;
     return <Base.Root>
         <Base.Trigger render={children} delay={delay} />
         <Base.Portal>

@@ -1,17 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { TriangleAlert } from 'lucide-react';
-import { RFIDTagDataSchema } from '@rfidtool/contract';
 import { shortWhen } from '../../lib/format';
 import { createTool, fetchTags, registerTag, setToolVan, type Tag, type Tool } from '../../lib/tools';
+import { checkTagCode, useSaving } from '../tags/tagHelpers';
 import { ToolIcon } from '../ToolIcon';
-import { Alert, Button, LinkButton, Modal, SegmentedControl, Select, TextArea, TextField } from '../ui';
+import { Alert, Button, LinkButton, Modal, ModalActions, SegmentedControl, Select, TextArea, TextField } from '../ui';
 
 interface Props { opened: boolean; onClose: () => void; vanId: string; tools: Tool[]; onChanged: () => Promise<void> }
 type Mode = 'existing' | 'new';
 
 const byName = (a: Tool, b: Tool) => a.name.localeCompare(b.name, undefined, { numeric: true });
-const message = (e: unknown, fallback: string) => e instanceof Error ? e.message : fallback;
-const tagTime = (tag: Tag) => Date.parse(String(tag.createdAt)) || 0;
+const tagTime = (tag: Tag) => Date.parse(tag.createdAt);
 
 /** Put a tool on this van's list: one the company already has, or a new one with its tag. */
 export function AddToolModal({ opened, onClose, vanId, tools, onChanged }: Props) {
@@ -24,8 +23,7 @@ export function AddToolModal({ opened, onClose, vanId, tools, onChanged }: Props
     const [typedTag, setTypedTag] = useState('');
     const [tags, setTags] = useState<Tag[] | null>(null);
     const [tagsError, setTagsError] = useState('');
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState('');
+    const { saving, error, setError, run } = useSaving();
 
     // Load the tags each time the form opens, as a van may have read a new one since.
     useEffect(() => {
@@ -33,7 +31,7 @@ export function AddToolModal({ opened, onClose, vanId, tools, onChanged }: Props
         const request = new AbortController();
         fetchTags(request.signal)
             .then(list => { setTags(list); setTagsError(''); })
-            .catch(e => { if (!request.signal.aborted) { setTags([]); setTagsError(message(e, 'Could not load the tags.')); } });
+            .catch(e => { if (!request.signal.aborted) { setTags([]); setTagsError(e instanceof Error ? e.message : 'Could not load the tags.'); } });
         return () => request.abort();
     }, [opened, mode]);
 
@@ -58,27 +56,25 @@ export function AddToolModal({ opened, onClose, vanId, tools, onChanged }: Props
         setError('');
         if (mode === 'existing') {
             if (!toolId) { setError('Choose a tool.'); return; }
-            setSaving(true);
-            try { await setToolVan(toolId, vanId); await onChanged(); setSaving(false); close(); }
-            catch (e) { setError(message(e, 'Could not add the tool.')); setSaving(false); }
+            if (await run(async () => { await setToolVan(toolId, vanId); await onChanged(); })) close();
             return;
         }
         if (!name.trim()) { setError('Give the tool a name.'); return; }
-        let epc: string | null = null;
+        let epc = typeTag ? null : pickedTag;
+        // A typed tag is optional, so an empty box is fine.
         if (typeTag && typedTag.trim()) {
-            const result = RFIDTagDataSchema.shape.epc.safeParse(typedTag.replace(/\s+/g, ''));
-            if (!result.success) { setError('That tag code doesn’t look right. It uses only the digits 0–9 and the letters A–F, in blocks of four.'); return; }
-            epc = result.data;
-        } else if (!typeTag) epc = pickedTag;
+            const result = checkTagCode(typedTag);
+            if (result.error !== undefined) { setError(result.error); return; }
+            epc = result.code;
+        }
         const owner = epc && (usedTags.get(epc) ?? tags?.find(tag => tag.epc === epc)?.tool);
         if (owner) { setError(`That tag is already on “${owner.name}”.`); return; }
-        setSaving(true);
-        try {
+        const done = await run(async () => {
             if (epc && typeTag) await registerTag(epc);
             await createTool(name.trim(), description.trim(), epc, vanId);
             await onChanged();
-            setSaving(false); close();
-        } catch (e) { setError(message(e, 'Could not create the tool.')); setSaving(false); }
+        });
+        if (done) close();
     }
 
     const option = (tool: Tool) => ({ value: tool.id, label: tool.name });
@@ -101,7 +97,7 @@ export function AddToolModal({ opened, onClose, vanId, tools, onChanged }: Props
                 {chosen?.deviceCn && <p className="text-sm text-dimmed">It will move off {chosen.deviceCn}’s list and onto this van’s.</p>}
             </> : <>
                 <TextField label="Name" placeholder="Hammer drill" required data-autofocus value={name} onChange={event => setName(event.currentTarget.value)} />
-                <TextArea label="Description" placeholder="Optional, such as the brand or model" minRows={2} value={description} onChange={event => setDescription(event.currentTarget.value)} />
+                <TextArea label="Description" placeholder="Optional, such as the brand or model" value={description} onChange={event => setDescription(event.currentTarget.value)} />
                 <div>
                     {typeTag
                         ? <TextField label="Tag" description="The code printed on the RFID tag stuck on the tool." placeholder="E200 3412 0123 4567"
@@ -111,7 +107,7 @@ export function AddToolModal({ opened, onClose, vanId, tools, onChanged }: Props
                             options={freeTags.map(tag => ({ value: tag.epc, label: tag.epc }))}
                             renderOption={item => {
                                 const tag = freeTags.find(candidate => candidate.epc === item.value);
-                                return <div><div className="font-mono text-sm">{item.label}</div>{tag && tagTime(tag) > 0 && <div className="text-xs text-dimmed">First read {shortWhen(tagTime(tag))}</div>}</div>;
+                                return <div><div className="font-mono text-sm">{item.label}</div>{tag && <div className="text-xs text-dimmed">First read {shortWhen(tagTime(tag))}</div>}</div>;
                             }} />}
                     {typeTag
                         ? freeTags.length > 0 && <LinkButton className="mt-1.5 block text-sm" onClick={() => setTyping(false)}>Choose from unused tags instead</LinkButton>
@@ -125,11 +121,10 @@ export function AddToolModal({ opened, onClose, vanId, tools, onChanged }: Props
             </>}
 
             {error && <Alert tone="red" role="alert">{error}</Alert>}
-            {/* On phones the dialog is a bottom sheet, and the two buttons share its width. */}
-            <div className="flex justify-end gap-2.5 max-md:*:flex-1">
+            <ModalActions>
                 <Button variant="outline" onClick={close} disabled={saving}>Cancel</Button>
                 <Button type="submit" loading={saving} disabled={mode === 'existing' && !toolId}>{mode === 'existing' ? 'Add to this van' : 'Create tool'}</Button>
-            </div>
+            </ModalActions>
         </form>
     </Modal>;
 }

@@ -6,7 +6,7 @@ import { devicePositionAtTime } from './routePlayback';
 
 type ToolResponse = InferResponseType<typeof api.tool.$get, 200>;
 export type Tool = ToolResponse[number];
-export interface ToolEvent { id: string; deviceId: string; timestamp: number; kind: 'ADDED' | 'REMOVED' | 'SEEN'; position?: [number, number]; fixTime?: number; accuracy?: number }
+export interface ToolEvent { id: string; deviceId: string; timestamp: number; kind: 'ADDED' | 'REMOVED' | 'SEEN'; position?: [number, number]; accuracy?: number }
 const legacyTagEventSchema = RFIDTagEventPacketSchema.omit({ gps: true });
 
 export async function fetchTools(signal?: AbortSignal): Promise<Tool[]> {
@@ -29,6 +29,12 @@ export async function createTool(name: string, description: string, epc: string 
 export async function setToolVan(toolId: string, deviceCn: string | null): Promise<void> {
     const response = await api.tool.van.$put({ json: { toolId, deviceCn } });
     if (!response.ok) throw new Error(`Could not update the van's tool list (HTTP ${response.status}).`);
+}
+
+/** Put a registered tag on a tool that has no tag yet. */
+export async function linkTag(toolId: string, epc: string): Promise<void> {
+    const response = await api.tool.link.$put({ json: { toolId, epc } });
+    if (!response.ok) throw new Error(`Could not put the tag on the tool (HTTP ${response.status}).`);
 }
 
 type TagResponse = InferResponseType<typeof api.tool.tag.$get, 200>;
@@ -54,12 +60,6 @@ export async function updateTool(id: string, changes: { name?: string; descripti
     if (!response.ok) throw new Error(`Could not save the tool (HTTP ${response.status}).`);
 }
 
-/** Delete a tool; its tag stays registered. */
-export async function deleteTool(id: string): Promise<void> {
-    const response = await api.tool[':id'].$delete({ param: { id } });
-    if (!response.ok) throw new Error(`Could not delete the tool (HTTP ${response.status}).`);
-}
-
 export async function fetchToolEvents(tool: Tool, signal?: AbortSignal): Promise<ToolEvent[]> {
     if (!tool.epc) return [];
     const response = await api.tool.packets.$get({ query: { toolId: tool.id } }, { init: { signal } });
@@ -72,7 +72,7 @@ export async function fetchToolEvents(tool: Tool, signal?: AbortSignal): Promise
         if (event.success && event.data.tag.epc === tool.epc) {
             const gps = event.data.gps;
             events.push({ id: row.id, deviceId: row.deviceCn, timestamp: Date.parse(event.data.timestamp), kind: event.data.event,
-                position: [gps.coordinates.longitude, gps.coordinates.latitude], fixTime: Date.parse(gps.timestamp), accuracy: gps.accuracy });
+                position: [gps.coordinates.longitude, gps.coordinates.latitude], accuracy: gps.accuracy });
             continue;
         }
         // Older tag events may predate the required GPS fix in the contract.
@@ -90,7 +90,7 @@ export async function fetchToolEvents(tool: Tool, signal?: AbortSignal): Promise
 }
 
 /** Latest reports by device are evidence, not proof of current presence. */
-export function toolReports(events: ToolEvent[], time: number): ToolEvent[] {
+function toolReports(events: ToolEvent[], time: number): ToolEvent[] {
     const byDevice = new Map<string, ToolEvent>();
     for (const event of events) if (event.timestamp <= time && !byDevice.has(event.deviceId)) byDevice.set(event.deviceId, event);
     return [...byDevice.values()];

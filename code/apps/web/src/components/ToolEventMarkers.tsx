@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { useReducedMotion } from '../hooks/useMediaQuery';
-import { APPEAR_MS, usePresence } from '../hooks/usePresence';
+import { useAppearMs, usePresence } from '../hooks/usePresence';
 import { Marker } from 'react-map-gl/maplibre';
 import { ImageOff } from 'lucide-react';
 import { accuracyCircle } from '../lib/accuracyCircle';
@@ -18,10 +17,10 @@ export function ToolEventMarkers({ events, time, toolName }: Props) {
     const [focusedEvent, setFocusedEvent] = useState<string | null>(null);
     const visible = events.flatMap(event => event.position && event.timestamp <= time ? [{ ...event, position: event.position }] : []);
     // Dots pop in as the timeline reaches them and fade out when it moves back past them.
-    const shown = usePresence(visible, event => event.id, useReducedMotion() ? 0 : APPEAR_MS);
+    const shown = usePresence(visible, event => event.id, useAppearMs());
     const offsets = useSpreadOffsets(shown.map(({ item }) => item.position));
     const accuracy = visible.flatMap(event => {
-        if (!event.position || event.accuracy == null || ![hoveredEvent, focusedEvent, openEvent].includes(event.id)) return [];
+        if (event.accuracy == null || ![hoveredEvent, focusedEvent, openEvent].includes(event.id)) return [];
         // MapLibre paints with plain colours, not CSS variables: the red and green of theme.css.
         const feature = accuracyCircle(event.position, event.accuracy, event.kind === 'REMOVED' ? '#e03131' : '#2c974f');
         return feature ? [feature] : [];

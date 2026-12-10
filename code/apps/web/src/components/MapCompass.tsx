@@ -3,7 +3,7 @@ import type { MapRef } from 'react-map-gl/maplibre';
 import { useReducedMotion } from '../hooks/useMediaQuery';
 import { IconButton, Tooltip } from './ui';
 
-interface Props { map: RefObject<MapRef | null>; mapReady: boolean; tooltipPosition: 'top' | 'bottom' | 'left' | 'right' }
+interface Props { map: RefObject<MapRef | null>; mapReady: boolean; tooltipPosition: 'top' | 'left' }
 
 /** A needle whose red tip always points north; clicking it turns the map back so north is up, keeping the tilt. */
 export function MapCompass({ map, mapReady, tooltipPosition }: Props) {

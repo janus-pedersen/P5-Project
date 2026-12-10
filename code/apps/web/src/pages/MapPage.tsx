@@ -14,39 +14,19 @@ import { MissingToolsCard, MissingToolsPanel } from '../components/map/MissingTo
 import { lostTools, type LostTool } from '../components/map/lostTools';
 import { useFleetData } from '../data/FleetData';
 import { useColorScheme } from '../hooks/useMediaQuery';
+import { useNow } from '../hooks/useNow';
 import { useTimelinePlayback } from '../hooks/useTimelinePlayback';
 import type { Device } from '../lib/devices';
 import { boundsForPositions } from '../lib/mapBounds';
 import { devicePositionAtTime } from '../lib/routePlayback';
+import { readStored, store } from '../lib/storage';
 import { DAY_MS, deviceSince, eventsSince, type TimeRange } from '../lib/timeRange';
 import { toolMapPosition, type Tool, type ToolEvent } from '../lib/tools';
 import { toolStatus } from '../lib/toolStatus';
 import { navigate, type MapFocus } from '../router';
 
 const AERIAL_KEY = 'map-aerial';
-function readStoredAerial() {
-    try { return localStorage.getItem(AERIAL_KEY) === '1'; } catch { return false; }
-}
-function storeAerial(on: boolean) {
-    try { localStorage.setItem(AERIAL_KEY, on ? '1' : '0'); } catch { /* Private windows can block storage; the toggle still works. */ }
-}
 const RANGE_KEY = 'timeline-range';
-function readStoredRange(): TimeRange {
-    try { return localStorage.getItem(RANGE_KEY) === 'all' ? 'all' : 'day'; } catch { return 'day'; }
-}
-function storeRange(range: TimeRange) {
-    try { localStorage.setItem(RANGE_KEY, range); } catch { /* The switch still works for this visit. */ }
-}
-
-/** The current time, moved on once a minute so the last-24-hours window slides without re-rendering every second. */
-function useMinuteClock() {
-    const [now, setNow] = useState(() => Date.now());
-    useEffect(() => {
-        const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-        return () => window.clearInterval(timer);
-    }, []);
-    return now;
-}
 
 /** How far the map tilts in 3D. */
 const TILT = 60;
@@ -89,9 +69,10 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     const [is3D, setIs3D] = useState(false);
     // What you last picked with the 2D/3D switch, if anything. Picking 2D keeps the map flat when it flies somewhere too.
     const pickedView = useRef<'2d' | '3d' | null>(null);
-    const [aerial, setAerial] = useState(readStoredAerial);
-    const [range, setRange] = useState<TimeRange>(readStoredRange);
-    const now = useMinuteClock();
+    const [aerial, setAerial] = useState(() => readStored(AERIAL_KEY) === '1');
+    const [range, setRange] = useState<TimeRange>(() => readStored(RANGE_KEY) === 'all' ? 'all' : 'day');
+    // Moved on once a minute, so the last-24-hours window slides without re-rendering every second.
+    const now = useNow(60_000);
     const rangeStart = range === 'day' ? now - DAY_MS : -Infinity;
     // What the routes and timeline show: everything, or only the last 24 hours. Missing tools stay missing either way.
     const mapDevices = useMemo(() => range === 'all' ? devices : devices.map(device => deviceSince(device, rangeStart)), [devices, range, rangeStart]);
@@ -105,7 +86,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     }, [playback, time, rangeStart]);
     function changeRange(next: TimeRange) {
         setRange(next);
-        storeRange(next);
+        store(RANGE_KEY, next);
     }
 
     // A new focus in the address opens that van's card or that tool's callout.
@@ -237,7 +218,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
         onToggleAerial: () => {
             const next = !aerial;
             setAerial(next);
-            storeAerial(next);
+            store(AERIAL_KEY, next ? '1' : '0');
         },
         onRefresh: refreshAll,
         onToggleView: () => {

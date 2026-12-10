@@ -52,7 +52,7 @@ export function TimelineControl({ time, live, timestamps, playing, speed, range,
 
     const status = live
         ? <LivePill />
-        : <Button size="compact" variant="light" className="h-6 gap-1 px-2 text-xs max-md:text-sm" leftSection={<Radio size={14} />} onClick={onLive}>Back to live</Button>;
+        : <Button size="tiny" variant="light" className="max-md:text-sm" leftSection={<Radio size={14} />} onClick={onLive}>Back to live</Button>;
     const shownTime = <span className="min-w-0 truncate text-xs tabular-nums text-dimmed max-md:text-sm max-md:text-fg" title={fullWhen(time)}>
         {shortWhen(time)}{empty ? ' · Nothing in the last 24 hours' : ''}
     </span>;
@@ -73,7 +73,7 @@ export function TimelineControl({ time, live, timestamps, playing, speed, range,
         <div className="min-w-[90px] flex-1 px-1 @max-[520px]:order-3 @max-[520px]:basis-full @max-[520px]:px-2">
             <div className="relative">
                 {live && <div aria-hidden="true" className="live-stripes pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full" />}
-                <Slider aria-label="Recorded GPS timeline" getAriaValueText={() => live ? `Live, ${bubbleTime(time)}` : bubbleTime(time)} min={0} max={Math.max(1, available.length)} step={1}
+                <Slider aria-label="Recorded GPS timeline" getAriaValueText={() => live ? `Live, ${bubbleTime(time)}` : bubbleTime(time)} max={Math.max(1, available.length)}
                     value={live ? Math.max(1, available.length) : index} disabled={!available.length} classNames={live ? LIVE_SLIDER : undefined}
                     onChange={value => { if (value >= available.length) onLive(); else if (available[value] !== undefined) onSelect(available[value]); }}
                     label={value => value >= available.length ? 'Live' : bubbleTime(available[value])} />

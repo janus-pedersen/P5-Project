@@ -65,7 +65,7 @@ import BatteryCharger from '~icons/iconoven/battery-charger';
 import Toolbox from '~icons/iconoven/toolbox';
 import WrenchScrewdriver from '~icons/iconoven/wrench-screwdriver';
 import { toolKind, type ToolKind } from '../lib/toolKinds';
-import { IconBox, type Tone } from './ui';
+import { IconBox } from './ui';
 
 // Icons from IconOven (MIT), compiled into the bundle by unplugin-icons so nothing is fetched at runtime.
 const ICONS: Record<ToolKind, ComponentType<SVGProps<SVGSVGElement>>> = {
@@ -82,10 +82,8 @@ const ICONS: Record<ToolKind, ComponentType<SVGProps<SVGSVGElement>>> = {
     ladder: Ladder, flashlight: Flashlight, 'battery-charger': BatteryCharger, toolbox: Toolbox, 'wrench-screwdriver': WrenchScrewdriver
 };
 
-interface Props { name: string; description?: string | null; color?: Tone; size?: number }
-
-// Neutral grey by default: green is kept for "in its van" and the main buttons.
-export function ToolIcon({ name, description, color = 'gray', size = 40 }: Props) {
+// Neutral grey: green is kept for "in its van" and the main buttons.
+export function ToolIcon({ name, description, size }: { name: string; description?: string | null; size: number }) {
     const Icon = ICONS[toolKind(name, description)];
-    return <IconBox variant="light" tone={color} size={size} className="rounded-lg"><Icon width={Math.round(size * 0.6)} height={Math.round(size * 0.6)} /></IconBox>;
+    return <IconBox variant="light" tone="gray" size={size}><Icon width={Math.round(size * 0.6)} height={Math.round(size * 0.6)} /></IconBox>;
 }

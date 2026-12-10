@@ -1,15 +1,10 @@
 import type { ToolEvent } from './tools';
 
-export interface InventoryTool { id: string; deviceCn?: string | null }
+interface InventoryTool { id: string; deviceCn?: string | null }
 
-export type VanToolStatus = 'onBoard' | 'missing' | 'extra' | 'unknown';
+type VanToolStatus = 'onBoard' | 'missing' | 'extra' | 'unknown';
 
-export interface VanToolRow<T extends InventoryTool> {
-    tool: T;
-    status: VanToolStatus;
-    /** The latest report about the tool from any van at the selected time. */
-    last?: ToolEvent;
-}
+interface VanToolRow<T extends InventoryTool> { tool: T; status: VanToolStatus }
 
 /** The newest report about a tool at or before `time`, from any van. */
 export function latestReport(events: ToolEvent[], time: number): ToolEvent | undefined {
@@ -39,11 +34,9 @@ export function vanInventory<T extends InventoryTool>(vanId: string, tools: T[],
             if (belongs) rows.push({ tool, status: 'unknown' });
             continue;
         }
-        const history = events[tool.id] ?? [];
-        const last = latestReport(history, time);
-        const inside = isInVan(history, vanId, time);
-        if (belongs) rows.push({ tool, status: inside ? 'onBoard' : 'missing', last });
-        else if (inside) rows.push({ tool, status: 'extra', last });
+        const inside = isInVan(events[tool.id] ?? [], vanId, time);
+        if (belongs) rows.push({ tool, status: inside ? 'onBoard' : 'missing' });
+        else if (inside) rows.push({ tool, status: 'extra' });
     }
     return rows;
 }

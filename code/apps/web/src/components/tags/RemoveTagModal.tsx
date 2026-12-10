@@ -1,5 +1,5 @@
 import { deleteTag, type Tag } from '../../lib/tools';
-import { Alert, Button, Modal } from '../ui';
+import { Alert, Button, Modal, ModalActions } from '../ui';
 import { TagCode } from './TagCode';
 import { useSaving } from './tagHelpers';
 
@@ -26,11 +26,10 @@ export function RemoveTagModal({ opened, onClose, tag, onChanged }: Props) {
                     : 'This removes the tag. If a van reads it again it will show up as a new tag again.'}
             </p>
             {error && <Alert tone="red" role="alert">{error}</Alert>}
-            {/* Phones: full-width buttons stacked at the bottom of the sheet, the main one on top within thumb reach. */}
-            <div className="flex justify-end gap-2.5 max-md:flex-col-reverse max-md:*:w-full">
+            <ModalActions stacked>
                 <Button variant="outline" onClick={onClose} disabled={saving} data-autofocus>Cancel</Button>
                 <Button tone="red" onClick={() => void remove()} loading={saving}>{tag.tool ? 'Delete tool and tag' : 'Remove tag'}</Button>
-            </div>
+            </ModalActions>
         </div>
     </Modal>;
 }

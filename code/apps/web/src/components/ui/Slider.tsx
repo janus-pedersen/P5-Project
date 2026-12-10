@@ -5,24 +5,21 @@ import { cn } from './cn';
 interface Props {
     value: number;
     onChange: (value: number) => void;
-    min?: number;
-    max?: number;
-    step?: number;
+    max: number;
     disabled?: boolean;
     'aria-label': string;
     /** What a screen reader says for a value, such as a date. */
     getAriaValueText?: (value: number) => string;
     /** A bubble above the thumb while hovering or dragging. */
     label?: (value: number) => ReactNode;
-    className?: string;
     /** Extra classes for the parts, for example to hide the thumb. */
     classNames?: { track?: string; indicator?: string; thumb?: string };
 }
 
-/** A track with a draggable thumb for choosing one number. */
-export function Slider({ value, onChange, min = 0, max = 100, step = 1, disabled, 'aria-label': ariaLabel, getAriaValueText, label, className, classNames }: Props) {
-    return <Base.Root value={value} onValueChange={next => onChange(Array.isArray(next) ? next[0] : next)} min={min} max={max} step={step} disabled={disabled}
-        className={cn('w-full', disabled && 'opacity-50', className)}>
+/** A track with a draggable thumb for choosing a whole number from 0 to `max`. */
+export function Slider({ value, onChange, max, disabled, 'aria-label': ariaLabel, getAriaValueText, label, classNames }: Props) {
+    return <Base.Root value={value} onValueChange={next => onChange(Array.isArray(next) ? next[0] : next)} max={max} disabled={disabled}
+        className={cn('w-full', disabled && 'opacity-50')}>
         <Base.Control className="group/slider flex w-full touch-none select-none items-center py-2">
             <Base.Track className={cn('relative h-1 w-full rounded-full bg-hover', classNames?.track)}>
                 <Base.Indicator className={cn('rounded-full bg-primary', classNames?.indicator)} />

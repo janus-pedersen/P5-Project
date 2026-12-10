@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from 'react';
 import type { StyleSpecification } from 'maplibre-gl';
 import { BASE_STYLE_URL, enrichStyle } from '../lib/mapStyle';
+import { readStored, store } from '../lib/storage';
 
 // The base style is kept from the last visit, so the map can draw its first frame without waiting for OpenFreeMap.
 const CACHE_KEY = 'map-base-style';
 
 function readCached(): StyleSpecification | undefined {
     try {
-        const text = localStorage.getItem(CACHE_KEY);
+        const text = readStored(CACHE_KEY);
         const style = text ? JSON.parse(text) as StyleSpecification : undefined;
         return style?.version === 8 && Array.isArray(style.layers) ? style : undefined;
     } catch { return undefined; }
@@ -35,7 +36,7 @@ fetch(BASE_STYLE_URL)
     })
     .then(text => {
         const style = JSON.parse(text) as StyleSpecification;
-        try { localStorage.setItem(CACHE_KEY, text); } catch { /* Private windows can block storage; it just loads next time too. */ }
+        store(CACHE_KEY, text);
         if (base === undefined || base === 'failed') setBase(style);
     })
     .catch((error: unknown) => {

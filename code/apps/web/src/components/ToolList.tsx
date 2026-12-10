@@ -1,8 +1,9 @@
 import type { ComponentProps, CSSProperties, ReactNode } from 'react';
-import { MapPin, Tag } from 'lucide-react';
+import { MapPin, Search, Tag } from 'lucide-react';
+import { SearchField } from './SearchField';
 import { ToolIcon } from './ToolIcon';
 import { ToolStatusBadge } from './ToolStatusBadge';
-import { Alert, Button, Card, cn, IconButton, Skeleton, toneColor, toneSoftColor, Tooltip, type Tone } from './ui';
+import { Button, Card, cn, EmptyState, IconButton, LinkButton, Skeleton, toneColor, toneSoftColor, Tooltip, type Tone } from './ui';
 import { fullWhen, relativeWhen, shortWhen } from '../lib/format';
 import type { ToolStatus } from '../lib/toolStatus';
 import type { Tool } from '../lib/tools';
@@ -10,18 +11,34 @@ import { navigate, routeHref } from '../router';
 
 // The pieces the Company tools page and a van's page share, so both lists look and read the same.
 
-export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
-/** An error that stopped the list loading: the message on the left, "Try again" on the right. */
-export function LoadError({ title = 'Something went wrong', message, onRetry }: { title?: string; message: ReactNode; onRetry: () => void }) {
-    return <Alert tone="red" title={title}>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
-            <span className="min-w-0 flex-[1_1_12rem]">{message}</span>
-            <Button size="xs" variant="outline" className="text-red-text" onClick={onRetry}>Try again</Button>
-        </div>
-    </Alert>;
+interface SearchRowProps {
+    label: string; placeholder: string; query: string; onQuery: (query: string) => void;
+    /** How many rows are shown of how many, said only while searching or filtering. */
+    shown: number; total: number;
+    /** The chosen filter in words, such as "missing". */
+    filterName?: string; onClearFilter: () => void;
+}
+
+/** The search box above a tool table, and how many tools the search and filter leave. */
+export function ToolSearchRow({ label, placeholder, query, onQuery, shown, total, filterName, onClearFilter }: SearchRowProps) {
+    return <div className="flex flex-wrap items-center gap-3">
+        <SearchField className="flex-[1_1_260px]" label={label} placeholder={placeholder} value={query} onChange={onQuery} />
+        {(filterName || query.trim()) && <p className="text-sm text-dimmed">
+            Showing {shown} of {plural(total, 'tool')}{filterName && <> · {filterName} <LinkButton onClick={onClearFilter}>Show all</LinkButton></>}
+        </p>}
+    </div>;
+}
+
+/** Shown instead of the table when the search and filter leave nothing. */
+export function NoToolsMatch({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
+    return <EmptyState icon={<Search size={22} />} title="No tools match"
+        action={<Button variant="light" size="xs" onClick={onClear}>Clear search and filter</Button>}>
+        Try another search{filtered ? ' or show all tools' : ''}.
+    </EmptyState>;
 }
 
 /** The row of StatCards. A grid on wider screens (set the columns with `className`); on phones one row of chips that scrolls sideways. */
@@ -77,7 +94,7 @@ export function ToolNameCell({ tool, status, meta, href }: { tool: Tool; status:
         <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-strong">{tool.name}</span>
-                <ToolStatusBadge status={status} pill />
+                <ToolStatusBadge status={status} />
             </div>
             <div className="mt-0.5 truncate text-xs text-dimmed">{meta}</div>
         </div>
@@ -155,7 +172,7 @@ export function mapHref(tool: Tool, status: ToolStatus): string | null {
 export function ShowOnMap({ tool, status, className }: { tool: Tool; status: ToolStatus; className?: string }) {
     if (!mapHref(tool, status)) return null;
     return <Tooltip label={status.kind === 'lost' ? 'Show where it was taken out' : 'Show on map'}>
-        <IconButton tone="gray" className={className} aria-label={`Show ${tool.name} on the map`} onClick={() => navigate({ page: 'map', focus: { kind: 'tool', id: tool.id } })}><MapPin size={17} /></IconButton>
+        <IconButton className={className} aria-label={`Show ${tool.name} on the map`} onClick={() => navigate({ page: 'map', focus: { kind: 'tool', id: tool.id } })}><MapPin size={17} /></IconButton>
     </Tooltip>;
 }
 

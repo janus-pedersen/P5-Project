@@ -1,12 +1,17 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useReducedMotion } from '../../hooks/useMediaQuery';
 
-type Kind = 'fade' | 'fade-up' | 'slide-up';
-const HIDDEN: Record<Kind, CSSProperties> = { fade: { opacity: 0 }, 'fade-up': { opacity: 0, transform: 'translateY(8px)' }, 'slide-up': { opacity: 0, transform: 'translateY(100%)' } };
+type Kind = 'fade-up' | 'slide-up';
+const HIDDEN: Record<Kind, CSSProperties> = { 'fade-up': { opacity: 0, transform: 'translateY(8px)' }, 'slide-up': { opacity: 0, transform: 'translateY(100%)' } };
 
-interface Props { mounted: boolean; transition?: Kind; duration?: number; children: (style: CSSProperties) => ReactNode }
+interface Props { mounted: boolean; transition: Kind; duration: number; children: (style: CSSProperties) => ReactNode }
 
-/** Animates its child in when `mounted` turns true and out before removing it. Pass the style it gives to the child's root. */
-export function Transition({ mounted, transition = 'fade', duration = 160, children }: Props) {
+/**
+ * Animates its child in when `mounted` turns true and out before removing it, at once when the system asks for less
+ * motion. Pass the style it gives to the child's root.
+ */
+export function Transition({ mounted, transition, duration: wanted, children }: Props) {
+    const duration = useReducedMotion() ? 0 : wanted;
     const [state, setState] = useState<'out' | 'from' | 'in' | 'leaving'>(mounted ? 'in' : 'out');
     useEffect(() => {
         if (mounted) {

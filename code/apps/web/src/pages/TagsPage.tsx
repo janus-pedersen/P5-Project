@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Plus, Search, Tag as TagIcon } from 'lucide-react';
+import { LoadError } from '../components/LoadError';
 import { Page } from '../components/Page';
-import { Alert, Button, CloseButton, EmptyState, Spinner, TextField } from '../components/ui';
+import { SearchField } from '../components/SearchField';
+import { Button, EmptyState, Spinner } from '../components/ui';
 import { NameTagModal } from '../components/tags/NameTagModal';
 import { NewTagsSection } from '../components/tags/NewTagsSection';
 import { RegisterTagModal } from '../components/tags/RegisterTagModal';
@@ -39,21 +41,14 @@ export function TagsPage() {
 
     return <Page title="RFID tags" subtitle="Register new tags, say which tool each one is on, rename tools and remove old tags." hideSubtitleOnPhone
         actions={<Button leftSection={<Plus size={16} />} onClick={() => open({ kind: 'register' })}>Register tag</Button>}>
-        {error && <Alert tone="red" role="alert" title="Something went wrong">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <span className="min-w-0">{error}</span>
-                <Button size="xs" variant="outline" className="text-red-text" onClick={() => void refresh()} loading={loading}>Try again</Button>
-            </div>
-        </Alert>}
+        {error && <LoadError message={error} loading={loading} onRetry={() => void refresh()} />}
         {firstLoad && <div className="flex justify-center py-[60px] text-primary"><Spinner size={36} label="Loading tags" /></div>}
         {!firstLoad && !tags.length && !error && <EmptyState icon={<TagIcon size={24} />} title="No tags yet"
             action={<Button leftSection={<Plus size={16} />} onClick={() => open({ kind: 'register' })}>Register tag</Button>}>
             Register a tag to start tracking a tool. Tags a van's reader picks up also show up here by themselves.
         </EmptyState>}
         {!firstLoad && tags.length > 0 && <>
-            <TextField className="max-w-[420px] max-md:max-w-none" aria-label="Search tags" placeholder="Search by tag code or tool name" leftSection={<Search size={16} />} value={query}
-                onChange={event => setQuery(event.currentTarget.value)}
-                rightSection={query && <CloseButton size="sm" aria-label="Clear search" onClick={() => setQuery('')} />} />
+            <SearchField label="Search tags" placeholder="Search by tag code or tool name" value={query} onChange={setQuery} />
             {shownNew.length > 0 && <NewTagsSection tags={shownNew} onName={tag => open({ kind: 'name', tag })} onRemove={tag => open({ kind: 'remove', tag })} />}
             <section aria-labelledby="tags-named-title">
                 <div className="mb-2 flex items-baseline justify-between gap-2.5">

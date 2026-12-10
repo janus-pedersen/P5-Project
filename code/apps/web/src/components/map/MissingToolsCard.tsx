@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { ChevronDown, CircleCheck, Truck } from 'lucide-react';
 import { fullWhen, relativeWhen, shortWhen } from '../../lib/format';
+import { PHONE_QUERY } from '../../hooks/useMediaQuery';
 import { Badge, Card, cn, Spinner } from '../ui';
 import type { LostTool } from './lostTools';
 import { LostPin } from './LostToolMarkers';
 
 // Read once when the card first shows and on a click, so a plain function does; the same split as usePhone.
-const isPhone = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 47.99rem)').matches;
+const isPhone = () => window.matchMedia(PHONE_QUERY).matches;
 
 interface Props { tools: LostTool[]; loading: boolean; live: boolean; time: number; openId: string | null; onShow: (tool: LostTool) => void }
 

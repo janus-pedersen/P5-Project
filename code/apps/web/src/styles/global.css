@@ -53,7 +53,7 @@
     .van-glow { position: relative; width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--van-color) 55%, transparent) 0%, color-mix(in srgb, var(--van-color) 22%, transparent) 45%, transparent 70%); }
     .van-glow::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--van-color); opacity: 0; animation: van-pulse 2.6s ease-out infinite; }
 
-    /* Things on the map grow in when they appear and fade out when they go, instead of popping. Matches APPEAR_MS. */
+    /* Things on the map grow in when they appear and fade out when they go, instead of popping. Matches useAppearMs. */
     .map-appear { animation: map-appear 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
     .map-leave { animation: map-leave 280ms ease-in both; pointer-events: none; }
 

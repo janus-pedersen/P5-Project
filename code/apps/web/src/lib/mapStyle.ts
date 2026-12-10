@@ -11,7 +11,7 @@ export const BASE_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 export const TILE_PROTOCOL = 'fleet-tiles';
 
 // Worldwide aerial photos without a key. Aalborg has photos up to z17; deeper requests 404, so MapLibre stretches z17 instead.
-export const WORLD_AERIAL = {
+const WORLD_AERIAL = {
     tiles: ['https://tiles.versatiles.org/tiles/satellite-raster/{z}/{x}/{y}'],
     maxzoom: 17,
     attribution: '<a href="https://versatiles.org/sources/" target="_blank" rel="noreferrer">VersaTiles sources</a>'
@@ -29,7 +29,7 @@ export const DANISH_AERIAL = {
 // Image ids of our own POI badges, drawn at runtime by mapIcons.ts.
 export const POI_ICON = { fuel: 'poi-fuel', charging: 'poi-charging', merchant: 'poi-merchant', parking: 'poi-parking' } as const;
 
-export interface Palette {
+interface Palette {
     land: string; residential: string; water: string; waterLine: string; waterLabel: string; park: string; wood: string; industrial: string;
     building: string; buildingOutline: string; extrusion: string; extrusionTall: string;
     motorway: string; motorwayCasing: string; major: string; majorCasing: string; minor: string; minorCasing: string; path: string;
@@ -41,7 +41,7 @@ export interface Palette {
 // Light follows CARTO Voyager and Google Maps: warm off-white land, white streets, soft green and blue.
 // Dark follows Google's night style: blue-grey land with roads lighter than the ground, never pure black.
 // Both stay muted so the green van routes are the most colourful thing on the map.
-export const palettes: Record<'light' | 'dark', Palette> = {
+const palettes: Record<'light' | 'dark', Palette> = {
     light: {
         land: '#f5f3ee', residential: '#f1eee8', water: '#b9d6e3', waterLine: '#a9cbdb', waterLabel: '#5a87a0', park: '#d6e8cc', wood: '#cde2c1', industrial: '#ece8ef',
         building: '#e6e1d9', buildingOutline: '#d9d2c7', extrusion: '#e3ddd3', extrusionTall: '#e9e6e1',

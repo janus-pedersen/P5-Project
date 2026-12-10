@@ -7,9 +7,9 @@ import { cn, IconButton, Tooltip } from '../ui';
  * `copy="hover"` shows the button only while the pointer is on the surrounding `group/row` or focus is inside it (and
  * never on phones), so a list of codes isn't a column of copy icons.
  */
-export function TagCode({ code, copy = 'always', className }: { code: string; copy?: 'always' | 'hover'; className?: string }) {
-    const { copied, copy: copyText } = useClipboard(1500);
-    return <div className={cn('flex min-w-0 max-w-full items-center gap-1', className)}>
+export function TagCode({ code, copy = 'always' }: { code: string; copy?: 'always' | 'hover' }) {
+    const { copied, copy: copyText } = useClipboard();
+    return <div className="flex min-w-0 max-w-full items-center gap-1">
         <Tooltip label={code} delay={300} className="max-w-80">
             <span tabIndex={0} aria-label={`Tag code ${code}`} className="min-w-0 truncate rounded-xs font-mono text-sm">{code}</span>
         </Tooltip>

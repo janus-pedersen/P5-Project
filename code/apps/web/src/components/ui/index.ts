@@ -1,21 +1,21 @@
 // The app's building blocks. Pages use these plus Tailwind classes; see src/styles/theme.css for the colour names.
 export { Alert } from './Alert';
 export { Badge } from './Badge';
-export { Button, buttonClasses, CloseButton, IconButton, type ButtonProps } from './Button';
+export { Button, CloseButton, IconButton } from './Button';
 export { Card } from './Card';
 export { cn } from './cn';
 export { EmptyState } from './EmptyState';
 export { TextArea, TextField } from './Field';
 export { IconBox } from './IconBox';
 export { Menu, MenuItem, MenuLabel } from './Menu';
-export { Modal } from './Modal';
+export { Modal, ModalActions } from './Modal';
 export { Progress } from './Progress';
 export { SegmentedControl } from './SegmentedControl';
-export { Select, type SelectGroup, type SelectOption } from './Select';
+export { Select } from './Select';
 export { Skeleton } from './Skeleton';
 export { Slider } from './Slider';
 export { Spinner } from './Spinner';
 export { LinkButton, TextLink } from './TextLink';
-export { FILLED, SOFT, TEXT, toneColor, toneSoftColor, type Tone } from './tones';
+export { SOFT, toneColor, toneSoftColor, type Tone } from './tones';
 export { Tooltip, TooltipProvider } from './Tooltip';
 export { Transition } from './Transition';

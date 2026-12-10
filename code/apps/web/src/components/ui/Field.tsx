@@ -1,4 +1,4 @@
-import { useId, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 import { cn } from './cn';
 
 export interface FieldProps {
@@ -48,7 +48,7 @@ interface TextFieldProps extends FieldProps, Omit<ComponentProps<'input'>, 'clas
     inputClassName?: string;
 }
 
-/** A one-line text box with an optional label, help text and error (Mantine's TextInput). */
+/** A one-line text box with an optional label, help text and error. */
 export function TextField({ label, description, error, required, className, leftSection, rightSection, inputClassName, ...input }: TextFieldProps) {
     const ids = useFieldIds();
     return <FieldFrame label={label} description={description} error={error} required={required} className={className} ids={ids}>
@@ -67,13 +67,12 @@ interface TextAreaProps extends FieldProps, Omit<ComponentProps<'textarea'>, 'cl
     maxRows?: number;
 }
 
-/** A text box for several lines that grows as you type (Mantine's Textarea with autosize). */
-export function TextArea({ label, description, error, required, className, minRows = 2, maxRows = 8, style, ...input }: TextAreaProps) {
+/** A text box for several lines that grows as you type. */
+export function TextArea({ label, description, error, required, className, minRows = 2, maxRows = 8, ...input }: TextAreaProps) {
     const ids = useFieldIds();
     const line = 1.45;
-    const rows: CSSProperties = { minHeight: `calc(${minRows * line}em + 1rem + 2px)`, maxHeight: `calc(${maxRows * line}em + 1rem + 2px)`, lineHeight: line };
     return <FieldFrame label={label} description={description} error={error} required={required} className={className} ids={ids}>
         <textarea id={ids.input} required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy(ids, { description, error })} {...input}
-            style={{ ...rows, ...style }} className={cn(INPUT_BOX, 'block resize-none px-3 py-2 field-sizing-content')} />
+            style={{ minHeight: `calc(${minRows * line}em + 1rem + 2px)`, maxHeight: `calc(${maxRows * line}em + 1rem + 2px)`, lineHeight: line }} className={cn(INPUT_BOX, 'block resize-none px-3 py-2 field-sizing-content')} />
     </FieldFrame>;
 }

@@ -3,7 +3,7 @@ import { usePhone } from '../../hooks/useMediaQuery';
 import { fullWhen, relativeWhen } from '../../lib/format';
 import type { Tag, Tool } from '../../lib/tools';
 import { routeHref } from '../../router';
-import { useNow } from '../fleet/vanInfo';
+import { useNow } from '../../hooks/useNow';
 import { ToolIcon } from '../ToolIcon';
 import { Card, IconButton, Menu, MenuItem, Tooltip } from '../ui';
 import { TagCode } from './TagCode';
@@ -80,10 +80,9 @@ function PhoneRow({ tag, tool, onRename, onRemove }: Omit<RowProps, 'now'>) {
 
 /** "12 min ago", with when it was last read and registered in full in a tooltip. */
 function LastRead({ tag, now }: { tag: Tag; now: number }) {
-    const registered = Date.parse(tag.createdAt);
-    const lastRead = tag.lastReadAt ? Date.parse(tag.lastReadAt) : NaN;
-    const details = [Number.isFinite(lastRead) && `Last read ${fullWhen(lastRead)}`, Number.isFinite(registered) && `Registered ${fullWhen(registered)}`].filter(Boolean).join('\n');
-    const text = Number.isFinite(lastRead) ? relativeWhen(lastRead, now) : 'Never';
+    const lastRead = tag.lastReadAt ? Date.parse(tag.lastReadAt) : undefined;
+    const details = [lastRead !== undefined && `Last read ${fullWhen(lastRead)}`, `Registered ${fullWhen(Date.parse(tag.createdAt))}`].filter(Boolean).join('\n');
+    const text = lastRead !== undefined ? relativeWhen(lastRead, now) : 'Never';
     return <Tooltip label={details} className="whitespace-pre-line"><span>{text}</span></Tooltip>;
 }
 

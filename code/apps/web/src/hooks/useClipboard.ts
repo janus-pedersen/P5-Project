@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 
-/** Copies text to the clipboard; `copied` stays true for `timeout` ms afterwards so a button can say "Copied". */
-export function useClipboard(timeout = 1500) {
+/** Copies text to the clipboard; `copied` stays true for a moment afterwards so a button can say "Copied". */
+export function useClipboard() {
     const [copied, setCopied] = useState(false);
     useEffect(() => {
         if (!copied) return;
-        const timer = setTimeout(() => setCopied(false), timeout);
+        const timer = setTimeout(() => setCopied(false), 1500);
         return () => clearTimeout(timer);
-    }, [copied, timeout]);
+    }, [copied]);
     const copy = useCallback((text: string) => {
         void navigator.clipboard?.writeText(text).then(() => setCopied(true), () => setCopied(false));
     }, []);

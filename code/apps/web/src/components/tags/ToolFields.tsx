@@ -17,7 +17,7 @@ export function ToolFields({ values, onChange, vans, nameError, disabled, autoFo
     return <>
         <TextField label="Tool name" placeholder="Drill 3" required value={values.name} error={nameError} disabled={disabled} data-autofocus={autoFocusName || undefined}
             onChange={event => onChange({ ...values, name: event.currentTarget.value })} />
-        <TextArea label="Description" description="Optional, such as make, model or serial number." minRows={2} maxRows={5} value={values.description} disabled={disabled}
+        <TextArea label="Description" description="Optional, such as make, model or serial number." maxRows={5} value={values.description} disabled={disabled}
             onChange={event => onChange({ ...values, description: event.currentTarget.value })} />
         <Select label="Belongs in van" description="Optional. The van this tool should be kept in." placeholder={vans.length ? 'No van' : 'No vans found'}
             options={vans.map(van => ({ value: van, label: van }))} value={values.van} onChange={van => onChange({ ...values, van })} clearable

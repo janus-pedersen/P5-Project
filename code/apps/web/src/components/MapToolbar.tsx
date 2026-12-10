@@ -1,25 +1,42 @@
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { AlertCircle, Map as MapIcon, Minus, Plus, RefreshCw, Satellite } from 'lucide-react';
 import type { MapRef } from 'react-map-gl/maplibre';
 import { MapCompass } from './MapCompass';
-import { Card, cn, IconButton, SegmentedControl, Tooltip } from './ui';
+import { Card, IconButton, SegmentedControl, Tooltip, type Tone } from './ui';
 
 interface ViewProps { loading: boolean; error: string; is3D: boolean; aerial: boolean; onToggleAerial: () => void; onRefresh: () => void; onToggleView: () => void }
 interface ZoomProps { onZoomIn: () => void; onZoomOut: () => void; map: RefObject<MapRef | null>; mapReady: boolean }
 
+interface MapButtonProps {
+    label: string;
+    /** The tooltip, when it should say something else than `label`. */
+    tip?: string;
+    side?: 'top' | 'left';
+    tone?: Tone; loading?: boolean; pressed?: boolean;
+    onClick: () => void;
+    children: ReactNode;
+}
+
+/** A large icon button with its label in a tooltip. */
+function MapButton({ label, tip = label, side, tone, loading, pressed, onClick, children }: MapButtonProps) {
+    return <Tooltip label={tip} side={side} className="max-w-60">
+        <IconButton aria-label={label} aria-pressed={pressed} size="lg" tone={tone} loading={loading} onClick={onClick}>{children}</IconButton>
+    </Tooltip>;
+}
+
 /** All map buttons in one floating bar; used on phones, where there is no menu to hold the view settings. On a phone the
     buttons are 44px with no gaps, so all of them (even with the error button) fit a 360px wide screen. */
-export function MapToolbar({ loading, error, is3D, aerial, onToggleAerial, onRefresh, onZoomIn, onZoomOut, onToggleView, map, mapReady, className }: ViewProps & ZoomProps & { className?: string }) {
-    return <Card as="nav" aria-label="Map tools" className={cn('max-w-full overflow-x-auto p-1 shadow-md', className)}>
+export function MapToolbar({ loading, error, is3D, aerial, onToggleAerial, onRefresh, onZoomIn, onZoomOut, onToggleView, map, mapReady }: ViewProps & ZoomProps) {
+    return <Card as="nav" aria-label="Map tools" className="max-w-full overflow-x-auto p-1 shadow-md">
         <div className="flex w-max flex-nowrap items-center gap-0.5 max-md:gap-0">
-            <Tooltip label="Refresh data"><IconButton aria-label="Refresh data" size="lg" loading={loading} onClick={onRefresh}><RefreshCw size={19} /></IconButton></Tooltip>
-            {error && <Tooltip label={error} className="max-w-60"><IconButton aria-label={`Data error: ${error}. Try again`} tone="red" size="lg" onClick={onRefresh}><AlertCircle size={19} /></IconButton></Tooltip>}
+            <MapButton label="Refresh data" loading={loading} onClick={onRefresh}><RefreshCw size={19} /></MapButton>
+            {error && <MapButton label={`Data error: ${error}. Try again`} tip={error} tone="red" onClick={onRefresh}><AlertCircle size={19} /></MapButton>}
             <span aria-hidden="true" className="mx-[3px] h-6 w-px shrink-0 bg-line max-md:mx-0.5" />
-            <Tooltip label="Zoom in"><IconButton aria-label="Zoom in" size="lg" onClick={onZoomIn}><Plus size={19} /></IconButton></Tooltip>
-            <Tooltip label="Zoom out"><IconButton aria-label="Zoom out" size="lg" onClick={onZoomOut}><Minus size={19} /></IconButton></Tooltip>
+            <MapButton label="Zoom in" onClick={onZoomIn}><Plus size={19} /></MapButton>
+            <MapButton label="Zoom out" onClick={onZoomOut}><Minus size={19} /></MapButton>
             <MapCompass map={map} mapReady={mapReady} tooltipPosition="top" />
-            <Tooltip label={aerial ? 'Show street map' : 'Show aerial photo'}><IconButton aria-label={aerial ? 'Show street map' : 'Show aerial photo'} aria-pressed={aerial} size="lg" onClick={onToggleAerial}>{aerial ? <MapIcon size={19} /> : <Satellite size={19} />}</IconButton></Tooltip>
-            <Tooltip label={is3D ? 'Switch to 2D view' : 'Switch to 3D view'}><IconButton aria-label={is3D ? 'Switch to 2D view' : 'Switch to 3D view'} size="lg" onClick={onToggleView}><span className="text-xs font-bold">{is3D ? '2D' : '3D'}</span></IconButton></Tooltip>
+            <MapButton label={aerial ? 'Show street map' : 'Show aerial photo'} pressed={aerial} onClick={onToggleAerial}>{aerial ? <MapIcon size={19} /> : <Satellite size={19} />}</MapButton>
+            <MapButton label={is3D ? 'Switch to 2D view' : 'Switch to 3D view'} onClick={onToggleView}><span className="text-xs font-bold">{is3D ? '2D' : '3D'}</span></MapButton>
         </div>
     </Card>;
 }
@@ -27,8 +44,8 @@ export function MapToolbar({ loading, error, is3D, aerial, onToggleAerial, onRef
 /** Small zoom and compass stack in the map's corner, for when the view settings live in the menu. */
 export function MapZoomControls({ onZoomIn, onZoomOut, map, mapReady }: ZoomProps) {
     return <Card as="nav" aria-label="Zoom" className="flex flex-col p-0.5 shadow-md">
-        <Tooltip label="Zoom in" side="left"><IconButton aria-label="Zoom in" size="lg" onClick={onZoomIn}><Plus size={18} /></IconButton></Tooltip>
-        <Tooltip label="Zoom out" side="left"><IconButton aria-label="Zoom out" size="lg" onClick={onZoomOut}><Minus size={18} /></IconButton></Tooltip>
+        <MapButton label="Zoom in" side="left" onClick={onZoomIn}><Plus size={18} /></MapButton>
+        <MapButton label="Zoom out" side="left" onClick={onZoomOut}><Minus size={18} /></MapButton>
         <MapCompass map={map} mapReady={mapReady} tooltipPosition="left" />
     </Card>;
 }

@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 import { cn } from './cn';
 import { describedBy, FieldFrame, INPUT_BOX, useFieldIds, type FieldProps } from './Field';
 
-export interface SelectOption { value: string; label: string }
-export interface SelectGroup { group: string; items: SelectOption[] }
+interface SelectOption { value: string; label: string }
+interface SelectGroup { group: string; items: SelectOption[] }
 
 interface Props extends FieldProps {
     value: string | null;
@@ -24,13 +24,12 @@ interface Props extends FieldProps {
     mono?: boolean;
     /** Focus this field when its dialog opens. */
     autoFocus?: boolean;
-    'aria-label'?: string;
 }
 
 const isGrouped = (options: SelectOption[] | SelectGroup[]): options is SelectGroup[] => options.length > 0 && 'group' in options[0];
 
-/** A searchable drop-down list: type to filter, pick with the mouse or arrow keys (Mantine's Select with `searchable`). */
-export function Select({ label, description, error, required, className, value, onChange, options, placeholder, disabled, clearable, emptyMessage = 'Nothing found', renderOption, mono, autoFocus, 'aria-label': ariaLabel }: Props) {
+/** A searchable drop-down list: type to filter, pick with the mouse or arrow keys. */
+export function Select({ label, description, error, required, className, value, onChange, options, placeholder, disabled, clearable, emptyMessage = 'Nothing found', renderOption, mono, autoFocus }: Props) {
     const ids = useFieldIds();
     const grouped = isGrouped(options);
     const flat = grouped ? options.flatMap(group => group.items) : options as SelectOption[];
@@ -46,7 +45,7 @@ export function Select({ label, description, error, required, className, value, 
         <Combobox.Root items={items} value={selected} onValueChange={next => onChange((next as SelectOption | null)?.value ?? null)}
             isItemEqualToValue={(a: SelectOption, b: SelectOption) => a.value === b.value} disabled={disabled} required={required}>
             <Combobox.InputGroup className="relative">
-                <Combobox.Input id={ids.input} placeholder={placeholder} aria-label={ariaLabel} aria-invalid={error ? true : undefined}
+                <Combobox.Input id={ids.input} placeholder={placeholder} aria-invalid={error ? true : undefined}
                     aria-describedby={describedBy(ids, { description, error })} data-autofocus={autoFocus || undefined}
                     className={cn(INPUT_BOX, 'h-9 pl-3 max-md:h-11', clearable && selected ? 'pr-14' : 'pr-8', mono && 'font-mono')} />
                 <span className="absolute inset-y-0 right-1 flex items-center text-dimmed">

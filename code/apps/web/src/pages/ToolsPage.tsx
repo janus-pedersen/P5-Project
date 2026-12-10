@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Search, Tag } from 'lucide-react';
-import { useNow } from '../components/fleet/vanInfo';
+import { Tag } from 'lucide-react';
+import { LoadError } from '../components/LoadError';
 import { Page } from '../components/Page';
-import { BelongsIn, LoadError, mapHref, plural, ShowOnMap, StatCard, StatRow, ToolGroup, ToolListLoading, ToolNameCell, ToolTable, ToolTd, ToolTh, ToolTr, WhereNow, whereNowText, WIDE } from '../components/ToolList';
+import { BelongsIn, mapHref, NoToolsMatch, ShowOnMap, StatCard, StatRow, ToolGroup, ToolListLoading, ToolNameCell, ToolSearchRow, ToolTable, ToolTd, ToolTh, ToolTr, WhereNow, whereNowText, WIDE } from '../components/ToolList';
 import { ToolStatusBadge } from '../components/ToolStatusBadge';
-import { Button, CloseButton, EmptyState, LinkButton, TextField } from '../components/ui';
+import { Button, EmptyState } from '../components/ui';
 import { useFleetData } from '../data/FleetData';
+import { useNow } from '../hooks/useNow';
 import { toolStatus, type ToolStatus, type ToolStatusKind } from '../lib/toolStatus';
 import type { Tool } from '../lib/tools';
 import { navigate } from '../router';
@@ -45,7 +46,7 @@ export function ToolsPage() {
     const stat = (key: Filter) => ({ value: count(key), loading: firstLoad, active: filter === key, onClick: () => toggle(key) });
 
     return <Page title="Company tools" subtitle="Where every tool is now, and whether it is in its own van." hideSubtitleOnPhone>
-        {catalog.error && <LoadError message={catalog.error} onRetry={() => void catalog.refresh()} />}
+        {catalog.error && <LoadError message={catalog.error} loading={catalog.loading} onRetry={() => void catalog.refresh()} />}
         {/* Five cards in a row; narrower screens put "All tools" on a row of its own above the other four, phones one row of chips. */}
         <StatRow label="Filter tools by status" className="grid-cols-5 max-lg:grid-cols-4">
             <StatCard label="All tools" value={rows.length} loading={firstLoad} active={!filter} onClick={() => setFilter(null)}
@@ -55,23 +56,14 @@ export function ToolsPage() {
             <StatCard label="In their van" color="green" {...stat('inPlace')} />
             <StatCard label="Not tracked" quiet hint="No tag, never seen by a van, or its readings could not be loaded" {...stat('untracked')} />
         </StatRow>
-        {(firstLoad || rows.length > 0) && <div className="flex flex-wrap items-center gap-3">
-            <TextField className="max-w-[420px] flex-[1_1_260px] max-md:max-w-none" aria-label="Search tools" placeholder="Search by name, van or tag" leftSection={<Search size={16} />} value={query}
-                onChange={event => setQuery(event.currentTarget.value)}
-                rightSection={query && <CloseButton size="sm" aria-label="Clear search" onClick={() => setQuery('')} />} />
-            {(filter || search) && <p className="text-sm text-dimmed">
-                Showing {shown.length} of {plural(rows.length, 'tool')}{filter && <> · {FILTER_NAME[filter]} <LinkButton onClick={() => setFilter(null)}>Show all</LinkButton></>}
-            </p>}
-        </div>}
+        {(firstLoad || rows.length > 0) && <ToolSearchRow label="Search tools" placeholder="Search by name, van or tag" query={query} onQuery={setQuery}
+            shown={shown.length} total={rows.length} filterName={filter ? FILTER_NAME[filter] : undefined} onClearFilter={() => setFilter(null)} />}
         {firstLoad ? <ToolListLoading />
             : !rows.length ? (catalog.error ? null : <EmptyState icon={<Tag size={22} />} title="No tools yet"
                 action={<Button variant="light" leftSection={<Tag size={15} />} onClick={() => navigate({ page: 'tags' })}>Go to RFID tags</Button>}>
                 Register a tag on the RFID tags page, then give it a tool name.
             </EmptyState>)
-            : !shown.length ? <EmptyState icon={<Search size={22} />} title="No tools match"
-                action={<Button variant="light" size="xs" onClick={() => { setQuery(''); setFilter(null); }}>Clear search and filter</Button>}>
-                Try another search{filter ? ' or show all tools' : ''}.
-            </EmptyState>
+            : !shown.length ? <NoToolsMatch filtered={filter !== null} onClear={() => { setQuery(''); setFilter(null); }} />
             : <ToolsTable rows={shown} now={now} />}
     </Page>;
 }
@@ -96,7 +88,7 @@ function ToolsTable({ rows, now }: { rows: Row[]; now: number }) {
 function ToolRow({ tool, status, now }: Row & { now: number }) {
     return <ToolTr>
         <ToolNameCell tool={tool} status={status} meta={whereNowText(status, tool.deviceCn, now)} href={mapHref(tool, status)} />
-        <ToolTd className={WIDE}><ToolStatusBadge status={status} pill /></ToolTd>
+        <ToolTd className={WIDE}><ToolStatusBadge status={status} /></ToolTd>
         <ToolTd className={WIDE}><WhereNow status={status} home={tool.deviceCn} now={now} /></ToolTd>
         <ToolTd className={WIDE}><BelongsIn van={tool.deviceCn} /></ToolTd>
         <ToolTd className="w-px text-right"><ShowOnMap tool={tool} status={status} /></ToolTd>
