@@ -8,7 +8,7 @@ services:
     volumes:
       - /dev:/dev
     device_cgroup_rules:
-      - 'c 204:* rw' # The GPS, /dev/ttyAMA0
+      - 'c 204:* rw' # The GPS, /dev/ttyAMA4
       - 'c 188:* rw' # The RFID reader, /dev/ttyUSB*
 
   sync:
