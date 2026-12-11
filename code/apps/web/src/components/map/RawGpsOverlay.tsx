@@ -1,19 +1,23 @@
 import { Layer, Source } from 'react-map-gl/maplibre';
 import type { ExpressionSpecification } from 'maplibre-gl';
 import type { Device } from '../../lib/devices';
+import type { TripRef } from '../../lib/routeLines';
 import { RAW_GPS_COLORS, RAW_GPS_LABELS, rawGpsFeatures, type RawGpsOffset } from '../../lib/rawGps';
 import { RAW_GPS_ARROW } from '../../lib/mapIcons';
 import { Card, cn } from '../ui';
 
 const OFFSETS = Object.keys(RAW_GPS_COLORS) as RawGpsOffset[];
+/** Fixes outside a clicked trip fade back. */
+const OPACITY: ExpressionSpecification = ['case', ['to-boolean', ['get', 'faded']], 0.2, 1];
 const COLOR: ExpressionSpecification = ['match', ['get', 'offset'], 'near', RAW_GPS_COLORS.near, 'mid', RAW_GPS_COLORS.mid, 'far', RAW_GPS_COLORS.far, RAW_GPS_COLORS.off];
 
 /** Every GPS fix where the receiver put it, with an arrow for the heading it reported, coloured by how far it is from the road-matched route, with a line to where it was matched. */
-export function RawGpsOverlay({ devices, time, dark }: { devices: Device[]; time: number; dark: boolean }) {
-    const { points, lines } = rawGpsFeatures(devices, time);
+export function RawGpsOverlay({ devices, time, dark, showEarlier, selectedId, highlight }: { devices: Device[]; time: number; dark: boolean; showEarlier: boolean; selectedId?: string | null; highlight?: TripRef | null }) {
+    // Earlier trips' fixes follow the route lines: shown for every van when asked for, and always for a picked van.
+    const { points, lines } = rawGpsFeatures(devices, time, id => showEarlier || id === selectedId, highlight);
     return <>
         <Source id="raw-gps-lines" type="geojson" data={{ type: 'FeatureCollection', features: lines }}>
-            <Layer id="raw-gps-lines" type="line" paint={{ 'line-color': COLOR, 'line-width': 2, 'line-opacity': 0.9 }} layout={{ 'line-cap': 'round' }} />
+            <Layer id="raw-gps-lines" type="line" paint={{ 'line-color': COLOR, 'line-width': 2, 'line-opacity': ['*', 0.9, OPACITY] }} layout={{ 'line-cap': 'round' }} />
         </Source>
         <Source id="raw-gps-points" type="geojson" data={{ type: 'FeatureCollection', features: points }}>
             <Layer id="raw-gps-points" type="circle" paint={{
@@ -21,7 +25,8 @@ export function RawGpsOverlay({ devices, time, dark }: { devices: Device[]; time
                 // Small dots when zoomed out, where thousands of fixes overlap; full size at street level.
                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2, 15, 5, 18, 8],
                 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 15, 1.5],
-                'circle-stroke-color': dark ? '#17212b' : '#ffffff'
+                'circle-stroke-color': dark ? '#17212b' : '#ffffff',
+                'circle-opacity': OPACITY, 'circle-stroke-opacity': OPACITY
             }} />
             {/* The heading the receiver reported, as a white arrow inside the dot; only once the dots are big enough to hold it. */}
             <Layer id="raw-gps-headings" type="symbol" minzoom={14} filter={['has', 'heading']} layout={{
@@ -30,7 +35,7 @@ export function RawGpsOverlay({ devices, time, dark }: { devices: Device[]; time
                 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map',
                 'icon-allow-overlap': true, 'icon-ignore-placement': true,
                 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.5, 15, 0.6, 18, 0.95]
-            }} />
+            }} paint={{ 'icon-opacity': OPACITY }} />
         </Source>
     </>;
 }
