@@ -12,8 +12,8 @@ export const RAW_GPS_COLORS: Record<RawGpsOffset, string> = { near: '#2f9e44', m
 
 export const RAW_GPS_LABELS: Record<RawGpsOffset, string> = { near: 'within 5 m', mid: '5–10 m', far: 'over 10 m', off: 'parked or off the road' };
 
-interface PointFeature { type: 'Feature'; properties: { offset: RawGpsOffset; heading?: number; faded?: boolean }; geometry: { type: 'Point'; coordinates: Coordinate } }
-interface LineFeature { type: 'Feature'; properties: { offset: RawGpsOffset; faded?: boolean }; geometry: { type: 'LineString'; coordinates: Coordinate[] } }
+interface PointFeature { type: 'Feature'; properties: { offset: RawGpsOffset; heading?: number }; geometry: { type: 'Point'; coordinates: Coordinate } }
+interface LineFeature { type: 'Feature'; properties: { offset: RawGpsOffset }; geometry: { type: 'LineString'; coordinates: Coordinate[] } }
 
 export function rawGpsOffset(raw: Coordinate, shown: Coordinate | null | undefined, snapped: boolean): { offset: RawGpsOffset; metres?: number } {
     if (!shown || !snapped) return { offset: 'off' };
@@ -24,25 +24,26 @@ export function rawGpsOffset(raw: Coordinate, shown: Coordinate | null | undefin
 /**
  * The fixes recorded up to `time`, each where the GPS put it with the heading the receiver reported (never worked out from other fixes), coloured by how far it is from the road-matched position,
  * with a line to that position when it is more than 5 m away. Like the route lines, a van's fixes from before the trip it is on are left out
- * unless `withEarlier` says to show them for that van, and while a trip is highlighted every fix outside it is faded.
+ * unless `withEarlier` says to show them for that van. While a trip is highlighted only that trip's fixes are shown.
  */
 export function rawGpsFeatures(devices: Device[], time: number, withEarlier: (id: string) => boolean = () => true, highlight?: TripRef | null): { points: PointFeature[]; lines: LineFeature[] } {
     const points: PointFeature[] = [];
     const lines: LineFeature[] = [];
     for (const device of devices) {
-        const needTrips = !withEarlier(device.id) || highlight?.id === device.id;
-        const trips = needTrips ? routeAtTime(device, time).trips : [];
-        const first = withEarlier(device.id) ? 0 : trips.at(-1)?.start ?? 0;
-        const picked = highlight?.id === device.id ? trips.find(trip => trip.startTime === highlight.trip) : undefined;
+        let first = 0, last = Infinity;
+        if (highlight) {
+            if (device.id !== highlight.id) continue;
+            const picked = routeAtTime(device, time).trips.find(trip => trip.startTime === highlight.trip);
+            if (!picked) continue;
+            ({ start: first, end: last } = picked);
+        } else if (!withEarlier(device.id)) first = routeAtTime(device, time).trips.at(-1)?.start ?? 0;
         device.points.forEach((point, index) => {
-            if (index < first || point.timestamp > time) return;
+            if (index < first || index > last || point.timestamp > time) return;
             const shown = device.matched?.positions[index];
             const { offset } = rawGpsOffset(point.position, shown, Boolean(device.matched?.snapped[index]));
             const { heading } = point;
-            const faded = Boolean(highlight) && !(picked && index >= picked.start && index <= picked.end);
-            const properties = { offset, ...(heading == null ? {} : { heading }), ...(faded ? { faded } : {}) };
-            points.push({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: point.position } });
-            if (shown && offset !== 'near' && offset !== 'off') lines.push({ type: 'Feature', properties: faded ? { offset, faded } : { offset }, geometry: { type: 'LineString', coordinates: [point.position, shown] } });
+            points.push({ type: 'Feature', properties: heading == null ? { offset } : { offset, heading }, geometry: { type: 'Point', coordinates: point.position } });
+            if (shown && offset !== 'near' && offset !== 'off') lines.push({ type: 'Feature', properties: { offset }, geometry: { type: 'LineString', coordinates: [point.position, shown] } });
         });
     }
     return { points, lines };
