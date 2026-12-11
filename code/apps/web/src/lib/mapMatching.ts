@@ -19,7 +19,7 @@ interface TraceResponse {
 
 export const DEFAULT_MATCHING_URL = 'https://valhalla1.openstreetmap.de';
 // Bump when the drawn result changes, so routes matched by an older version are matched again.
-const CACHE_VERSION = 'v5';
+const CACHE_VERSION = 'v6';
 const CACHE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 // Valhalla limits a trace to 16,000 points and 200 km; stay well inside both.
 const MAX_BATCH_POINTS = 2000;
@@ -40,6 +40,9 @@ const EXCURSION_METRES = 300;
 const EXCURSION_RETURN_METRES = 150;
 // A stop this close to the road is in traffic or at the kerb, so it is drawn on the road.
 const STOP_SNAP_METRES = 15;
+// A fix below this speed (metres per second) with no newer fix for this long is where the van parked.
+const PARKED_SPEED = 1;
+const PARKED_AFTER_MS = 2 * 60 * 1000;
 // Fixes reporting a worse accuracy than this are not used to place the van.
 const MAX_ACCURACY_METRES = 50;
 // Never move a fix further than this onto a road, nor less than this when accuracy is optimistic.
@@ -459,6 +462,17 @@ function absorbExcursions(points: GpsPoint[], anchors: number[], groups: Map<num
     for (let i = 0; i < anchors.length; i++) anchors[i] = merged.get(anchors[i]) ?? anchors[i];
 }
 
+/**
+ * Whether the van stood still at this fix until it drove off much later (or still stands there).
+ * While parked the van saves only its spot, averaged from all its fixes, so the last fix before it leaves is the most exact.
+ */
+function parkedAt(points: GpsPoint[], i: number): boolean {
+    const { speed, timestamp } = points[i];
+    if (speed === undefined || speed >= PARKED_SPEED) return false;
+    const next = points[i + 1];
+    return !next || next.timestamp - timestamp >= PARKED_AFTER_MS;
+}
+
 /** How far a fix may be moved onto a road before the match is treated as a different road. */
 function maxSnapMetres(point: GpsPoint): number {
     return Math.min(MAX_SNAP_METRES, Math.max(MIN_SNAP_METRES, 2 * (point.accuracy ?? 0)));
@@ -486,7 +500,12 @@ export async function matchRoute(baseUrl: string, points: GpsPoint[], signal?: A
         const fix = fixes.snapped[position];
         return fix && distance(fix, point.position) <= maxSnapMetres(point) ? fix : null;
     });
+    // Where the van parked, its own averaged spot is more exact than a road or the centre of the stop's fixes.
+    const parkedSpot = new Map<number, Coordinate>();
+    points.forEach((point, i) => { if (parkedAt(points, i)) parkedSpot.set(anchors[i], point.position); });
     const display = kept.map((index, position) => {
+        const spot = parkedSpot.get(index);
+        if (spot) return { position: spot, snapped: false };
         const fix = plausible[position];
         if (!groups.get(index)?.stop) return { position: fix, snapped: Boolean(fix) };
         const kerb = fix && distance(fix, representatives[position].position) <= STOP_SNAP_METRES;
