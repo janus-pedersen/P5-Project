@@ -318,6 +318,28 @@ test('a turn stays in the right-hand lane of both streets, without a hook at the
     } finally { globalThis.fetch = oldFetch; }
 });
 
+test('a parked van is drawn at its own averaged spot, not on the street next to it', async () => {
+    const oldFetch = globalThis.fetch;
+    const metres = 1 / 111320;
+    // The matcher puts every fix it is sent onto the road along latitude 56.
+    globalThis.fetch = async (_url, init) => {
+        const body = JSON.parse(init.body);
+        return okReply(traceReply([[9.99, 56], [10.03, 56]], body.shape.map(point => [point.lon, 56])));
+    };
+    try {
+        const { matchRoute } = await loadModule('mapMatching', 'parking');
+        const drive = [0, 1, 2, 3].map(k => ({ position: [10 + 0.002 * k, 56], timestamp: k * 5000, speed: 12, accuracy: 5 }));
+        // Pulled in 6 m off the road at the kerb (where the van first slowed to a crawl), then the van's corrected, averaged spot 8 m off.
+        const spot = [10.0062, 56 + 8 * metres];
+        const parked = [...drive, { position: [10.0061, 56 + 6 * metres], timestamp: 20000, speed: 0.6, accuracy: 4 }, { position: spot, timestamp: 26000, speed: 0, accuracy: 3 }];
+        const now = await matchRoute('https://roads.example', parked);
+        assert.deepEqual(now.positions.at(-1), spot, 'still parked: drawn where the van stands');
+        assert.equal(now.snapped.at(-1), false);
+        const later = await matchRoute('https://roads.example', [...parked, ...drive.map(point => ({ ...point, timestamp: point.timestamp + 3600000 }))]);
+        assert.deepEqual(later.positions[5], spot, 'after driving off: the parking spot is kept');
+    } finally { globalThis.fetch = oldFetch; }
+});
+
 test('vans drive in the right-hand lane of two-way streets and parked vans never wander', async () => {
     const oldFetch = globalThis.fetch;
     const metres = 1 / 111320;
