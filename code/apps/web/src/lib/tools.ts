@@ -64,12 +64,29 @@ export async function fetchToolEvents(tool: Tool, signal?: AbortSignal): Promise
     if (!tool.epc) return [];
     const response = await api.tool.packets.$get({ query: { toolId: tool.id } }, { init: { signal } });
     if (!response.ok) throw new Error(`Server returned ${response.status}`);
-    const rows = await response.json();
+    return toolEventsFrom(await response.json(), tool.epc);
+}
+
+/** A packet as the server returns it. */
+export interface PacketRow { id: string; deviceCn: string; payload: unknown }
+
+/**
+ * Tag packets from every van received after `after`, and the cursor to pass next time.
+ * Without `after` it returns only the cursor to start from.
+ */
+export async function fetchTagPackets(after?: number, signal?: AbortSignal): Promise<{ cursor: number; packets: PacketRow[] }> {
+    const response = await api.tool.events.$get({ query: after === undefined ? {} : { after: String(after) } }, { init: { signal } });
+    if (!response.ok) throw new Error(`Server returned ${response.status}`);
+    return response.json();
+}
+
+/** The events for the tag `epc` in the packets, newest first. */
+export function toolEventsFrom(rows: PacketRow[], epc: string): ToolEvent[] {
     const events: ToolEvent[] = [];
     for (const row of rows) {
         const payload = decodePayload(row.payload);
         const event = RFIDTagEventPacketSchema.safeParse(payload);
-        if (event.success && event.data.tag.epc === tool.epc) {
+        if (event.success && event.data.tag.epc === epc) {
             const gps = event.data.gps;
             events.push({ id: row.id, deviceId: row.deviceCn, timestamp: Date.parse(event.data.timestamp), kind: event.data.event,
                 position: [gps.coordinates.longitude, gps.coordinates.latitude], accuracy: gps.accuracy });
@@ -77,12 +94,12 @@ export async function fetchToolEvents(tool: Tool, signal?: AbortSignal): Promise
         }
         // Older tag events may predate the required GPS fix in the contract.
         const legacyEvent = legacyTagEventSchema.safeParse(payload);
-        if (legacyEvent.success && legacyEvent.data.tag.epc === tool.epc) {
+        if (legacyEvent.success && legacyEvent.data.tag.epc === epc) {
             events.push({ id: row.id, deviceId: row.deviceCn, timestamp: Date.parse(legacyEvent.data.timestamp), kind: legacyEvent.data.event });
             continue;
         }
         const snapshot = RFIDTagSnapshotSchema.safeParse(payload);
-        if (snapshot.success && snapshot.data.tags.some(tag => tag.epc === tool.epc)) {
+        if (snapshot.success && snapshot.data.tags.some(tag => tag.epc === epc)) {
             events.push({ id: row.id, deviceId: row.deviceCn, timestamp: Date.parse(snapshot.data.timestamp), kind: 'SEEN' });
         }
     }
