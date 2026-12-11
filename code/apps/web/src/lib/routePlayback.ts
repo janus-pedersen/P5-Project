@@ -24,7 +24,8 @@ interface PlaybackPosition {
     leg?: { index: number; before: Coordinate[]; after: Coordinate[] };
 }
 
-function bearing(from: Coordinate, to: Coordinate): number | undefined {
+/** Compass bearing from one position to another, in degrees clockwise from north; undefined when they are the same. */
+export function bearing(from: Coordinate, to: Coordinate): number | undefined {
     const longitudeDelta = ((to[0] - from[0] + 540) % 360) - 180;
     if (longitudeDelta === 0 && to[1] === from[1]) return undefined;
     const radians = Math.PI / 180;
