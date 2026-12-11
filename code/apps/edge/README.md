@@ -8,7 +8,7 @@ A Raspberry Pi in the van with a GPS and an RFID reader, running two containers:
 ## What sync saves
 
 - A GPS position every 5 seconds while driving (after moving at least 20 metres), and one at every turn of 20 degrees or more (at least 10 metres apart), so the map can follow the road around corners.
-- Where the van stopped, when its speed drops below 1 m/s. While parked no single fix is saved, as a parked GPS wanders; instead the spot is corrected to the average of the fixes since the van came to rest (below 0.5 m/s), weighted by their accuracy, whenever that average is 3 metres or more from the saved spot. So the last metres rolling or backing into a spot are kept. The next position is saved once the van is 40 metres away (also when it moved while the GPS was off), because a parked GPS can wrongly claim to be moving.
+- Where the van stopped, when its speed drops below 1 m/s. While parked no single fix is saved, as a parked GPS wanders; instead the spot is corrected to the average of the fixes since the van stopped, whenever that average is a metre or more from the saved spot. So the last metres rolling or backing into a spot are kept. The next position is saved once the van is 40 metres away (also when it moved while the GPS was off), because a parked GPS can wrongly claim to be moving.
 - A tag as added after 2 reads, and as removed after 60 seconds without reads. An added tag has the newest position, and a removed tag has the position where it was last seen.
 - A snapshot of all tags a minute after the Pi starts, and then every hour.
 

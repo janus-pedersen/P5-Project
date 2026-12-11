@@ -18,14 +18,8 @@ const TURN_ANGLE = 20;
 const TURN_DISTANCE = 10; // metres
 // A parked GPS wanders and can claim to move, so a parked van has only left once it is this far away
 const LEAVE_DISTANCE = 40; // metres
-// Below this speed (metres per second) the van has come to rest; faster, it is still rolling into its spot
-const AT_REST = 0.5;
-// The parking spot is saved again when the average of the fixes since the van came to rest has moved this far
+// While parked, the spot is the average of the fixes since the van stopped, saved again when it moves this far
 const PARK_SHIFT = 1; // metres
-// The average needs a few fixes, so a single wandering fix does not move the spot
-const PARK_FIXES = 3;
-// The accuracy used for a fix that has none, when averaging the parking spot
-const UNKNOWN_ACCURACY = 10; // metres
 /** A tag must still be read this long after the first read, so a tag passing by the van is not added. */
 const TAG_CONFIRM_AFTER = 10_000;
 /** A tag read only for a moment is forgotten after this long. */
@@ -42,10 +36,6 @@ const TAG_MISSING_AT_START_AFTER = 2 * 60_000;
 const FIRST_SNAPSHOT_AFTER = 60_000;
 const SNAPSHOT_EVERY = 60 * 60_000;
 
-/** Positions summed by weight, and the best accuracy among them. */
-type Average = { latitude: number; longitude: number; weight: number; accuracy: number; fixes: number };
-const NO_AVERAGE: Average = { latitude: 0, longitude: 0, weight: 0, accuracy: Infinity, fixes: 0 };
-
 type Tag = {
     rssi: number;
     firstSeen?: number;
@@ -61,8 +51,8 @@ export class Tracker {
     private tags = new Map<string, Tag>();
     private saved?: Fix;
     private nextSnapshot?: number;
-    /** The fixes since the van came to rest, summed for a weighted average. */
-    private rest = NO_AVERAGE;
+    /** The fixes since the van stopped, added up for their average. */
+    private parked = { latitude: 0, longitude: 0, count: 0 };
 
     /**
      * The last position is used for tag events, also when the GPS has no signal.
@@ -84,8 +74,10 @@ export class Tracker {
         if (reading.type === 'GPS') {
             const { latitude, longitude, accuracy, speed, heading } = reading;
             this.fix = { timestamp, coordinates: { latitude, longitude }, accuracy, speed, heading };
-            this.rest = atRest(this.fix) ? addToAverage(this.rest, this.fix) : NO_AVERAGE;
-            const fix = this.shouldSave(this.fix) ? this.fix : this.parkingSpot();
+            this.parked = stopped(this.fix)
+                ? { latitude: this.parked.latitude + latitude, longitude: this.parked.longitude + longitude, count: this.parked.count + 1 }
+                : { latitude: 0, longitude: 0, count: 0 };
+            const fix = this.shouldSave(this.fix) ? this.fix : this.parkingSpot(this.fix);
             if (fix) {
                 this.saved = fix;
                 this.save({ type: 'GPS_UPDATE', ...fix });
@@ -131,9 +123,9 @@ export class Tracker {
     }
 
     /**
-     * Saves a position every 5 seconds while driving, and at every turn, but no raw fixes while parked:
+     * Saves a position every 5 seconds while driving, and at every turn, but none while parked:
      * a parked GPS wanders, and those positions would look like trips. Where the van stopped is
-     * saved when it arrives, and then corrected from the average of the fixes while parked.
+     * saved when it arrives.
      */
     private shouldSave(fix: Fix): boolean {
         const last = this.saved;
@@ -147,22 +139,14 @@ export class Tracker {
     }
 
     /**
-     * While parked, the average of the fixes since the van came to rest, when it is a metre or more from the
-     * saved spot. The van often rolls on after it first drops below walking pace, or backs into its spot,
-     * and one fix is a few metres off anyway; the average of many is close to where the van really stands.
+     * While parked, the average of the fixes since the van stopped, when it has moved from the saved spot.
+     * The van often rolls on a few metres after it slows down, or backs into its spot.
      */
-    private parkingSpot(): Fix | undefined {
-        const last = this.saved;
-        const { latitude, longitude, weight, accuracy, fixes } = this.rest;
-        if (!last || !this.fix || !stopped(last) || fixes < PARK_FIXES) return undefined;
-        const spot: Fix = {
-            timestamp: this.fix.timestamp,
-            coordinates: { latitude: latitude / weight, longitude: longitude / weight },
-            accuracy: Number.isFinite(accuracy) ? accuracy : undefined,
-            speed: 0,
-            heading: last.heading
-        };
-        return metres(last, spot) >= PARK_SHIFT ? spot : undefined;
+    private parkingSpot(fix: Fix): Fix | undefined {
+        const { latitude, longitude, count } = this.parked;
+        if (!this.saved || !stopped(this.saved) || !count) return undefined;
+        const spot = { ...fix, coordinates: { latitude: latitude / count, longitude: longitude / count }, heading: this.saved.heading };
+        return metres(this.saved, spot) >= PARK_SHIFT ? spot : undefined;
     }
 
     private tagEvent(event: 'ADDED' | 'REMOVED', epc: string, rssi: number, timestamp: string, gps?: Fix): void {
@@ -170,22 +154,6 @@ export class Tracker {
         if (!gps) return;
         this.save({ type: 'RFID_TAG_EVENT', timestamp, event, tag: { epc, rssi }, gps });
     }
-}
-
-function atRest(fix: Fix): boolean {
-    return fix.speed !== undefined && fix.speed < AT_REST;
-}
-
-/** Adds a fix to the average, weighing precise fixes more, so the poor first fixes after a cold start count little. */
-function addToAverage(sum: Average, fix: Fix): Average {
-    const weight = 1 / Math.max(fix.accuracy ?? UNKNOWN_ACCURACY, 1) ** 2;
-    return {
-        latitude: sum.latitude + fix.coordinates.latitude * weight,
-        longitude: sum.longitude + fix.coordinates.longitude * weight,
-        weight: sum.weight + weight,
-        accuracy: Math.min(sum.accuracy, fix.accuracy ?? Infinity),
-        fixes: sum.fixes + 1
-    };
 }
 
 function stopped(fix: Fix): boolean {
