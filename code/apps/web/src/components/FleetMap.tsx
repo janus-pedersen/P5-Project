@@ -17,7 +17,8 @@ import { useAppearMs, usePresence } from '../hooks/usePresence';
 import { registerPoiIcons } from '../lib/mapIcons';
 import { readStored, store } from '../lib/storage';
 import { RawGpsOverlay } from './map/RawGpsOverlay';
-import { RouteLines } from './map/RouteLines';
+import { RouteLines, TRIP_HIT_LAYERS } from './map/RouteLines';
+import { shownTrip, type RouteInput, type TripRef } from '../lib/routeLines';
 
 // The credits sit behind the map's "i" button. MapLibre opens them at first and only closes them once the map is
 // dragged, so close them straight away; clicking the button still shows them.
@@ -60,6 +61,8 @@ interface Props {
     rawGps?: boolean;
     /** Draw every van's earlier trips too, not only the one it is on. A picked van always shows its own. */
     earlierTrips?: boolean;
+    /** The trip clicked on the map: drawn bold over the rest, which fade back. Clicking empty map calls `onTripClick` with null. */
+    highlightedTrip?: TripRef | null; onTripClick?: (trip: TripRef | null) => void;
     /** The tool whose readings are drawn as dots. */
     toolId?: string; toolName?: string; toolEvents: ToolEvent[];
     /** The clicked van: its card stays open with buttons. */
@@ -71,7 +74,7 @@ interface Props {
     children?: ReactNode;
 }
 
-export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, time, dark, aerial, rawGps = false, earlierTrips = false, toolId, toolName, toolEvents, selectedVanId, onVanClick, onVanDoubleClick, onVanClose, onOpenVan, onPitchEnd, onReady, children }, ref) {
+export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, time, dark, aerial, rawGps = false, earlierTrips = false, highlightedTrip = null, onTripClick, toolId, toolName, toolEvents, selectedVanId, onVanClick, onVanDoubleClick, onVanClose, onOpenVan, onPitchEnd, onReady, children }, ref) {
     const mapStyle = useMapStyle(dark, aerial);
     const [hoveredVan, setHoveredVan] = useState<string | null>(null);
     // Until the first tiles are in, the map is a blank box, so say it is loading.
@@ -95,12 +98,24 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
         const feature = accuracyCircle(point.position, point.accuracy, deviceColor(device.id));
         if (feature) accuracyFeatures.push(feature);
     }
+    const routeInputs: RouteInput[] = routes.map(({ device, view }) => ({ id: device.id, color: deviceColor(device.id), past: view.past, future: view.future, trips: view.trips.map(trip => trip.startTime) }));
+    // Only a trip that is on the map counts as highlighted, so scrolling back past it or hiding it fades nothing.
+    const highlight = shownTrip(routeInputs, { selectedId: selectedVanId, showEarlier: earlierTrips, highlight: highlightedTrip });
+    const [overTrip, setOverTrip] = useState(false);
     const [initialView] = useState(readStoredView);
     // `reuseMaps` keeps the map, with its style and tiles, when you leave the page, so coming back shows it at once.
     // Tilting past 60° (the most MapLibre allows by default) brings the horizon and sky into view.
     return <Map ref={ref} reuseMaps projection="globe" renderWorldCopies={false} maxPitch={80} initialViewState={initialView} onMoveEnd={event => storeView(event.target)}
         attributionControl={{ customAttribution: FIX_THE_MAP, compact: true }}
         mapStyle={mapStyle ?? EMPTY_STYLE} style={{ width: '100%', height: '100%' }} onPitchEnd={event => onPitchEnd(event.viewState.pitch)}
+        interactiveLayerIds={TRIP_HIT_LAYERS} cursor={overTrip ? 'pointer' : undefined}
+        onMouseEnter={() => setOverTrip(true)} onMouseLeave={() => setOverTrip(false)}
+        onClick={event => {
+            // Clicks on a van or other marker are theirs, not the map's.
+            if (event.originalEvent.target !== event.target.getCanvas()) return;
+            const properties = event.features?.[0]?.properties;
+            onTripClick?.(properties && typeof properties.trip === 'number' ? { id: String(properties.id), trip: properties.trip } : null);
+        }}
         onLoad={event => { registerPoiIcons(event.target); collapseAttribution(event.target); onReady(); checkDrawn(event.target); }} onIdle={event => checkDrawn(event.target)}>
         {/* Fades in only if loading takes a moment (global.css), so a map that is already there doesn't flash it. */}
         {!drawn && <div role="status" className="map-loading pointer-events-none absolute left-1/2 top-1/2 z-[5] flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full border border-line bg-surface py-1.5 pl-2.5 pr-3.5 text-sm font-medium text-dimmed shadow-md">
@@ -109,8 +124,8 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
         <TrackpadControls />
         <AccuracyOverlay id="vehicle-gps-accuracy" features={accuracyFeatures} />
         <ToolEventMarkers key={toolId ?? 'no-tool'} events={toolEvents} time={time} toolName={toolName} />
-        <RouteLines routes={routes.map(({ device, view }) => ({ id: device.id, color: deviceColor(device.id), past: view.past, future: view.future }))} selectedId={selectedVanId} showEarlier={earlierTrips} dark={dark} />
-        {rawGps && <RawGpsOverlay devices={devices} time={time} dark={dark} />}
+        <RouteLines routes={routeInputs} selectedId={selectedVanId} showEarlier={earlierTrips} highlight={highlight} dark={dark} />
+        {rawGps && <RawGpsOverlay devices={devices} time={time} dark={dark} showEarlier={earlierTrips} selectedId={selectedVanId} highlight={highlight} />}
         {/* A soft glow in the van's colour under each van, so vans are easy to find when zoomed out and the model is tiny. */}
         {vanPresence.map(({ id, item: van, leaving }) => <Marker key={`glow-${id}`} longitude={van.position[0]} latitude={van.position[1]} pitchAlignment="map" rotationAlignment="map" style={{ pointerEvents: 'none' }}>
             <div className={`van-glow ${leaving ? 'map-leave' : 'map-appear'}`} style={{ '--van-color': deviceColor(id) } as CSSProperties} />

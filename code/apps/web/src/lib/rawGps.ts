@@ -1,5 +1,7 @@
 import type { Device } from './devices';
 import { distance } from './mapMatching.ts';
+import { routeAtTime } from './routePlayback.ts';
+import type { TripRef } from './routeLines.ts';
 
 type Coordinate = [number, number];
 
@@ -21,14 +23,22 @@ export function rawGpsOffset(raw: Coordinate, shown: Coordinate | null | undefin
 
 /**
  * The fixes recorded up to `time`, each where the GPS put it with the heading the receiver reported (never worked out from other fixes), coloured by how far it is from the road-matched position,
- * with a line to that position when it is more than 5 m away.
+ * with a line to that position when it is more than 5 m away. Like the route lines, a van's fixes from before the trip it is on are left out
+ * unless `withEarlier` says to show them for that van. While a trip is highlighted only that trip's fixes are shown.
  */
-export function rawGpsFeatures(devices: Device[], time: number): { points: PointFeature[]; lines: LineFeature[] } {
+export function rawGpsFeatures(devices: Device[], time: number, withEarlier: (id: string) => boolean = () => true, highlight?: TripRef | null): { points: PointFeature[]; lines: LineFeature[] } {
     const points: PointFeature[] = [];
     const lines: LineFeature[] = [];
     for (const device of devices) {
+        let first = 0, last = Infinity;
+        if (highlight) {
+            if (device.id !== highlight.id) continue;
+            const picked = routeAtTime(device, time).trips.find(trip => trip.startTime === highlight.trip);
+            if (!picked) continue;
+            ({ start: first, end: last } = picked);
+        } else if (!withEarlier(device.id)) first = routeAtTime(device, time).trips.at(-1)?.start ?? 0;
         device.points.forEach((point, index) => {
-            if (point.timestamp > time) return;
+            if (index < first || index > last || point.timestamp > time) return;
             const shown = device.matched?.positions[index];
             const { offset } = rawGpsOffset(point.position, shown, Boolean(device.matched?.snapped[index]));
             const { heading } = point;

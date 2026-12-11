@@ -38,3 +38,32 @@ test('a dot carries only the heading the receiver reported, never one worked out
     ] };
     assert.deepEqual(rawGpsFeatures([device], 2000).points.map(point => point.properties.heading), [90, undefined, undefined]);
 });
+
+test('fixes from earlier trips are left out unless asked for, like the route lines', () => {
+    const minute = 60_000;
+    // A first trip, 20 minutes parked, then a second trip.
+    const drive = (start, from) => [0, 1, 2].map(step => ({ position: at(from + step * 300), timestamp: start + step * minute }));
+    const parked = Array.from({ length: 20 }, (_, step) => ({ position: at(600), timestamp: (3 + step) * minute }));
+    const points = [...drive(0, 0), ...parked, ...drive(23 * minute, 600).slice(1)];
+    const device = { id: 'van', points };
+    const time = points.at(-1).timestamp;
+    const latest = rawGpsFeatures([device], time, () => false).points;
+    assert.ok(latest.length < points.length, 'the first trip and the stop before this one are hidden');
+    assert.deepEqual(latest.at(-1).geometry.coordinates, at(1200));
+    assert.ok(latest.every(point => point.geometry.coordinates[1] >= at(600)[1]), 'nothing from the first trip');
+    assert.equal(rawGpsFeatures([device], time, () => true).points.length, points.length);
+    assert.equal(rawGpsFeatures([device], 2 * minute, () => false).points.length, 3, 'on the first trip, all of it shows');
+});
+
+test('while a trip is highlighted, only its fixes are shown', () => {
+    const minute = 60_000;
+    const drive = (start, from) => [0, 1, 2].map(step => ({ position: at(from + step * 300), timestamp: start + step * minute }));
+    const parked = Array.from({ length: 20 }, (_, step) => ({ position: at(600), timestamp: (3 + step) * minute }));
+    const points = [...drive(0, 0), ...parked, ...drive(23 * minute, 600).slice(1)];
+    const vans = [{ id: 'van', points }, { id: 'other', points: [{ position: at(0), timestamp: 0 }] }];
+    const time = points.at(-1).timestamp;
+    const shown = highlight => rawGpsFeatures(vans, time, () => false, highlight).points.map(point => point.geometry.coordinates);
+    assert.deepEqual(shown({ id: 'van', trip: 0 }), [at(0), at(300), at(600)], 'an earlier trip, though earlier trips are hidden; no other van');
+    assert.deepEqual(shown({ id: 'van', trip: 22 * minute }), [at(600), at(900), at(1200)], 'the trip the van is on');
+    assert.deepEqual(shown({ id: 'van', trip: 1 }), [], 'a trip that is not there shows nothing');
+});

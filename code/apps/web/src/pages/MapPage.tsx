@@ -21,6 +21,7 @@ import type { Device } from '../lib/devices';
 import { shortWhen } from '../lib/format';
 import { boundsForPositions } from '../lib/mapBounds';
 import { devicePositionAtTime } from '../lib/routePlayback';
+import type { TripRef } from '../lib/routeLines';
 import { readStored, store } from '../lib/storage';
 import { DAY_MS, deviceSince, eventsSince, type TimeRange } from '../lib/timeRange';
 import { toolMapPosition, type Tool, type ToolEvent } from '../lib/tools';
@@ -77,6 +78,9 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     const [rawGps, setRawGps] = useState(() => readStored(RAW_GPS_KEY) === '1');
     // Off unless asked for: every earlier trip of every van at once is a tangle of lines over the same roads.
     const [earlierTrips, setEarlierTrips] = useState(() => readStored(EARLIER_TRIPS_KEY) === '1');
+    // A trip clicked on the map stands out; clicking it again, or the empty map, lets it go.
+    const [highlightedTrip, setHighlightedTrip] = useState<TripRef | null>(null);
+    const clickTrip = useCallback((trip: TripRef | null) => setHighlightedTrip(current => trip && (current?.id !== trip.id || current.trip !== trip.trip) ? trip : null), []);
     const [range, setRange] = useState<TimeRange>(() => readStored(RANGE_KEY) === 'all' ? 'all' : 'day');
     // Moved on once a minute, so the last-24-hours window slides without re-rendering every second.
     const now = useNow(60_000);
@@ -252,7 +256,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     // `map-page` and `map-page-docked` place and restyle MapLibre's credits button in global.css.
     return <div className={cn('map-page @container relative size-full overflow-hidden', docked && 'map-page-docked')}>
         <FleetMap
-            ref={map} devices={mapDevices} time={time} dark={dark} aerial={aerial} rawGps={rawGps} earlierTrips={earlierTrips}
+            ref={map} devices={mapDevices} time={time} dark={dark} aerial={aerial} rawGps={rawGps} earlierTrips={earlierTrips} highlightedTrip={highlightedTrip} onTripClick={clickTrip}
             toolId={focusedTool?.id} toolName={focusedTool?.name} toolEvents={focusedEvents}
             selectedVanId={selectedVan} onVanClick={selectVan} onVanDoubleClick={zoomToVan} onVanClose={closeVan} onOpenVan={openVan}
             onPitchEnd={pitch => setIs3D(pitch > 1)} onReady={() => setMapReady(true)}>

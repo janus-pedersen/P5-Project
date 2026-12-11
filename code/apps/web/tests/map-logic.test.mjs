@@ -77,6 +77,8 @@ test('a long stop splits the route into trips', async () => {
     const route = routeAtTime({ id: 'van', points }, points.at(-1).timestamp);
     assert.equal(route.past.length, 2, 'the drive there and the drive on are separate trips');
     assert.deepEqual(route.past.at(-1).at(-1), [10.02, 56]);
+    assert.deepEqual(route.trips.map(trip => [trip.start, trip.end]), [[0, 2], [points.findLastIndex(point => point.position[0] === 10.01), points.length - 1]], 'each trip knows the fixes it was driven between');
+    assert.equal(route.trips[1].startTime, points[route.trips[1].start].timestamp);
     const parked = routeAtTime({ id: 'van', points }, 10 * minute);
     assert.equal(parked.past.length, 1, 'standing at the stop draws no extra trip');
     assert.equal(parked.future.length, 1);
@@ -100,14 +102,41 @@ test('the map draws one trip per van; earlier trips only for a picked van or whe
 
     const picked = routeLines(routes, { selectedId: 'a', dark: false });
     assert.deepEqual(lines(picked.latest), [[trip(2)]], 'the picked van is shown alone');
-    assert.deepEqual(lines(picked.quiet), [[trip(0), trip(1)]], 'with its earlier trips');
+    assert.deepEqual(lines(picked.quiet), [[trip(0)], [trip(1)]], 'with its earlier trips, one line each');
     assert.deepEqual(lines(picked.stops), [[0, 0], [1, 0], [2, 0]], 'every stop of the picked van');
     assert.ok(picked.quiet.every(feature => !['#2f9e44', '#3b82f6'].includes(feature.properties.color)), 'thin lines are toned down');
 
     const all = routeLines(routes, { showEarlier: true, dark: true });
-    assert.deepEqual(lines(all.quiet), [[trip(0), trip(1)], [trip(5)]]);
+    assert.deepEqual(lines(all.quiet), [[trip(0)], [trip(1)], [trip(5)]]);
     assert.deepEqual(lines(all.latest), [[trip(2)], [trip(6)]]);
     assert.deepEqual(lines(routeLines(routes, { selectedId: 'gone', dark: false }).latest), [[trip(2)], [trip(6)]], 'a picked van that is not on the map hides nothing');
+});
+
+test('a clicked trip is drawn bold over the rest, which fade back', async () => {
+    const { routeLines, shownTrip } = await loadModule('routeLines');
+    const trip = n => [[n, 0], [n + 1, 0]];
+    const lines = features => features.map(feature => feature.geometry.coordinates);
+    const routes = [
+        { id: 'a', color: '#2f9e44', past: [trip(0), trip(1), trip(2)], future: [trip(3)], trips: [100, 200, 300] },
+        { id: 'b', color: '#3b82f6', past: [trip(5)], future: [], trips: [500] }
+    ];
+    const earlier = routeLines(routes, { showEarlier: true, highlight: { id: 'a', trip: 200 }, dark: false });
+    assert.deepEqual(lines(earlier.picked), [[trip(1)]]);
+    assert.deepEqual(lines(earlier.quiet), [[trip(0)]], 'the clicked trip is not drawn twice');
+    assert.equal(earlier.picked[0].properties.color, '#2f9e44', 'in the van\'s own colour');
+    assert.ok([...earlier.latest, ...earlier.ahead].every(feature => !['#2f9e44', '#3b82f6'].includes(feature.properties.color)), 'everything else fades');
+    assert.deepEqual(earlier.latest.map(feature => feature.properties), [{ color: earlier.latest[0].properties.color, id: 'a', trip: 300 }, { color: earlier.latest[1].properties.color, id: 'b', trip: 500 }], 'each line says which trip it is, for clicks');
+
+    const current = routeLines(routes, { highlight: { id: 'b', trip: 500 }, dark: false });
+    assert.deepEqual(lines(current.picked), [[trip(5)]], 'the trip a van is on can be clicked too');
+    assert.deepEqual(lines(current.latest), [[trip(2)]]);
+
+    assert.equal(shownTrip(routes, { highlight: { id: 'a', trip: 200 } }), null, 'an earlier trip that is hidden highlights nothing');
+    assert.equal(shownTrip(routes, { selectedId: 'b', showEarlier: true, highlight: { id: 'a', trip: 300 } }), null, 'nor does a trip of a van that is hidden');
+    assert.equal(shownTrip(routes, { highlight: { id: 'a', trip: 999 } }), null, 'nor one not driven yet');
+    const calm = routeLines(routes, { highlight: { id: 'a', trip: 200 }, dark: false });
+    assert.deepEqual(calm.picked, []);
+    assert.equal(calm.latest[0].properties.color, '#2f9e44', 'and nothing fades');
 });
 
 test('vans get different colours, in name order', async () => {

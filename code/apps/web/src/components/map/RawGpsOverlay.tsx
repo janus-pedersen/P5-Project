@@ -1,6 +1,7 @@
 import { Layer, Source } from 'react-map-gl/maplibre';
 import type { ExpressionSpecification } from 'maplibre-gl';
 import type { Device } from '../../lib/devices';
+import type { TripRef } from '../../lib/routeLines';
 import { RAW_GPS_COLORS, RAW_GPS_LABELS, rawGpsFeatures, type RawGpsOffset } from '../../lib/rawGps';
 import { RAW_GPS_ARROW } from '../../lib/mapIcons';
 import { Card, cn } from '../ui';
@@ -9,8 +10,9 @@ const OFFSETS = Object.keys(RAW_GPS_COLORS) as RawGpsOffset[];
 const COLOR: ExpressionSpecification = ['match', ['get', 'offset'], 'near', RAW_GPS_COLORS.near, 'mid', RAW_GPS_COLORS.mid, 'far', RAW_GPS_COLORS.far, RAW_GPS_COLORS.off];
 
 /** Every GPS fix where the receiver put it, with an arrow for the heading it reported, coloured by how far it is from the road-matched route, with a line to where it was matched. */
-export function RawGpsOverlay({ devices, time, dark }: { devices: Device[]; time: number; dark: boolean }) {
-    const { points, lines } = rawGpsFeatures(devices, time);
+export function RawGpsOverlay({ devices, time, dark, showEarlier, selectedId, highlight }: { devices: Device[]; time: number; dark: boolean; showEarlier: boolean; selectedId?: string | null; highlight?: TripRef | null }) {
+    // Earlier trips' fixes follow the route lines: shown for every van when asked for, and always for a picked van.
+    const { points, lines } = rawGpsFeatures(devices, time, id => showEarlier || id === selectedId, highlight);
     return <>
         <Source id="raw-gps-lines" type="geojson" data={{ type: 'FeatureCollection', features: lines }}>
             <Layer id="raw-gps-lines" type="line" paint={{ 'line-color': COLOR, 'line-width': 2, 'line-opacity': 0.9 }} layout={{ 'line-cap': 'round' }} />
