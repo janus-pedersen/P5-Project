@@ -16,6 +16,7 @@ import { useMapStyle } from '../hooks/useMapStyle';
 import { useAppearMs, usePresence } from '../hooks/usePresence';
 import { registerPoiIcons } from '../lib/mapIcons';
 import { readStored, store } from '../lib/storage';
+import { RawGpsOverlay } from './map/RawGpsOverlay';
 
 // The credits sit behind the map's "i" button. MapLibre opens them at first and only closes them once the map is
 // dragged, so close them straight away; clicking the button still shows them.
@@ -54,6 +55,8 @@ const FIX_THE_MAP = '<a href="https://www.openstreetmap.org/fixthemap" target="_
 
 interface Props {
     devices: Device[]; time: number; dark: boolean; aerial: boolean;
+    /** Also draw every GPS fix where the receiver put it. */
+    rawGps?: boolean;
     /** The tool whose readings are drawn as dots. */
     toolId?: string; toolName?: string; toolEvents: ToolEvent[];
     /** The clicked van: its card stays open with buttons. */
@@ -65,7 +68,7 @@ interface Props {
     children?: ReactNode;
 }
 
-export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, time, dark, aerial, toolId, toolName, toolEvents, selectedVanId, onVanClick, onVanDoubleClick, onVanClose, onOpenVan, onPitchEnd, onReady, children }, ref) {
+export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, time, dark, aerial, rawGps = false, toolId, toolName, toolEvents, selectedVanId, onVanClick, onVanDoubleClick, onVanClose, onOpenVan, onPitchEnd, onReady, children }, ref) {
     const mapStyle = useMapStyle(dark, aerial);
     const [hoveredVan, setHoveredVan] = useState<string | null>(null);
     // Until the first tiles are in, the map is a blank box, so say it is loading.
@@ -108,6 +111,7 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
         {routes.map(({ device, view }) => view.future.length > 0 && <Source key={`future-${device.id}`} id={`future-${device.id}`} type="geojson" data={{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: view.future } }}>
             <Layer id={`future-line-${device.id}`} type="line" paint={{ 'line-color': deviceColor(device.id), 'line-width': 4, 'line-opacity': 0.7, 'line-dasharray': [2, 2] }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
         </Source>)}
+        {rawGps && <RawGpsOverlay devices={devices} time={time} dark={dark} />}
         {/* A soft glow in the van's colour under each van, so vans are easy to find when zoomed out and the model is tiny. */}
         {vanPresence.map(({ id, item: van, leaving }) => <Marker key={`glow-${id}`} longitude={van.position[0]} latitude={van.position[1]} pitchAlignment="map" rotationAlignment="map" style={{ pointerEvents: 'none' }}>
             <div className={`van-glow ${leaving ? 'map-leave' : 'map-appear'}`} style={{ '--van-color': deviceColor(id) } as CSSProperties} />
