@@ -3,11 +3,6 @@ services:
   sensors:
     labels:
       - com.centurylinklabs.watchtower.enable=true
-    # Both use the Pi's own network: on some networks (a phone hotspot in the van, 11 Dec 2026)
-    # nothing sent from Docker's own network got out, although the Pi itself was online.
-    network_mode: host
-    environment:
-      SYNC_URL: http://127.0.0.1:8080
     # The container sees all devices, so it can start without the sensors and find them when they
     # are plugged in, but it is only allowed to use the two types of serial ports below.
     volumes:
@@ -19,14 +14,16 @@ services:
   sync:
     labels:
       - com.centurylinklabs.watchtower.enable=true
-    network_mode: host
     volumes:
       - /etc/rfidtool/certs:/etc/rfidtool/certs:ro
+    # Docker copies the Pi's name servers only when the container starts. Started at home and then
+    # moved to the phone hotspot, it kept asking the home router and never found the server (11 Dec 2026).
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     environment:
       SERVER_URL: https://rfidtool.app/api/device/data
       CERTS_DIR: /etc/rfidtool/certs
-      # Only the sensors on the Pi itself may send readings, not others on the same Wi-Fi
-      LISTEN_HOST: 127.0.0.1
 
   # Keeps the two services above updated with the latest images
   watchtower:

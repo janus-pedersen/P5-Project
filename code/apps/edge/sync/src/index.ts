@@ -69,7 +69,7 @@ const app = new Hono().post('/readings', async c => {
     if (body.status) status.sensorStatus(body.status);
     return c.body(null, 204);
 });
-serve({ fetch: app.fetch, port: 8080, hostname: process.env.LISTEN_HOST });
+serve({ fetch: app.fetch, port: 8080 });
 
 // The server knows the Pi by its client certificate
 const dispatcher = CERTS_DIR
