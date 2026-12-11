@@ -1,8 +1,7 @@
-// Related greens keep the fleet palette cohesive while distinguishing routes.
-const colors = ['#218443', '#167d6b', '#4b8425', '#25755a', '#568d43', '#167d45'];
+// Clearly different hues, so you can tell at a glance which van drove where. No red: that marks missing tools.
+export const VAN_COLORS = ['#2f9e44', '#3b82f6', '#f08c00', '#9b5de5', '#15aabf', '#e64980'];
 
-export function deviceColor(id: string) {
-    let hash = 0;
-    for (const char of id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
-    return colors[hash % colors.length];
+/** A colour per van. Handed out in name order, so vans only share a colour once there are more vans than colours. */
+export function deviceColors(ids: string[]): Map<string, string> {
+    return new Map([...new Set(ids)].sort().map((id, index) => [id, VAN_COLORS[index % VAN_COLORS.length]]));
 }
