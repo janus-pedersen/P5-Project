@@ -69,7 +69,7 @@ const app = new Hono().post('/readings', async c => {
     if (body.status) status.sensorStatus(body.status);
     return c.body(null, 204);
 });
-serve({ fetch: app.fetch, port: 8080 });
+serve({ fetch: app.fetch, port: 8080, hostname: process.env.LISTEN_HOST });
 
 // The server knows the Pi by its client certificate
 const dispatcher = CERTS_DIR
@@ -84,7 +84,9 @@ while (true) {
         if (await upload(db, SERVER_URL!, dispatcher)) continue;
     } catch (error) {
         // Mostly because there is no internet while driving
-        console.error('Could not upload:', String(error));
+        // "fetch failed" alone does not say why; the cause says if it was the name lookup, the connection or the certificate
+        const cause = error instanceof Error && error.cause ? ` (${String(error.cause)})` : '';
+        console.error(`Could not upload: ${String(error)}${cause}`);
     }
     await setTimeout(10_000);
 }
