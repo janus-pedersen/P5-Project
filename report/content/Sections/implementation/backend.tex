@@ -27,6 +27,10 @@ The primary framework used to implement the web-server is Hono (ref), it's built
 
 An examples of this is making sure that a request to upload data from the edge-device is coming from an authenticated device, and not a third part trying to emulate a device. This runs through a reusable middleware function, that verifies the provided \acrshort{mtls} information, and handles any cases in which it isn't valid. That way, the final endpoint only has to handle the happy-path, if the certificate is valid.
 
+Cloudflare was also setup to handle the \acrshort{mtls} certificates, as well as the security rules. The certificates were generated on the edge devices, and their public-key counterparts where uploaded to CLoudflare's Zero Trust product, with rules configured to safeguard certain endpoints at the networking layer. Similar checks for valid certificates were also done at the application layer, both to authenticate, but also for identification purposes. That allowed each device to not have to send a unique identifier on every request, instead letting it be derived from the certificate used.
+
+\textbf{EXAMPLE CERT. MIDDLEWARE}
+
 \subsubsection{Database}
 Due to the nature of the data that was to be stored, non-\acrshort{sql} databases were out of the picture. A strict data-model was already defined, so there was no need for dynamic data. Furthermore, the ability to relate edge devices with the tags that they detected, and those to the tools they related to was a much more relevant ability to have.
 

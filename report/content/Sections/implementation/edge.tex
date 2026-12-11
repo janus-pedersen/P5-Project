@@ -1,21 +1,48 @@
+% \subsection{Edge Device}
+% To create the edge device an Raspberry PI was shosen as it is an eazy dev bord and have support for docker, wifi and usb out of the box and gave us the abilety to read the edge device in the same launge as the rest of the system (TypeScript)
+% \subsubsection{Docker Compose}
+% Docker compose are used to manage the docker containers and togheter with watstwoer automatily update the containers each 1h when there are a new upadfte on github
+% \subsubsection{Sensor Connectivity}
+% To coolect the relevent data two sensors are used a GPS module and RFID reader. They are conecte to the container that clooects date cuntinues 5 times a sec for the RFID sensor and each 5 sec for the GPS.
+
+% The GPS sensor code has some advanced logic that telles it when it should save that reading, like how mouch it moved, speed and angle.
+
+% GPS has special requirements for placement as it need line of sight to a GPS satilite.
+
+% THe RFID sensor have some limitations in range and what matirials it can pirce, there are cunducted test to show that in (SEE TESTS)
+% \subsubsection{Sensor Data}
+% The data from the sensors moved from the sensors container to the sync contaienr that stores the data for 30 days in a local sqlite thru drizzel
+% \subsubsection{Data Synchronization}
+% To make sure the data from the eagde device are tiem synced enven when there is no internet and it has been offfline for an extende amount of time the GPS time are used.
+
+% \subsubsection{CI/CD}
+% Just like on the backedne CI/CD are also used on the edge device CI test and build the changes and CD publish the containers to github container reposetory if all checks sucess then whatstower on the eagde dviece download the newest relise form there.
+
+% https://www.data-alliance.net/blog/gps-antenna-selection-guide-active-vs-passive-cable-loss-connectors-mounting
+
+
 \subsection{Edge Device}
-To create the edge device an Raspberry PI was shosen as it is an eazy dev bord and have support for docker, wifi and usb out of the box and gave us the abilety to read the edge device in the same launge as the rest of the system (TypeScript)
+To realize the proposed edge device architecture, several development boards were evaluated based on the following factors:
+
+\begin{itemize}
+    \item \textbf{Connectivity:} The device needed to support multiple sensors and external modules simultaneously, as well as provide network connectivity for communication with the cloud.
+    \item \textbf{Development:} Given the limited development period, the hardware needed to facilitate rapid iteration without requiring significant modifications to the underlying hardware or firmware. Familiar development environments and software ecosystems were therefore preferable.
+    \item \textbf{Documentation and Community Support:} The availability of documentation, existing software libraries, and community resources was considered important in reducing development time and resolving potential integration issues.
+    \item \textbf{Power Consumption:} As the device is intended to operate using the electrical system of a vehicle, hardware with unnecessarily high power consumption was considered unsuitable.
+\end{itemize}
+
+During the hardware evaluation, microcontroller-based development boards, including the ESP32-S3 and Raspberry Pi Pico, were initially considered. However, the anticipated development effort associated with integrating the \acrshort{rfid} reader, \acrshort{gps} module, and certificate-based authentication using \acrshort{mtls} made these less suitable within the available development period.
+
+The evaluation therefore primarily focused on the Raspberry Pi family of \acrshortpl{sbc}, including the Raspberry Pi Zero, Raspberry Pi 4B, and Raspberry Pi 5. These boards provide a Linux-based operating environment while supporting lower-level communication interfaces such as UART and I2C, simplifying the integration of external sensors and modules. Furthermore, the Linux environment provides access to established software libraries and development tools.
+
+Although the computational capabilities of a Raspberry Pi Zero were expected to be sufficient for the intended functionality, hardware availability and development considerations ultimately led to the selection of the Raspberry Pi 5 for the prototype. The selected board should therefore not necessarily be regarded as the optimal hardware for a final product, but rather as a suitable platform for implementing and evaluating the proposed system.
+
+The rest of this section will discuss the other thoughts and systems that went into the development of the physical edge device.
+
 \subsubsection{Docker Compose}
-Docker compose are used to manage the docker containers and togheter with watstwoer automatily update the containers each 1h when there are a new upadfte on github
+As mentioned in the earlier design chapter, both due to the amount of compute overhead available with the RPI 5, and existing experience with the system, Docker was used as a tool to help with both containerization and \acrfull{ota} updates. The entire system is developed to run as docker containers, with bindings to the physical hardware defined in the \verb|compose.yaml| file, and images hosted on our repository, with the help of the GitHub container repository.
+
 \subsubsection{Sensor Connectivity}
-To coolect the relevent data two sensors are used a GPS module and RFID reader. They are conecte to the container that clooects date cuntinues 5 times a sec for the RFID sensor and each 5 sec for the GPS.
-
-The GPS sensor code has some advanced logic that telles it when it should save that reading, like how mouch it moved, speed and angle.
-
-GPS has special requirements for placement as it need line of sight to a GPS satilite.
-
-THe RFID sensor have some limitations in range and what matirials it can pirce, there are cunducted test to show that in (SEE TESTS)
 \subsubsection{Sensor Data}
-The data from the sensors moved from the sensors container to the sync contaienr that stores the data for 30 days in a local sqlite thru drizzel
 \subsubsection{Data Synchronization}
-To make sure the data from the eagde device are tiem synced enven when there is no internet and it has been offfline for an extende amount of time the GPS time are used.
-
 \subsubsection{CI/CD}
-Just like on the backedne CI/CD are also used on the edge device CI test and build the changes and CD publish the containers to github container reposetory if all checks sucess then whatstower on the eagde dviece download the newest relise form there.
-
-https://www.data-alliance.net/blog/gps-antenna-selection-guide-active-vs-passive-cable-loss-connectors-mounting
