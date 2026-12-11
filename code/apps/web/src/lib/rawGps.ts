@@ -1,6 +1,5 @@
 import type { Device } from './devices';
 import { distance } from './mapMatching.ts';
-import { bearing } from './routePlayback.ts';
 
 type Coordinate = [number, number];
 
@@ -20,19 +19,8 @@ export function rawGpsOffset(raw: Coordinate, shown: Coordinate | null | undefin
     return { offset: metres <= 5 ? 'near' : metres <= 10 ? 'mid' : 'far', metres };
 }
 
-// Without a heading from the receiver, a fix points at the next one, if the van got at least this far.
-const MIN_MOVE_METRES = 5;
-
-/** Which way the van was going at a fix: the receiver's heading, or else towards the next fix. */
-export function rawGpsHeading(device: Device, index: number): number | undefined {
-    const point = device.points[index];
-    if (point.heading != null) return point.heading;
-    const next = device.points[index + 1];
-    return next && distance(point.position, next.position) >= MIN_MOVE_METRES ? bearing(point.position, next.position) : undefined;
-}
-
 /**
- * The fixes recorded up to `time`, each where the GPS put it and pointing the way the van was going, coloured by how far it is from the road-matched position,
+ * The fixes recorded up to `time`, each where the GPS put it and pointing the way the receiver said the van was going, coloured by how far it is from the road-matched position,
  * with a line to that position when it is more than 5 m away.
  */
 export function rawGpsFeatures(devices: Device[], time: number): { points: PointFeature[]; lines: LineFeature[] } {
@@ -43,8 +31,9 @@ export function rawGpsFeatures(devices: Device[], time: number): { points: Point
             if (point.timestamp > time) return;
             const shown = device.matched?.positions[index];
             const { offset } = rawGpsOffset(point.position, shown, Boolean(device.matched?.snapped[index]));
-            const heading = rawGpsHeading(device, index);
-            points.push({ type: 'Feature', properties: heading === undefined ? { offset } : { offset, heading }, geometry: { type: 'Point', coordinates: point.position } });
+            // Only the direction the receiver reported: nothing here is worked out from other fixes.
+            const { heading } = point;
+            points.push({ type: 'Feature', properties: heading == null ? { offset } : { offset, heading }, geometry: { type: 'Point', coordinates: point.position } });
             if (shown && offset !== 'near' && offset !== 'off') lines.push({ type: 'Feature', properties: { offset }, geometry: { type: 'LineString', coordinates: [point.position, shown] } });
         });
     }

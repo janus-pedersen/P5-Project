@@ -30,17 +30,11 @@ test('fixes of a van that is not matched yet are grey', () => {
     assert.deepEqual(rawGpsFeatures([device], 0).points.map(point => point.properties.offset), ['off']);
 });
 
-test('a fix points the way the receiver says, or else towards the next fix once the van has moved', async () => {
-    const { rawGpsHeading } = await import('../src/lib/rawGps.ts');
+test('a fix points only the way the receiver says, never worked out from other fixes', () => {
     const device = { id: 'van', points: [
         { position: at(0), timestamp: 0, heading: 90 },
         { position: at(0), timestamp: 1000 },
-        { position: at(20), timestamp: 2000 },
-        { position: at(22), timestamp: 3000 },
-        { position: at(22), timestamp: 4000 }
+        { position: at(50), timestamp: 2000 }
     ] };
-    assert.equal(rawGpsHeading(device, 0), 90);
-    assert.ok(Math.abs(rawGpsHeading(device, 1)) < 0.01, 'north towards the next fix');
-    assert.equal(rawGpsHeading(device, 2), undefined, 'moved under 5 m');
-    assert.equal(rawGpsHeading(device, 4), undefined, 'no next fix');
+    assert.deepEqual(rawGpsFeatures([device], 2000).points.map(point => point.properties.heading), [90, undefined, undefined]);
 });
