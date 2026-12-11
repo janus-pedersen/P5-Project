@@ -10,7 +10,7 @@ export const RAW_GPS_COLORS: Record<RawGpsOffset, string> = { near: '#2f9e44', m
 
 export const RAW_GPS_LABELS: Record<RawGpsOffset, string> = { near: 'within 5 m', mid: '5–10 m', far: 'over 10 m', off: 'parked or off the road' };
 
-interface PointFeature { type: 'Feature'; properties: { offset: RawGpsOffset }; geometry: { type: 'Point'; coordinates: Coordinate } }
+interface PointFeature { type: 'Feature'; properties: { offset: RawGpsOffset; heading?: number }; geometry: { type: 'Point'; coordinates: Coordinate } }
 interface LineFeature { type: 'Feature'; properties: { offset: RawGpsOffset }; geometry: { type: 'LineString'; coordinates: Coordinate[] } }
 
 export function rawGpsOffset(raw: Coordinate, shown: Coordinate | null | undefined, snapped: boolean): { offset: RawGpsOffset; metres?: number } {
@@ -20,7 +20,7 @@ export function rawGpsOffset(raw: Coordinate, shown: Coordinate | null | undefin
 }
 
 /**
- * The fixes recorded up to `time`, each where the GPS put it, coloured by how far it is from the road-matched position,
+ * The fixes recorded up to `time`, each where the GPS put it with the heading the receiver reported (never worked out from other fixes), coloured by how far it is from the road-matched position,
  * with a line to that position when it is more than 5 m away.
  */
 export function rawGpsFeatures(devices: Device[], time: number): { points: PointFeature[]; lines: LineFeature[] } {
@@ -31,7 +31,8 @@ export function rawGpsFeatures(devices: Device[], time: number): { points: Point
             if (point.timestamp > time) return;
             const shown = device.matched?.positions[index];
             const { offset } = rawGpsOffset(point.position, shown, Boolean(device.matched?.snapped[index]));
-            points.push({ type: 'Feature', properties: { offset }, geometry: { type: 'Point', coordinates: point.position } });
+            const { heading } = point;
+            points.push({ type: 'Feature', properties: heading == null ? { offset } : { offset, heading }, geometry: { type: 'Point', coordinates: point.position } });
             if (shown && offset !== 'near' && offset !== 'off') lines.push({ type: 'Feature', properties: { offset }, geometry: { type: 'LineString', coordinates: [point.position, shown] } });
         });
     }

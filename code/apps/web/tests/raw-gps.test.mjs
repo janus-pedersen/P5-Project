@@ -29,3 +29,12 @@ test('fixes of a van that is not matched yet are grey', () => {
     const device = { id: 'van', points: [{ position: at(0), timestamp: 0 }] };
     assert.deepEqual(rawGpsFeatures([device], 0).points.map(point => point.properties.offset), ['off']);
 });
+
+test('a dot carries only the heading the receiver reported, never one worked out from other fixes', () => {
+    const device = { id: 'van', points: [
+        { position: at(0), timestamp: 0, heading: 90 },
+        { position: at(0), timestamp: 1000 },
+        { position: at(50), timestamp: 2000 }
+    ] };
+    assert.deepEqual(rawGpsFeatures([device], 2000).points.map(point => point.properties.heading), [90, undefined, undefined]);
+});

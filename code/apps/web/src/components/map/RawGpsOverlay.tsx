@@ -2,12 +2,13 @@ import { Layer, Source } from 'react-map-gl/maplibre';
 import type { ExpressionSpecification } from 'maplibre-gl';
 import type { Device } from '../../lib/devices';
 import { RAW_GPS_COLORS, RAW_GPS_LABELS, rawGpsFeatures, type RawGpsOffset } from '../../lib/rawGps';
+import { RAW_GPS_ARROW } from '../../lib/mapIcons';
 import { Card, cn } from '../ui';
 
 const OFFSETS = Object.keys(RAW_GPS_COLORS) as RawGpsOffset[];
 const COLOR: ExpressionSpecification = ['match', ['get', 'offset'], 'near', RAW_GPS_COLORS.near, 'mid', RAW_GPS_COLORS.mid, 'far', RAW_GPS_COLORS.far, RAW_GPS_COLORS.off];
 
-/** Every GPS fix where the receiver put it, coloured by how far it is from the road-matched route, with a line to where it was matched. */
+/** Every GPS fix where the receiver put it, with an arrow for the heading it reported, coloured by how far it is from the road-matched route, with a line to where it was matched. */
 export function RawGpsOverlay({ devices, time, dark }: { devices: Device[]; time: number; dark: boolean }) {
     const { points, lines } = rawGpsFeatures(devices, time);
     return <>
@@ -18,9 +19,17 @@ export function RawGpsOverlay({ devices, time, dark }: { devices: Device[]; time
             <Layer id="raw-gps-points" type="circle" paint={{
                 'circle-color': COLOR,
                 // Small dots when zoomed out, where thousands of fixes overlap; full size at street level.
-                'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2, 15, 4, 18, 6],
+                'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2, 15, 5, 18, 8],
                 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 15, 1.5],
                 'circle-stroke-color': dark ? '#17212b' : '#ffffff'
+            }} />
+            {/* The heading the receiver reported, as a white arrow inside the dot; only once the dots are big enough to hold it. */}
+            <Layer id="raw-gps-headings" type="symbol" minzoom={14} filter={['has', 'heading']} layout={{
+                'icon-image': RAW_GPS_ARROW,
+                'icon-rotate': ['get', 'heading'],
+                'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map',
+                'icon-allow-overlap': true, 'icon-ignore-placement': true,
+                'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.5, 15, 0.6, 18, 0.95]
             }} />
         </Source>
     </>;
