@@ -16,6 +16,11 @@ services:
       - com.centurylinklabs.watchtower.enable=true
     volumes:
       - /etc/rfidtool/certs:/etc/rfidtool/certs:ro
+    # Docker copies the Pi's name servers only when the container starts. Started at home and then
+    # moved to the phone hotspot, it kept asking the home router and never found the server (11 Dec 2026).
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     environment:
       SERVER_URL: https://rfidtool.app/api/device/data
       CERTS_DIR: /etc/rfidtool/certs

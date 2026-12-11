@@ -84,7 +84,9 @@ while (true) {
         if (await upload(db, SERVER_URL!, dispatcher)) continue;
     } catch (error) {
         // Mostly because there is no internet while driving
-        console.error('Could not upload:', String(error));
+        // "fetch failed" alone does not say why; the cause says if it was the name lookup, the connection or the certificate
+        const cause = error instanceof Error && error.cause ? ` (${String(error.cause)})` : '';
+        console.error(`Could not upload: ${String(error)}${cause}`);
     }
     await setTimeout(10_000);
 }
