@@ -14,6 +14,19 @@ A Raspberry Pi in the van with a GPS and an RFID reader, running two containers:
 
 Each packet's `counter` is its number in the database, which is never reused, so the server can skip packets it got twice.
 
+## Wiring
+
+The GPS is on the second serial port of the Pi 5 (`/dev/ttyAMA4`), which is turned on with `dtoverlay=uart4-pi5` in `/boot/firmware/config.txt`. The first port is not used, as its send pin (pin 8) is damaged on our Pi.
+
+| GPS | Pi pin |
+| --- | --- |
+| VCC | 4 (5 V) |
+| GND | 6 (ground) |
+| RX | 32 (GPIO12, the Pi sends) |
+| TX | 33 (GPIO13, the Pi receives) |
+
+The RFID reader is on USB.
+
 ## Updates
 
 When code in `apps/edge` reaches `main`, GitHub builds new images for both containers. Watchtower on the Pi checks for new images every hour and restarts the containers with them. The packets in the database are kept.

@@ -5,7 +5,8 @@ import { readRfid } from './drivers/rfid';
 import { Sender } from './sender';
 import { GpsHealth } from './status';
 
-const GPS_PORT = '/dev/ttyAMA0';
+// The second serial port of the Pi, on pins 32 and 33 (see the README)
+const GPS_PORT = '/dev/ttyAMA4';
 const RFID_PORT = '/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0';
 // Set when GitHub builds the image
 const FIRMWARE = process.env.FIRMWARE_VERSION || 'dev';
