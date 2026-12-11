@@ -1,6 +1,5 @@
 import type { Map as MaplibreMap } from 'maplibre-gl';
 import { POI_ICON } from './mapStyle';
-import { RAW_GPS_COLORS, type RawGpsOffset } from './rawGps.ts';
 
 // Glyph outlines from lucide (ISC licence), the icon set used everywhere else in the app.
 const glyphs: Record<string, string[]> = {
@@ -67,45 +66,9 @@ function drawBadge({ color, glyph, square }: (typeof badges)[string]): ImageData
     return g.getImageData(0, 0, full, full);
 }
 
-/** The raw GPS arrow image for a colour band and theme: `raw-gps-arrow-<offset>-<light|dark>`. */
-export const RAW_GPS_ARROW = 'raw-gps-arrow-';
-const ARROW_SIZE = 24; // CSS pixels; the dot sits in the middle so the image centres on the fix
-
-/** A dot with a small arrowhead in front of it, pointing up (north); the map turns it to the heading. */
-function drawArrow(color: string, outline: string): ImageData | undefined {
-    const full = ARROW_SIZE * RATIO;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = full;
-    const g = canvas.getContext('2d');
-    if (!g) return undefined;
-    g.scale(RATIO, RATIO);
-    const c = ARROW_SIZE / 2;
-    const shape = new Path2D();
-    shape.arc(c, c, 4.5, 0, Math.PI * 2);
-    shape.moveTo(c, 1.5);
-    shape.lineTo(c + 4.5, c - 3);
-    shape.lineTo(c - 4.5, c - 3);
-    shape.closePath();
-    g.lineJoin = 'round';
-    g.lineWidth = 3;
-    g.strokeStyle = outline;
-    g.stroke(shape);
-    g.fillStyle = color;
-    g.fill(shape);
-    return g.getImageData(0, 0, full, full);
-}
-
-/** Supplies our POI badges and raw GPS arrows whenever the map asks for one, including after theme switches. */
+/** Supplies our POI badges whenever the style asks for one, including after theme switches. */
 export function registerPoiIcons(map: MaplibreMap) {
     map.setMissingStyleImageResolver(id => {
-        if (id.startsWith(RAW_GPS_ARROW)) {
-            const [offset, theme] = id.slice(RAW_GPS_ARROW.length).split('-') as [RawGpsOffset, string];
-            const color = RAW_GPS_COLORS[offset];
-            if (!color || map.hasImage(id)) return;
-            const image = drawArrow(color, theme === 'dark' ? '#17212b' : '#ffffff');
-            if (image) map.addImage(id, image, { pixelRatio: RATIO });
-            return;
-        }
         const badge = badges[id];
         if (!badge || map.hasImage(id)) return;
         const image = drawBadge(badge);
