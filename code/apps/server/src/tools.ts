@@ -4,8 +4,10 @@ import { db } from './lib/drizzle';
 import { zValidator } from '@hono/zod-validator';
 import { RFIDTagDataSchema } from '@rfidtool/contract';
 import z from 'zod';
-import { eq } from 'drizzle-orm/sql/expressions/index';
-import { max } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray } from 'drizzle-orm';
+
+/** The packets that name tags. */
+const TAG_PACKET_TYPES = ['RFID_TAG_EVENT', 'RFID_TAG_SNAPSHOT'];
 
 /**
  * The tool router should be responsible for the following
@@ -31,19 +33,8 @@ export const toolRouter = new Hono()
     })
     /** Every tag the server knows, including ones a van has read but nobody has put on a tool yet, with when a van last read it. */
     .get('/tag', async c => {
-        const [result, reads] = await db(c).batch([
-            db(c).query.tags.findMany({ with: { tool: true } }),
-            db(c)
-                .select({ epc: packet_tags.epc, lastReadAt: max(packets.timestamp) })
-                .from(packet_tags)
-                .innerJoin(packets, eq(packets.id, packet_tags.packetId))
-                .groupBy(packet_tags.epc)
-        ]);
-        const lastRead = new Map(reads.map(read => [read.epc, read.lastReadAt]));
-        return c.json(result.map(tag => {
-            const lastReadAt = lastRead.get(tag.epc);
-            return { ...tag, lastReadAt: lastReadAt ? new Date(lastReadAt).toISOString() : null };
-        }));
+        const result = await db(c).query.tags.findMany({ with: { tool: true } });
+        return c.json(result.map(tag => ({ ...tag, lastReadAt: tag.lastReadAt ? tag.lastReadAt.toISOString() : null })));
     })
     /** Remove a tag, the tool it is on and the readings of it. A van that reads it again adds it back as a new tag. */
     .delete('/tag/:epc', async c => {
@@ -135,6 +126,7 @@ export const toolRouter = new Hono()
         return c.json(result);
     })
 
+    /** The packets that mention a tool's tag. Reads only those, through the tag's readings. */
     .get('/packets', zValidator('query', z.object({ toolId: z.string() })), async c => {
         const { toolId } = c.req.valid('query');
         const tool = await db(c).select().from(tools).where(eq(tools.id, toolId)).get();
@@ -144,12 +136,30 @@ export const toolRouter = new Hono()
         if (!tool.epc) {
             return c.json({ error: 'No tag assigned' }, 400);
         }
-        const packets = await db(c).query.packets.findMany({
-            where: {
-                packet_tags: {
-                    epc: tool.epc
-                }
-            }
-        });
-        return c.json(packets);
+        const rows = await db(c)
+            .select({ packet: packets })
+            .from(packet_tags)
+            .innerJoin(packets, eq(packets.id, packet_tags.packetId))
+            .where(eq(packet_tags.epc, tool.epc));
+        return c.json(rows.map(row => row.packet));
+    })
+    /**
+     * Tag packets from every van that the server received after `after` (milliseconds), and `cursor` to pass as
+     * `after` next time. Without `after` it returns no packets, only the cursor to start from.
+     */
+    .get('/events', zValidator('query', z.object({ after: z.coerce.number().optional() })), async c => {
+        const { after } = c.req.valid('query');
+        if (after === undefined) {
+            const [first, ...rest] = TAG_PACKET_TYPES.map(type =>
+                db(c).select({ recieved: packets.recieved }).from(packets).where(eq(packets.type, type)).orderBy(desc(packets.recieved)).limit(1)
+            );
+            const newest = await db(c).batch([first, ...rest]);
+            return c.json({ cursor: Math.max(0, ...newest.map(rows => rows[0]?.recieved.getTime() ?? 0)), packets: [] });
+        }
+        const found = await db(c)
+            .select()
+            .from(packets)
+            .where(and(inArray(packets.type, TAG_PACKET_TYPES), gt(packets.recieved, new Date(after))))
+            .orderBy(packets.recieved);
+        return c.json({ cursor: Math.max(after, ...found.map(packet => packet.recieved.getTime())), packets: found });
     });
