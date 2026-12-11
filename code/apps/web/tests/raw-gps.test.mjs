@@ -38,3 +38,31 @@ test('a dot carries only the heading the receiver reported, never one worked out
     ] };
     assert.deepEqual(rawGpsFeatures([device], 2000).points.map(point => point.properties.heading), [90, undefined, undefined]);
 });
+
+test('fixes from earlier trips are left out unless asked for, like the route lines', () => {
+    const minute = 60_000;
+    // A first trip, 20 minutes parked, then a second trip.
+    const drive = (start, from) => [0, 1, 2].map(step => ({ position: at(from + step * 300), timestamp: start + step * minute }));
+    const parked = Array.from({ length: 20 }, (_, step) => ({ position: at(600), timestamp: (3 + step) * minute }));
+    const points = [...drive(0, 0), ...parked, ...drive(23 * minute, 600).slice(1)];
+    const device = { id: 'van', points };
+    const time = points.at(-1).timestamp;
+    const latest = rawGpsFeatures([device], time, () => false).points;
+    assert.ok(latest.length < points.length, 'the first trip and the stop before this one are hidden');
+    assert.deepEqual(latest.at(-1).geometry.coordinates, at(1200));
+    assert.ok(latest.every(point => point.geometry.coordinates[1] >= at(600)[1]), 'nothing from the first trip');
+    assert.equal(rawGpsFeatures([device], time, () => true).points.length, points.length);
+    assert.equal(rawGpsFeatures([device], 2 * minute, () => false).points.length, 3, 'on the first trip, all of it shows');
+});
+
+test('while a trip is highlighted, fixes outside it fade', () => {
+    const minute = 60_000;
+    const drive = (start, from) => [0, 1, 2].map(step => ({ position: at(from + step * 300), timestamp: start + step * minute }));
+    const parked = Array.from({ length: 20 }, (_, step) => ({ position: at(600), timestamp: (3 + step) * minute }));
+    const points = [...drive(0, 0), ...parked, ...drive(23 * minute, 600).slice(1)];
+    const vans = [{ id: 'van', points }, { id: 'other', points: [{ position: at(0), timestamp: 0 }] }];
+    const time = points.at(-1).timestamp;
+    const faded = rawGpsFeatures(vans, time, () => true, { id: 'van', trip: 0 }).points.map(point => Boolean(point.properties.faded));
+    assert.deepEqual(faded, [false, false, false, ...Array(points.length - 3).fill(true), true], 'only the first trip stands out, not the other van');
+    assert.ok(rawGpsFeatures(vans, time, () => true, null).points.every(point => !point.properties.faded));
+});
