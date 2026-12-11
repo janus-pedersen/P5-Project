@@ -1,5 +1,5 @@
 import { forwardRef, useState, type CSSProperties, type ReactNode } from 'react';
-import Map, { Layer, Marker, Source, type MapRef } from 'react-map-gl/maplibre';
+import Map, { Marker, type MapRef } from 'react-map-gl/maplibre';
 import { lastHeading, type Device } from '../lib/devices';
 import { deviceColor } from '../lib/deviceColors';
 import { TrackpadControls } from './TrackpadControls';
@@ -17,6 +17,7 @@ import { useAppearMs, usePresence } from '../hooks/usePresence';
 import { registerPoiIcons } from '../lib/mapIcons';
 import { readStored, store } from '../lib/storage';
 import { RawGpsOverlay } from './map/RawGpsOverlay';
+import { RouteLines } from './map/RouteLines';
 
 // The credits sit behind the map's "i" button. MapLibre opens them at first and only closes them once the map is
 // dragged, so close them straight away; clicking the button still shows them.
@@ -104,13 +105,7 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
         <TrackpadControls />
         <AccuracyOverlay id="vehicle-gps-accuracy" features={accuracyFeatures} />
         <ToolEventMarkers key={toolId ?? 'no-tool'} events={toolEvents} time={time} toolName={toolName} />
-        {routes.map(({ device, view }) => view.past.length > 0 && <Source key={device.id} id={`route-${device.id}`} type="geojson" data={{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: view.past } }}>
-            <Layer id={`route-casing-${device.id}`} type="line" paint={{ 'line-color': dark ? '#17212b' : '#ffffff', 'line-width': 8, 'line-opacity': 0.9 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
-            <Layer id={`route-line-${device.id}`} type="line" paint={{ 'line-color': deviceColor(device.id), 'line-width': 5 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
-        </Source>)}
-        {routes.map(({ device, view }) => view.future.length > 0 && <Source key={`future-${device.id}`} id={`future-${device.id}`} type="geojson" data={{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: view.future } }}>
-            <Layer id={`future-line-${device.id}`} type="line" paint={{ 'line-color': deviceColor(device.id), 'line-width': 4, 'line-opacity': 0.7, 'line-dasharray': [2, 2] }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
-        </Source>)}
+        <RouteLines routes={routes.map(({ device, view }) => ({ id: device.id, color: deviceColor(device.id), past: view.past, future: view.future }))} selectedId={selectedVanId} dark={dark} />
         {rawGps && <RawGpsOverlay devices={devices} time={time} dark={dark} />}
         {/* A soft glow in the van's colour under each van, so vans are easy to find when zoomed out and the model is tiny. */}
         {vanPresence.map(({ id, item: van, leaving }) => <Marker key={`glow-${id}`} longitude={van.position[0]} latitude={van.position[1]} pitchAlignment="map" rotationAlignment="map" style={{ pointerEvents: 'none' }}>

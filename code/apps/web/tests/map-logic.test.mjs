@@ -67,6 +67,39 @@ test('route playback interpolates safely without revealing future points', async
     assert.ok(Math.abs(Math.abs(dateline.position[0]) - 180) < 1e-9, 'interpolation crosses the short way around the globe');
 });
 
+test('a long stop splits the route into trips', async () => {
+    const { routeAtTime } = await loadModule('routePlayback');
+    const minute = 60_000;
+    // Drive about 1 km, stand at a customer for 20 minutes with fixes every minute (and a little GPS jitter), then drive on.
+    const drive = (start, from, to) => [0, 1, 2].map(step => ({ position: [from[0] + (to[0] - from[0]) * step / 2, from[1] + (to[1] - from[1]) * step / 2], timestamp: start + step * minute }));
+    const stop = Array.from({ length: 20 }, (_, step) => ({ position: [10.01 + (step % 2) * 0.00005, 56], timestamp: 3 * minute + step * minute }));
+    const points = [...drive(0, [10, 56], [10.01, 56]).slice(0, 2), ...stop, ...drive(23 * minute, [10.01, 56], [10.02, 56])];
+    const route = routeAtTime({ id: 'van', points }, points.at(-1).timestamp);
+    assert.equal(route.past.length, 2, 'the drive there and the drive on are separate trips');
+    assert.deepEqual(route.past.at(-1).at(-1), [10.02, 56]);
+    const parked = routeAtTime({ id: 'van', points }, 10 * minute);
+    assert.equal(parked.past.length, 1, 'standing at the stop draws no extra trip');
+    assert.equal(parked.future.length, 1);
+    const brief = [...points.slice(0, 7), ...drive(8 * minute, [10.01, 56], [10.02, 56])];
+    const shortStop = routeAtTime({ id: 'van', points: brief }, brief.at(-1).timestamp);
+    assert.equal(shortStop.past.length, 1, 'a few minutes at a red light or a quick drop-off stays one trip');
+});
+
+test('only the latest trip is drawn bold; earlier ones are pale unless the van is picked', async () => {
+    const { routeLines, mixColor } = await loadModule('routeLines');
+    assert.equal(mixColor('#000000', '#ffffff', 0.5), '#808080');
+    const trip = n => [[n, 0], [n + 1, 0]];
+    const routes = [{ id: 'a', color: '#218443', past: [trip(0), trip(1), trip(2)], future: [trip(3), trip(4)] }, { id: 'b', color: '#167d6b', past: [trip(5)], future: [] }];
+    const { earlier, latest, ahead } = routeLines(routes, { dark: false });
+    assert.deepEqual(latest.map(feature => feature.geometry.coordinates), [[trip(2)], [trip(5)]]);
+    assert.deepEqual(earlier.map(feature => feature.geometry.coordinates), [[trip(0), trip(1)]], 'a van with one trip has nothing faded');
+    assert.notEqual(earlier[0].properties.color, '#218443');
+    assert.deepEqual(ahead.map(feature => feature.geometry.coordinates), [[trip(3)]], 'only the next stretch is drawn ahead');
+    const picked = routeLines(routes, { selectedId: 'a', dark: false });
+    assert.equal(picked.earlier[0].properties.color, '#218443');
+    assert.equal(picked.earlier[0].properties.rank, 1);
+});
+
 test('playback follows the matched road between fixes', async () => {
     const { routeAtTime, devicePositionAtTime } = await loadModule('routePlayback');
     const points = [{ position: [10, 56.0001], timestamp: 0 }, { position: [10.002, 56.0001], timestamp: 10000 }, { position: [10.002, 56.0001], timestamp: 20000 }];
