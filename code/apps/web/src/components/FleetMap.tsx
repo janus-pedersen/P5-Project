@@ -1,7 +1,7 @@
-import { forwardRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { forwardRef, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import Map, { Marker, type MapRef } from 'react-map-gl/maplibre';
 import { lastHeading, type Device } from '../lib/devices';
-import { deviceColor } from '../lib/deviceColors';
+import { deviceColors } from '../lib/deviceColors';
 import { TrackpadControls } from './TrackpadControls';
 import { VanMarkers, type Van } from './VanMarkers';
 import { routeAtTime } from '../lib/routePlayback';
@@ -58,6 +58,8 @@ interface Props {
     devices: Device[]; time: number; dark: boolean; aerial: boolean;
     /** Also draw every GPS fix where the receiver put it. */
     rawGps?: boolean;
+    /** Draw every van's earlier trips too, not only the one it is on. A picked van always shows its own. */
+    earlierTrips?: boolean;
     /** The tool whose readings are drawn as dots. */
     toolId?: string; toolName?: string; toolEvents: ToolEvent[];
     /** The clicked van: its card stays open with buttons. */
@@ -69,12 +71,14 @@ interface Props {
     children?: ReactNode;
 }
 
-export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, time, dark, aerial, rawGps = false, toolId, toolName, toolEvents, selectedVanId, onVanClick, onVanDoubleClick, onVanClose, onOpenVan, onPitchEnd, onReady, children }, ref) {
+export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, time, dark, aerial, rawGps = false, earlierTrips = false, toolId, toolName, toolEvents, selectedVanId, onVanClick, onVanDoubleClick, onVanClose, onOpenVan, onPitchEnd, onReady, children }, ref) {
     const mapStyle = useMapStyle(dark, aerial);
     const [hoveredVan, setHoveredVan] = useState<string | null>(null);
     // Until the first tiles are in, the map is a blank box, so say it is loading.
     const [drawn, setDrawn] = useState(false);
     const checkDrawn = (map: MaplibreMap) => { if (!drawn && mapDrawn(map)) setDrawn(true); };
+    const colors = useMemo(() => deviceColors(devices.map(device => device.id)), [devices]);
+    const deviceColor = (id: string) => colors.get(id) ?? '#2f9e44';
     const routes = devices.map(device => {
         const view = routeAtTime(device, time);
         const points = device.points.filter(point => point.timestamp <= time);
@@ -105,7 +109,7 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
         <TrackpadControls />
         <AccuracyOverlay id="vehicle-gps-accuracy" features={accuracyFeatures} />
         <ToolEventMarkers key={toolId ?? 'no-tool'} events={toolEvents} time={time} toolName={toolName} />
-        <RouteLines routes={routes.map(({ device, view }) => ({ id: device.id, color: deviceColor(device.id), past: view.past, future: view.future }))} selectedId={selectedVanId} dark={dark} />
+        <RouteLines routes={routes.map(({ device, view }) => ({ id: device.id, color: deviceColor(device.id), past: view.past, future: view.future }))} selectedId={selectedVanId} showEarlier={earlierTrips} dark={dark} />
         {rawGps && <RawGpsOverlay devices={devices} time={time} dark={dark} />}
         {/* A soft glow in the van's colour under each van, so vans are easy to find when zoomed out and the model is tiny. */}
         {vanPresence.map(({ id, item: van, leaving }) => <Marker key={`glow-${id}`} longitude={van.position[0]} latitude={van.position[1]} pitchAlignment="map" rotationAlignment="map" style={{ pointerEvents: 'none' }}>

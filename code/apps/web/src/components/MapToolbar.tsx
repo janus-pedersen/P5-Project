@@ -1,10 +1,10 @@
 import type { ReactNode, RefObject } from 'react';
-import { AlertCircle, Crosshair, Map as MapIcon, Minus, Plus, RefreshCw, Satellite } from 'lucide-react';
+import { AlertCircle, Crosshair, History, Map as MapIcon, Minus, Plus, RefreshCw, Satellite } from 'lucide-react';
 import type { MapRef } from 'react-map-gl/maplibre';
 import { MapCompass } from './MapCompass';
 import { Card, IconButton, SegmentedControl, Tooltip, type Tone } from './ui';
 
-interface ViewProps { loading: boolean; error: string; is3D: boolean; aerial: boolean; rawGps: boolean; onToggleAerial: () => void; onToggleRawGps: () => void; onRefresh: () => void; onToggleView: () => void }
+interface ViewProps { loading: boolean; error: string; is3D: boolean; aerial: boolean; rawGps: boolean; earlierTrips: boolean; onToggleAerial: () => void; onToggleRawGps: () => void; onToggleEarlierTrips: () => void; onRefresh: () => void; onToggleView: () => void }
 interface ZoomProps { onZoomIn: () => void; onZoomOut: () => void; map: RefObject<MapRef | null>; mapReady: boolean }
 
 interface MapButtonProps {
@@ -26,7 +26,7 @@ function MapButton({ label, tip = label, side, tone, loading, pressed, onClick, 
 
 /** All map buttons in one floating bar; used on phones, where there is no menu to hold the view settings. On a phone the
     buttons are 44px with no gaps, so all of them (even with the error button) fit a 360px wide screen. */
-export function MapToolbar({ loading, error, is3D, aerial, rawGps, onToggleAerial, onToggleRawGps, onRefresh, onZoomIn, onZoomOut, onToggleView, map, mapReady }: ViewProps & ZoomProps) {
+export function MapToolbar({ loading, error, is3D, aerial, rawGps, earlierTrips, onToggleAerial, onToggleRawGps, onToggleEarlierTrips, onRefresh, onZoomIn, onZoomOut, onToggleView, map, mapReady }: ViewProps & ZoomProps) {
     return <Card as="nav" aria-label="Map tools" className="max-w-full overflow-x-auto p-1 shadow-md">
         <div className="flex w-max flex-nowrap items-center gap-0.5 max-md:gap-0">
             <MapButton label="Refresh data" loading={loading} onClick={onRefresh}><RefreshCw size={19} /></MapButton>
@@ -37,6 +37,7 @@ export function MapToolbar({ loading, error, is3D, aerial, rawGps, onToggleAeria
             <MapCompass map={map} mapReady={mapReady} tooltipPosition="top" />
             <MapButton label={aerial ? 'Show street map' : 'Show aerial photo'} pressed={aerial} onClick={onToggleAerial}>{aerial ? <MapIcon size={19} /> : <Satellite size={19} />}</MapButton>
             <MapButton label={is3D ? 'Switch to 2D view' : 'Switch to 3D view'} onClick={onToggleView}><span className="text-xs font-bold">{is3D ? '2D' : '3D'}</span></MapButton>
+            <MapButton label={earlierTrips ? 'Hide earlier trips' : 'Show earlier trips'} pressed={earlierTrips} onClick={onToggleEarlierTrips}><History size={19} /></MapButton>
             <MapButton label={rawGps ? 'Hide raw GPS points' : 'Show raw GPS points'} pressed={rawGps} onClick={onToggleRawGps}><Crosshair size={19} /></MapButton>
         </div>
     </Card>;
@@ -52,7 +53,7 @@ export function MapZoomControls({ onZoomIn, onZoomOut, map, mapReady }: ZoomProp
 }
 
 /** Street/aerial, 2D/3D and refresh, docked in the left menu under the missing tools. */
-export function MapViewSettings({ loading, error, is3D, aerial, rawGps, onToggleAerial, onToggleRawGps, onRefresh, onToggleView }: ViewProps) {
+export function MapViewSettings({ loading, error, is3D, aerial, rawGps, earlierTrips, onToggleAerial, onToggleRawGps, onToggleEarlierTrips, onRefresh, onToggleView }: ViewProps) {
     return <section className="flex-none border-t border-line pb-0.5 pt-2.5" aria-label="Map view">
         <div className="flex flex-nowrap items-center gap-1.5">
             <SegmentedControl size="xs" className="flex-1" aria-label="Map type" value={aerial ? 'aerial' : 'street'} onChange={value => { if ((value === 'aerial') !== aerial) onToggleAerial(); }}
@@ -66,6 +67,10 @@ export function MapViewSettings({ loading, error, is3D, aerial, rawGps, onToggle
             </Tooltip>
         </div>
         <label className="mt-2 flex cursor-pointer select-none items-center gap-2 px-0.5 text-xs text-dimmed hover:text-fg">
+            <input type="checkbox" checked={earlierTrips} onChange={onToggleEarlierTrips} className="size-3.5 accent-primary" />
+            Show earlier trips
+        </label>
+        <label className="mt-1.5 flex cursor-pointer select-none items-center gap-2 px-0.5 text-xs text-dimmed hover:text-fg">
             <input type="checkbox" checked={rawGps} onChange={onToggleRawGps} className="size-3.5 accent-primary" />
             Show raw GPS points
         </label>

@@ -30,6 +30,7 @@ import { navigate, type MapFocus } from '../router';
 const AERIAL_KEY = 'map-aerial';
 const RANGE_KEY = 'timeline-range';
 const RAW_GPS_KEY = 'map-raw-gps';
+const EARLIER_TRIPS_KEY = 'map-earlier-trips';
 
 /** How far the map tilts in 3D. */
 const TILT = 60;
@@ -74,6 +75,8 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     const pickedView = useRef<'2d' | '3d' | null>(null);
     const [aerial, setAerial] = useState(() => readStored(AERIAL_KEY) === '1');
     const [rawGps, setRawGps] = useState(() => readStored(RAW_GPS_KEY) === '1');
+    // Off unless asked for: every earlier trip of every van at once is a tangle of lines over the same roads.
+    const [earlierTrips, setEarlierTrips] = useState(() => readStored(EARLIER_TRIPS_KEY) === '1');
     const [range, setRange] = useState<TimeRange>(() => readStored(RANGE_KEY) === 'all' ? 'all' : 'day');
     // Moved on once a minute, so the last-24-hours window slides without re-rendering every second.
     const now = useNow(60_000);
@@ -218,7 +221,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
 
     const missingProps = { tools: lost, loading: catalog.loading, live: playback.live, time, openId: openLost, onShow: showLost };
     const viewProps = {
-        loading: fleet.loading || catalog.loading, error: [fleet.error, catalog.error].filter(Boolean).join(' '), is3D, aerial, rawGps,
+        loading: fleet.loading || catalog.loading, error: [fleet.error, catalog.error].filter(Boolean).join(' '), is3D, aerial, rawGps, earlierTrips,
         onToggleAerial: () => {
             const next = !aerial;
             setAerial(next);
@@ -228,6 +231,11 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
             const next = !rawGps;
             setRawGps(next);
             store(RAW_GPS_KEY, next ? '1' : '0');
+        },
+        onToggleEarlierTrips: () => {
+            const next = !earlierTrips;
+            setEarlierTrips(next);
+            store(EARLIER_TRIPS_KEY, next ? '1' : '0');
         },
         onRefresh: refreshAll,
         onToggleView: () => {
@@ -244,7 +252,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     // `map-page` and `map-page-docked` place and restyle MapLibre's credits button in global.css.
     return <div className={cn('map-page @container relative size-full overflow-hidden', docked && 'map-page-docked')}>
         <FleetMap
-            ref={map} devices={mapDevices} time={time} dark={dark} aerial={aerial} rawGps={rawGps}
+            ref={map} devices={mapDevices} time={time} dark={dark} aerial={aerial} rawGps={rawGps} earlierTrips={earlierTrips}
             toolId={focusedTool?.id} toolName={focusedTool?.name} toolEvents={focusedEvents}
             selectedVanId={selectedVan} onVanClick={selectVan} onVanDoubleClick={zoomToVan} onVanClose={closeVan} onOpenVan={openVan}
             onPitchEnd={pitch => setIs3D(pitch > 1)} onReady={() => setMapReady(true)}>
