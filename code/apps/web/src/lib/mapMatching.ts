@@ -19,7 +19,7 @@ interface TraceResponse {
 
 export const DEFAULT_MATCHING_URL = 'https://valhalla1.openstreetmap.de';
 // Bump when the drawn result changes, so routes matched by an older version are matched again.
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const CACHE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 // Valhalla limits a trace to 16,000 points and 200 km; stay well inside both.
 const MAX_BATCH_POINTS = 2000;
@@ -50,8 +50,15 @@ const MAX_SNAP_METRES = 50;
 const MIN_SNAP_METRES = 25;
 // Half a lane: how far right of a two-way street's centre line vans are drawn.
 const LANE_OFFSET_METRES = 1.75;
-interface CacheEntry { signature: string; savedAt: number; matched: MatchedRoute }
+/** One request's result: where each fix sits on the road, and the road driven between them. */
+interface Match { snapped: (Coordinate | null)[]; paths: (Coordinate[] | null)[] }
+/** Results by the exact trace sent, so a finished trip is not sent again whenever the van records a new fix. */
+type TraceCache = Map<string, Match & { savedAt: number }>;
+interface CacheEntry { signature: string; savedAt: number; matched: MatchedRoute; traces?: [string, Match & { savedAt: number }][] }
 const memoryCache = new Map<string, CacheEntry>();
+const traceCaches = new Map<string, TraceCache>();
+
+const fresh = (savedAt: number) => Number.isFinite(savedAt) && Date.now() >= savedAt && Date.now() - savedAt < CACHE_AGE_MS;
 
 function validMatch(value: unknown, length: number): value is MatchedRoute {
     if (!value || typeof value !== 'object') return false;
@@ -74,14 +81,17 @@ export async function matchRouteCached(baseUrl: string, deviceId: string, points
             if (value) cached = JSON.parse(value) as CacheEntry;
         } catch { /* Storage can be disabled or full. */ }
     }
-    if (cached && cached.signature === signature && Number.isFinite(cached.savedAt) && Date.now() >= cached.savedAt && Date.now() - cached.savedAt < CACHE_AGE_MS && validMatch(cached.matched, points.length)) {
+    if (cached && cached.signature === signature && fresh(cached.savedAt) && validMatch(cached.matched, points.length)) {
         signal?.throwIfAborted();
         memoryCache.set(key, cached);
         return cached.matched;
     }
-    const matched = await matchRoute(baseUrl, points, signal, onRetry);
+    // Kept between calls, so trips matched before a newer fix cancelled the work are not lost.
+    const traces: TraceCache = traceCaches.get(key) ?? new Map(Array.isArray(cached?.traces) ? cached.traces : []);
+    traceCaches.set(key, traces);
+    const matched = await matchRoute(baseUrl, points, signal, onRetry, traces);
     signal?.throwIfAborted();
-    const entry = { signature, savedAt: Date.now(), matched };
+    const entry: CacheEntry = { signature, savedAt: Date.now(), matched, traces: [...traces] };
     memoryCache.set(key, entry);
     try { localStorage.setItem(key, JSON.stringify(entry)); } catch { /* The in-memory cache still works. */ }
     return matched;
@@ -268,11 +278,20 @@ function keepRight(shape: Coordinate[], edges: NonNullable<TraceResponse['edges'
     });
 }
 
-/** Split a trace into overlapping batches the public service accepts. */
-function batches(points: GpsPoint[]): [number, number][] {
+/**
+ * Split a trace into one batch per trip (`starts` holds the first fix of each), and long trips into
+ * overlapping batches the public service accepts. A fix alone in its trip has nothing to match.
+ */
+function batches(points: GpsPoint[], starts: Set<number>): [number, number][] {
     const result: [number, number][] = [];
     let start = 0, metres = 0;
     for (let i = 1; i < points.length; i++) {
+        if (starts.has(i)) {
+            if (i - 1 > start) result.push([start, i - 1]);
+            start = i;
+            metres = 0;
+            continue;
+        }
         metres += distance(points[i - 1].position, points[i].position);
         if (i - start + 1 >= MAX_BATCH_POINTS || metres >= MAX_BATCH_METRES || i === points.length - 1) {
             result.push([start, i]);
@@ -283,48 +302,66 @@ function batches(points: GpsPoint[]): [number, number][] {
     return result;
 }
 
-/** Snap one list of moving fixes; paths are not yet checked for gaps or detours. */
-async function matchFixes(url: URL, points: GpsPoint[], signal?: AbortSignal, onRetry?: () => void): Promise<{ snapped: (Coordinate | null)[]; paths: (Coordinate[] | null)[] }> {
+/** Snap one batch of fixes with a single request. */
+async function matchBatch(url: URL, batch: GpsPoint[], signal?: AbortSignal, onRetry?: () => void): Promise<Match> {
+    const snapped: (Coordinate | null)[] = batch.map(() => null);
+    const paths: (Coordinate[] | null)[] = batch.slice(1).map(() => null);
+    const body = JSON.stringify({
+        shape: batch.map(point => ({ lon: point.position[0], lat: point.position[1] })),
+        costing: 'auto',
+        shape_match: 'map_snap',
+        filters: { action: 'include', attributes: ['shape', 'edge.begin_shape_index', 'edge.end_shape_index', 'edge.traversability', 'matched.point', 'matched.type', 'matched.edge_index', 'matched.begin_route_discontinuity', 'matched.end_route_discontinuity'] }
+    });
+    const response = await fetchWithRetry(url, body, signal, onRetry);
+    // A 400 means this stretch could not be matched (for example far from any road); keep it as recorded.
+    if (response.status === 400) return { snapped, paths };
+    if (!response.ok) throw new Error(`Map matching returned ${response.status}`);
+    const result: TraceResponse = await response.json();
+    const matchedPoints = result.matched_points;
+    const edges = result.edges;
+    if (!result.shape || !edges || !matchedPoints || matchedPoints.length !== batch.length) return { snapped, paths };
+    const shape = keepRight(decodePolyline6(result.shape), edges);
+    if (shape.length < 2) return { snapped, paths };
+    const cumulative = [0];
+    for (let i = 1; i < shape.length; i++) cumulative.push(cumulative[i - 1] + distance(shape[i - 1], shape[i]));
+    let previous: number | undefined;
+    for (let i = 0; i < batch.length; i++) {
+        const match = matchedPoints[i];
+        const edge = match.type !== 'unmatched' && match.edge_index !== undefined ? edges[match.edge_index] : undefined;
+        let offset: number | undefined;
+        if (edge && Number.isFinite(match.lon) && Number.isFinite(match.lat)) {
+            const begin = Math.max(0, Math.min(shape.length - 2, edge.begin_shape_index ?? 0));
+            const end = Math.max(begin + 1, Math.min(shape.length - 1, edge.end_shape_index ?? shape.length - 1));
+            offset = along(shape, cumulative, [match.lon, match.lat], begin, end);
+        }
+        const continuous = i > 0 && previous !== undefined && offset !== undefined && !matchedPoints[i - 1].end_route_discontinuity && !match.begin_route_discontinuity;
+        // Jitter can place a slow van slightly "behind" itself; keep it where it was.
+        if (continuous && previous !== undefined && offset !== undefined && offset < previous) offset = previous;
+        snapped[i] = offset === undefined ? null : pointAlong(shape, cumulative, offset).point;
+        if (i > 0) paths[i - 1] = continuous && previous !== undefined && offset !== undefined ? slice(shape, cumulative, previous, offset) : null;
+        previous = offset;
+    }
+    return { snapped, paths };
+}
+
+/** Snap a list of fixes, trip by trip; paths are not yet checked for gaps or detours. Results are reused from and kept in `cache`. */
+async function matchFixes(url: URL, points: GpsPoint[], starts: Set<number>, signal?: AbortSignal, onRetry?: () => void, cache: TraceCache = new Map()): Promise<Match> {
     const snapped: (Coordinate | null)[] = points.map(() => null);
     const paths: (Coordinate[] | null)[] = points.slice(1).map(() => null);
-    for (const [first, last] of batches(points)) {
+    const used = new Set<string>();
+    for (const [first, last] of batches(points, starts)) {
         const batch = points.slice(first, last + 1);
-        const body = JSON.stringify({
-            shape: batch.map(point => ({ lon: point.position[0], lat: point.position[1] })),
-            costing: 'auto',
-            shape_match: 'map_snap',
-            filters: { action: 'include', attributes: ['shape', 'edge.begin_shape_index', 'edge.end_shape_index', 'edge.traversability', 'matched.point', 'matched.type', 'matched.edge_index', 'matched.begin_route_discontinuity', 'matched.end_route_discontinuity'] }
-        });
-        const response = await fetchWithRetry(url, body, signal, onRetry);
-        // A 400 means this stretch could not be matched (for example far from any road); keep it as recorded.
-        if (response.status === 400) continue;
-        if (!response.ok) throw new Error(`Map matching returned ${response.status}`);
-        const result: TraceResponse = await response.json();
-        const matchedPoints = result.matched_points;
-        const edges = result.edges;
-        if (!result.shape || !edges || !matchedPoints || matchedPoints.length !== batch.length) continue;
-        const shape = keepRight(decodePolyline6(result.shape), edges);
-        if (shape.length < 2) continue;
-        const cumulative = [0];
-        for (let i = 1; i < shape.length; i++) cumulative.push(cumulative[i - 1] + distance(shape[i - 1], shape[i]));
-        let previous: number | undefined;
-        for (let i = 0; i < batch.length; i++) {
-            const match = matchedPoints[i];
-            const edge = match.type !== 'unmatched' && match.edge_index !== undefined ? edges[match.edge_index] : undefined;
-            let offset: number | undefined;
-            if (edge && Number.isFinite(match.lon) && Number.isFinite(match.lat)) {
-                const begin = Math.max(0, Math.min(shape.length - 2, edge.begin_shape_index ?? 0));
-                const end = Math.max(begin + 1, Math.min(shape.length - 1, edge.end_shape_index ?? shape.length - 1));
-                offset = along(shape, cumulative, [match.lon, match.lat], begin, end);
-            }
-            const continuous = i > 0 && previous !== undefined && offset !== undefined && !matchedPoints[i - 1].end_route_discontinuity && !match.begin_route_discontinuity;
-            // Jitter can place a slow van slightly "behind" itself; keep it where it was.
-            if (continuous && previous !== undefined && offset !== undefined && offset < previous) offset = previous;
-            snapped[first + i] = offset === undefined ? null : pointAlong(shape, cumulative, offset).point;
-            if (i > 0) paths[first + i - 1] = continuous && previous !== undefined && offset !== undefined ? slice(shape, cumulative, previous, offset) : null;
-            previous = offset;
+        const trace = JSON.stringify(batch.map(point => point.position));
+        let match = cache.get(trace);
+        if (!match || !fresh(match.savedAt)) {
+            match = { ...await matchBatch(url, batch, signal, onRetry), savedAt: Date.now() };
+            cache.set(trace, match);
         }
+        used.add(trace);
+        match.snapped.forEach((point, i) => { snapped[first + i] = point; });
+        match.paths.forEach((path, i) => { paths[first + i] = path; });
     }
+    for (const trace of cache.keys()) if (!used.has(trace)) cache.delete(trace);
     return { snapped, paths };
 }
 
@@ -483,7 +520,7 @@ function maxSnapMetres(point: GpsPoint): number {
  * Moving fixes go onto the road. A stop goes onto the road only when it is right next to it
  * (stopped in traffic or parked at the kerb); a van parked in a yard keeps its spot.
  */
-export async function matchRoute(baseUrl: string, points: GpsPoint[], signal?: AbortSignal, onRetry?: () => void): Promise<MatchedRoute> {
+export async function matchRoute(baseUrl: string, points: GpsPoint[], signal?: AbortSignal, onRetry?: () => void, cache?: TraceCache): Promise<MatchedRoute> {
     const url = new URL('trace_attributes', `${baseUrl.replace(/\/+$/, '')}/`);
     const { anchors, groups } = groupFixes(points);
     if (!groups.size) return { positions: points.map(() => null), snapped: points.map(() => false), paths: points.slice(1).map(() => null) };
@@ -494,7 +531,13 @@ export async function matchRoute(baseUrl: string, points: GpsPoint[], signal?: A
         const group = groups.get(index);
         return group?.stop ? { ...points[index], position: centre(group.members) } : points[index];
     });
-    const fixes = kept.length > 1 ? await matchFixes(url, representatives, signal, onRetry) : { snapped: [null], paths: [] };
+    // After a silence the van can turn up anywhere, so each trip is matched on its own. Matched together, the
+    // matcher explains how the van got from its parking spot to the next fix by moving the start of the trip onto a nearby road.
+    const starts = new Set<number>();
+    for (let i = 1; i < points.length; i++) {
+        if (anchors[i] !== anchors[i - 1] && points[i].timestamp - points[i - 1].timestamp > MAX_PATH_GAP_MS) starts.add(order.get(anchors[i]) ?? -1);
+    }
+    const fixes = await matchFixes(url, representatives, starts, signal, onRetry, cache);
     // A fix snapped further than its accuracy allows probably landed on the wrong road.
     const plausible = representatives.map((point, position) => {
         const fix = fixes.snapped[position];

@@ -289,6 +289,33 @@ test('matching follows roads, keeps parked vans still and rejects invented detou
     } finally { globalThis.fetch = oldFetch; }
 });
 
+test('each trip is matched on its own, and finished trips are not sent again', async () => {
+    const oldFetch = globalThis.fetch;
+    const sent = [];
+    globalThis.fetch = async (_url, init) => {
+        const fixes = JSON.parse(init.body).shape.map(point => [point.lon, point.lat]);
+        sent.push(fixes);
+        return okReply(traceReply([[9.99, 56], [10.05, 56]], fixes.map(([lon]) => [lon, 56])));
+    };
+    try {
+        const { matchRouteCached } = await loadModule('mapMatching', 'trips');
+        const drive = (start, longitude) => [0, 1, 2, 3].map(k => ({ position: [longitude + 0.002 * k, 56], timestamp: start + k * 5000, speed: 12, accuracy: 5 }));
+        // The van parks, sends nothing for an hour, and is next heard from a little further on.
+        const points = [...drive(0, 10), ...drive(3600000, 10.008)];
+        const route = await matchRouteCached('https://trips.example', 'van', points);
+        assert.deepEqual(sent, [points.slice(0, 4), points.slice(4)].map(trip => trip.map(point => point.position)), 'the parking spot never pulls the next trip onto another road');
+        assert.deepEqual(route.snapped, Array(8).fill(true));
+        assert.equal(route.paths[3], null, 'no road is guessed across the silence');
+        assert.ok(route.paths.every((path, i) => i === 3 || path));
+
+        const next = { position: [10.016, 56], timestamp: 3620000, speed: 12, accuracy: 5 };
+        const grown = await matchRouteCached('https://trips.example', 'van', [...points, next]);
+        assert.equal(sent.length, 3, 'a new fix only sends the trip it belongs to');
+        assert.equal(sent[2].length, 5);
+        assert.deepEqual(grown.positions.slice(0, 8), route.positions);
+    } finally { globalThis.fetch = oldFetch; }
+});
+
 test('a turn stays in the right-hand lane of both streets, without a hook at the corner', async () => {
     const oldFetch = globalThis.fetch;
     const metres = 1 / 111320;
