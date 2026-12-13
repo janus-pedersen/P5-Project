@@ -16,7 +16,7 @@ The repository also contained a shared package that was used by both the backend
 
 As an example, see the definition for a \acrshort{gps} location that was defined relatively early on (see \autoref{code-block:packages/contract/src/packets.ts:10-19}). It describes both the coordinates, but also additional optional metadata that some \acrshort{gps} modules might implement. Each parameter has been realistic limits, such that invalid data will be disregarded. 
 
-\insertcodeblock{../code/packages/contract/src/packets.ts}{10}{19}{\acrshort{gps} data model}
+\insertcodeblock{code/packages/contract/src/packets.ts}{10}{19}{\acrshort{gps} data model}
 
 \subsubsection{Cloud} % Web Framework?
 As mentioned earlier in the design section (see \autoref{sec:conciderations}), Cloudflare Workers were chosen as the primary cloud compute, and web server for the backend. This allowed the implementation to be more focused on the actual code and logic rather than infrastructure and systems design.

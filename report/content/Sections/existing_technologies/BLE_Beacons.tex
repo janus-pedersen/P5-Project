@@ -1,6 +1,4 @@
-\subsection{\gls{ble} Beacons}
-\acrfull{ble} is a wireless communication technology design for low-power applications, operating in the 2.4GHz range. One application of \gls{ble} is \gls{ble} beacons, which are small wireless devices that periodically broadcast advertisement packets, containing identification information. These signals can be picked up by nearby devices, such as smartphones or dedicated receivers, without an established connection.
+\subsection{BLE beacons}
+\acrfull{ble} operates in the 2.4~GHz band. Advertising allows a beacon to broadcast an identifier that nearby receivers can read without establishing a connection \cite[Secs.~6.1 and 7.8.2]{blePrimer}. Applications include museum guides, occupancy monitoring and indoor positioning \cite{indoor-content-delivery,ble-occupancy-monitoring,ble-indoor-positioning}.
 
-Unlike passive \gls{rfid} tags, conventional \gls{ble} beacons require an internal power source to broadcast the mentioned advertisement packets. This allows them to operate independently of a readers emitted electromagnetic field, similar to active \gls{rfid} tags. This allows their effective range to be substantially improved, depending on the environment and other factors.
-
-Due to it's requirement for a power source, it's mostly used in indoor positioning, and similar static use-cases \cite{indoor-content-delivery,ble-occupancy-monitoring,ble-indoor-positioning}. 
+For tool tracking, a battery-powered beacon can transmit even when no reader is nearby \cite{toolproTag}. A passive \acrshort{rfid} tag draws its operating power from the reader \cite{gs1TagTypes}. The latter avoids battery maintenance across the tool inventory.

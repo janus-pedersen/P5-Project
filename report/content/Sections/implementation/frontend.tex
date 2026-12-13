@@ -1,10 +1,4 @@
-\subsection{Frontend}
-As mentioned, the frontend was considered out-of-scope, however this section will still briefly cover the methodology used to "vibe-code" it.
+\subsection{Web demonstrator}\label{sec:impl-frontend}
+The web application supports inspection of the data collected by the prototype. Its map displays vehicle positions and routes. A separate view shows individual \acrshort{gps} fixes, allowing deviations from the road to be examined before route matching obscures them. The tool list associates a tag identifier with a name, vehicle and last recorded location.
 
-\subsubsection{Goal}
-The goal with the frontend was to create a presentation layer between the backend and the user. The location data is in nature very visual, and raw coordinates can't really be understood by humans. Instead, something like a map would be much better to visualize the data, and could be used to show the historic location of the devices and the tools. 
-
-\subsubsection{Methodology}
-prompts and methods used.
-
-\subsubsection{CI/CD}
+The display reflects the latest successful upload. An offline van can therefore continue recording events while the displayed inventory remains unchanged. The application is outside the scope of the edge-device evaluation. Its presence does not establish compliance with the user-interface or latency requirements.

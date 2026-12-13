@@ -28,6 +28,7 @@
 \usepackage{array}
 \usepackage{booktabs}
 \usepackage{float}
+\usepackage[table]{xcolor}
 \usepackage[newfloat]{minted}
 \setminted{tabsize=2}
 \usepackage{listings}
@@ -48,15 +49,11 @@
   tabsize=3
 }
 
-    % load a colour package
-\usepackage{xcolor}
 \usepackage{refcount}
 \usepackage{graphicx}
 \usepackage[expansion=false]{microtype}
 \usepackage{xurl}
 \setlength{\emergencystretch}{1em}
-% package to use colour in tables
-\usepackage[table]{xcolor}
 % Set up how figure and table captions are displayed
 \usepackage{caption}
 \captionsetup{%
@@ -106,6 +103,26 @@
 
 \definecolor{accent}{HTML}{211a52}
 
+% Keep table text compact, with left-aligned prose and tabular digits.
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\reporttable}{%
+  \linespread{1.04}\small
+  \setlength{\tabcolsep}{6pt}%
+  \renewcommand{\arraystretch}{1.26}%
+  \setlength{\extrarowheight}{1.5pt}%
+  \setlength{\aboverulesep}{0pt}%
+  \setlength{\belowrulesep}{0pt}%
+  \arrayrulecolor{accent!48!white}%
+  \captionsetup{width=\linewidth,justification=raggedright,
+    singlelinecheck=false,position=top,font=small,skip=6pt}%
+}
+\newcommand{\reporthead}[1]{\textcolor{accent}{\textbf{#1}}}
+\newcommand{\tableband}{\rowcolor{accent!4!white}}
+\newcommand{\reportheading}{\rowcolor{accent!11!white}}
+\newcommand{\reportnote}[1]{\par\smallskip{\raggedright\footnotesize #1\par}}
+
+
 \setlength{\fboxsep}{4pt}
 
 \newcommand{\secbox}[1]{\colorbox{accent}{\color{white}\hspace{4pt}#1\hspace{4pt}}}
@@ -135,7 +152,8 @@
   {0em}
   {}
 
-%\titleformat*{\paragraph}{\normalfont\normalsize\bfseries}
+\titleformat{\paragraph}[block]{\headingfont\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\paragraph}{0pt}{1.2ex plus .3ex}{.4ex}
 %\titleformat*{\subparagraph}{\normalfont\normalsize\bfseries}
 
 % Clear empty pages between chapters
@@ -175,7 +193,16 @@
   sorting=none,
   defernumbers=true
 ]{biblatex}
+\AtBeginBibliography{%
+  \raggedright
+  \setcounter{biburlnumpenalty}{100}%
+  \setcounter{biburlucpenalty}{200}%
+  \setcounter{biburllcpenalty}{300}%
+}
 \addbibresource{report/bib/mybib.bib}
+\addbibresource{report/bib/edge-design.bib}
+\addbibresource{report/bib/edge-impl.bib}
+\addbibresource{report/bib/edge-test.bib}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Misc
@@ -204,6 +231,7 @@
 % last packages
 \usepackage{hyperref}
 \hypersetup{%
+  hidelinks,
     hypertexnames=false,%
     pdfinfo={%
     Title={\reporttitle},%

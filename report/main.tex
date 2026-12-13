@@ -45,7 +45,10 @@
 % Remove the chapter numbers
 \renewcommand{\thesection}{\arabic{section}} 
 {
-    \linespread{1}\selectfont
+    \linespread{1}\small
+    % Use less space between section entries in the contents only.
+    \let\tocspace\addvspace
+    \renewcommand{\addvspace}[1]{\tocspace{0.4em}}
     \setcounter{tocdepth}{2}
     \tableofcontents
 }
@@ -80,7 +83,7 @@
 
 \begingroup
 \linespread{1}
-\printnoidxglossary[type=\acronymtype]
+\printnoidxglossary[type=\acronymtype,nonumberlist]
 \endgroup
 
 \cleardoublepage

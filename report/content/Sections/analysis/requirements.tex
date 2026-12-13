@@ -1,102 +1,74 @@
+\clearpage
 \subsection{Requirements}
 
-% Requirements table
-\begin{longtable}{|p{0.8cm}|p{2cm}|p{6cm}|p{2.5cm}|p{1.5cm}|}
-\hline
-\multicolumn{5}{|c|}{Functional requirements } \\
-\hline
-\textbf{Nr.} & \textbf{Type} & \textbf{Requirement} & \textbf{Wherefrom} & \textbf{Priority} \\
-\hline
-\endhead
+Functional requirements (F) describe what the system should do. Non-functional requirements (N) specify operating conditions and performance targets. A dash indicates that no priority has been assigned.
 
-\hline
-\multicolumn{5}{r}{\textit{(Continued)}} \\
-\hline
-\endfoot
+\begin{table}[H]
+    \reporttable
+    \caption{Functional requirements for the asset tracking system.}
+    \label{tab:Functional_requirement_table}
+    \begin{tabularx}{\linewidth}{llYl}
+        \toprule
+        \reportheading
+        \reporthead{ID} & \reporthead{Function} & \reporthead{Required behaviour} & \reporthead{Priority} \\
+        F1 & Capacity & Track at least 200 assets simultaneously. & Must have \\
+        \tableband
+        F2 & Transmission & Send updates to the server at regular intervals. & Must have \\
+        F3 & Motion detection & Use an accelerometer to detect van movement and start a scan. & Should have \\
+        \tableband
+        F4 & Positioning & Determine the device position using GPS. & --- \\
+        F5 & Route tracking & Display the vehicle route using GPS positions. & Should have \\
+        \tableband
+        F6 & Automatic scanning & Register assets without manual input. & Must have \\
+        F7 & Timestamps & Record the time of each asset registration. & Must have \\
+        \tableband
+        F8 & Local storage & Store data on the device while the server is unreachable. & --- \\
+        F9 & Synchronisation & Upload stored data automatically when the connection returns. & --- \\
+        \tableband
+        F10 & Asset details & Let users link asset identifiers to names and descriptions in the web application. & --- \\
+        F11 & Device registration & Support registration of multiple devices and vehicles. & --- \\
+        \tableband
+        F12 & Duplicate detection & Prevent duplicate registrations of the same asset within a scan. & --- \\
+        F13 & Asset search & Let users search and filter registered assets in the web application. & --- \\
+        \tableband
+        F14 & Last known location & Show the last known location and registration time of each asset in the web application. & Should have \\
+        F15 & Movement history & Keep a history of asset movements between vehicles. & --- \\
+        \tableband
+        F16 & Recovery & Resume operation automatically after a restart or power interruption. & --- \\
+        \bottomrule
+    \end{tabularx}
+    \reportnote{F6 follows from the problem statement. F3 records the original accelerometer requirement. The prototype uses GPS and continuous scanning instead (page~\pageref{sec:edge-design-movement}).}
+\end{table}
 
-\hline
-\endlastfoot
+\begin{table}[H]
+    \reporttable
+    \caption{Non-functional requirements for the asset tracking system.}
+    \label{tab:Nonfunctional_requirement_table}
+    \begin{tabularx}{\linewidth}{llYl}
+        \toprule
+        \reportheading
+        \reporthead{ID} & \reporthead{Area} & \reporthead{Required performance or condition} & \reporthead{Priority} \\
+        N1 & Asset detection & Detect and register assets present in the van. & Must have \\
+        \tableband
+        N2 & Synchronisation & Synchronise changes in the asset inventory with the server. & (Must have) \\
+        N3 & User interface & Display available assets in a graphical interface in the web application. & (Must have) \\
+        \tableband
+        N4 & Live updates & Show asset updates in real time in the web application. & (Should have) \\
+        N5 & Device location & Show the location of connected devices in the web application. & (Must have) \\
+        \tableband
+        N6 & Cargo coverage & Track assets throughout the van's cargo area. & --- \\
+        N7 & Power & Keep total device power below 120~W. & Must have \\
+        \tableband
+        N8 & GPS accuracy & Determine the device position to within 10~m under open sky. & --- \\
+        N9 & Compatibility & Support desktop and mobile access to the web application. & Should have \\
+        \tableband
+        N10 & Update latency & Under normal network conditions, display inventory changes within 10~s of scan completion in the web application. & Could have \\
+        N11 & Data retention & Preserve all collected asset data during network outages of up to 24~hours. & Must have \\
+        \tableband
+        N12 & Temperature & Keep the device operational from $-30$ to $60\,^\circ$C. & Should have \\
+        \bottomrule
+    \end{tabularx}
+    \reportnote{Parentheses mark provisional priorities. N7 sets a power budget for the complete device. The available output of the van's USB-C port still needs to be verified.}
+\end{table}
 
-1 & Capacity & The IoT-device should be able to track a minimum of 200 assets at the same time. & (hvorfra i rapporten) & Must have \\
-\hline
-2 & Data transmission & The IoT-device should send updates to the server in a regular interval. & (hvorfra i rapporten) & Must have \\
-\hline
-3 &  Motion detection & The IoT-device should, through its accelorometer register movement of the van and initiate a scan. & (hvorfra i rapporten) & Should have \\
-\hline
-4 & Positioning & The IoT-device should through the use of GPS be able to locate itself. & (hvorfra i rapporten) & (prioritet) \\
-\hline
-5 & Route tracking & The IoT-device should be able to show the route of the vehicles through the use of the GPS signal. &  & Should have \\
-\hline
-6 & Automation & The IoT-device should automatically initiate asset registration without requiring manual user interaction. & Problem statement & Must have \\
-\hline
-7 & Data logging & The system should record a timestamp for each asset registration &  & Must have \\
-\hline
-8 & Local data storage & The IoT-device should temporarily store collected data locally when a connection to the server is unavailable. &  &  \\
-\hline
-9 & Data synchronization & The IoT-device should automatically synchronize locally stored data when the connection to the server is re-established. &  &  \\
-\hline
-10 & Asset management & The web-application should allow users to associate asset identifiers with asset names and descriptions. &  &  \\
-\hline
-11 & Device management & The system should support the registration of multiple IoT-devices and vehicles. &  &  \\
-\hline
-12 & Data integrity & The system should prevent duplicate asset registrations within a single scan. &  &  \\
-\hline
-13 & Asset management & The web-application should allow users to search and filter registered assets. &  &  \\
-\hline
-14 & Asset tracking & The web-application should display the last known location and registration time of an asset. &  & Should have \\
-\hline
-15 & Data logging & The system should maintain a historical record of asset movements between vehicles. &  &  \\
-\hline
-16 & Recoverability & The IoT-device should automatically resume operation following a restart or power interruption. &  &  \\
-\hline
-
-\caption{Functional requirements for the system}
-\label{tab:Functional_requirement_table}
-\end{longtable}
-
-\begin{longtable}{|p{0.8cm}|p{2cm}|p{6cm}|p{2.5cm}|p{1.5cm}|}
-\hline
-\multicolumn{5}{|c|}{Non-functional requirements} \\
-\hline
-\textbf{Nr.} & \textbf{Type} & \textbf{Requirement} & \textbf{Wherefrom} & \textbf{Priority} \\
-\hline
-\endhead
-
-\hline
-\multicolumn{5}{r}{\textit{(Continued)}} \\
-\hline
-\endfoot
-
-\hline
-\endlastfoot
-
-1 & Asset detection &  The IoT-device should be able to detect/register available assets in the van.  & () & Must have \\
-\hline
-2 & Data synchronization & The IoT-device should be able to synchronize changes in available assets to the server. & (hvorfra i rapporten) & (Must have) \\
-\hline
-3 & User interface &  The web-application should show available assets using a graphical user interface. & (hvorfra i rapporten) & (Must have) \\
-\hline
-4 & Performance & Users should be able to see real time updates about their assets through the web-application. & (hvorfra i rapporten) & (Should have) \\
-\hline
-5 & Positioning & The web-application should show the location for the connected IoT-devices. & (hvorfra i rapporten) & (Must have) \\
-\hline
-6 & Coverage & The IoT-device should be able to track assets in the entirety of the boot of the van. & (hvorfra i rapporten) & (prioritet) \\
-\hline
-7 & Power consumption & The IoT-device should consume less than 120 Watt & Minimum power-source output in vehicle & Must have \\
-\hline
-8 & Accuracy & The GPS module should determine the location of the IoT-device with an accuracy of 10 metres or better under open-sky conditions. &  &  \\
-\hline
-9 & Compatibility & The web-application should be accessible from both desktop and mobile devices. &  & Should have \\
-\hline
-10 & Latency & Changes in available assets should be reflected in the web-application within 10 seconds after a completed scan under normal network conditions. &  & Could have \\
-\hline
-11 & Reliability & The system should not lose collected asset data during temporary network interruptions of up to 24 hours. &  & Must have \\
-\hline
-12 & Environmental constraints & The IoT-device should remain operational at temperatures between $-30^\circ$C and $60^\circ$C. &  & Should have \\
-\hline
-
-\caption{Non-functional requirements for the system}
-\label{tab:Nonfunctional_requirement_table}
-\end{longtable}
-
-indsæt non-functional krav om at det skal kunne virke når det regner (i vand) og find gerne en specifik ipvx version
+% TODO: Define the weather resistance required for outdoor tool tags and confirm an ingress protection rating.
