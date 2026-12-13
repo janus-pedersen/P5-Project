@@ -26,7 +26,9 @@ navigation[3] = 2; // only 3D fixes; a 2D fix sees too few satellites and guesse
 navigation[12] = 10; // ignore satellites below 10°, whose signals bounce off buildings (default 5°)
 navigation.writeUInt16LE(100, 14); // fixes with satellites bunched together (PDOP above 10.0) are invalid (default 25)
 navigation.writeUInt16LE(50, 18); // fixes worse than 50 m are invalid; the website ignores them anyway (default 100 m)
-navigation[22] = 80; // below 0.8 m/s the position stands still, so a parked van does not wander (default off)
+// Static hold stays off: it froze the position below 0.8 m/s, so the last metres into a parking spot were lost.
+// The sync container averages the fixes while parked instead.
+navigation[22] = 0;
 
 /**
  * CFG-SBAS: corrections from EGNOS only. PRN 121 and 136 are in service and 123 is being tested;

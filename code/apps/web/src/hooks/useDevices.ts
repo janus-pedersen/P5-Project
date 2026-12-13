@@ -50,9 +50,10 @@ export function useDevices() {
         try {
             const infos = await fetchDeviceInfos(request.signal);
             const ids = infos.map(info => info.id);
-            const results = await Promise.allSettled(ids.map(id => fetchDevice(id, request.signal)));
-            if (request.signal.aborted) return;
             const previous = new Map(current.current.map(device => [device.id, device]));
+            // A background refresh asks only for GPS points received since the last load.
+            const results = await Promise.allSettled(ids.map(id => fetchDevice(id, request.signal, background ? previous.get(id) : undefined)));
+            if (request.signal.aborted) return;
             const failed: string[] = [];
             const next = ids.flatMap((id, index) => {
                 const result = results[index];

@@ -9,6 +9,7 @@ const gps = (seconds: number, latitude = 56, longitude = 10) =>
 const rfid = (seconds: number, epc = 'E200001') => ({ type: 'RFID', timestamp: at(seconds), epc, rssi: -50 }) as const;
 const METRE = 1 / 111_000; // in degrees of latitude
 const drive = (seconds: number) => ({ ...gps(seconds, 56 + seconds * 15 * METRE), speed: 15 });
+const metresNorth = (packet: Fix) => (packet.coordinates.latitude - 56) / METRE;
 const every = (from: number, to: number, step: number) =>
     Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, n) => from + n * step);
 
@@ -53,16 +54,41 @@ test('saves a position at every turn, so the map can follow the road', () => {
     );
 });
 
-test('saves where the van stopped once, and ignores the GPS wandering while parked', () => {
+test('saves where the van stopped, and does not follow the GPS wandering a few metres while parked', () => {
     const { tracker, saved } = setup();
     tracker.add(drive(0));
     tracker.add(drive(5));
     tracker.add(gps(8, 56 + 80 * METRE)); // stopped here
-    for (const seconds of every(20, 3600, 30)) tracker.add({ ...gps(seconds, 56 + (80 + (seconds % 90) - 45) * METRE), speed: 0.4 });
-    assert.deepEqual(
-        saved('GPS_UPDATE').map(packet => packet.timestamp),
-        [at(0), at(5), at(8)]
-    );
+    for (const seconds of every(9, 3600, 1)) tracker.add({ ...gps(seconds, 56 + (80 + 4 * Math.sin(seconds / 20)) * METRE), speed: 0.2 });
+    const packets = saved('GPS_UPDATE');
+    assert.deepEqual(packets.slice(0, 3).map(packet => packet.timestamp), [at(0), at(5), at(8)]);
+    // The average settles where the van stands, so it is corrected only in the first minutes, and never by much
+    assert.ok(packets.every(packet => Date.parse(packet.timestamp) < Date.parse(at(300))));
+    for (const packet of packets.slice(3)) assert.ok(Math.abs(metresNorth(packet) - 80) < 4);
+    assert.ok(Math.abs(metresNorth(packets.at(-1)) - 80) < 1.5);
+});
+
+test('moves the parking spot to where the van came to rest, after rolling on below walking pace', () => {
+    const { tracker, saved } = setup();
+    tracker.add(drive(0));
+    tracker.add({ ...gps(6, 56 + 80 * METRE), speed: 0.9 }); // below 1 m/s, but still rolling
+    for (const seconds of every(7, 12, 1)) tracker.add({ ...gps(seconds, 56 + (80 + (seconds - 6) * 0.8) * METRE), speed: 0.8 });
+    for (const seconds of every(13, 120, 1)) tracker.add({ ...gps(seconds, 56 + (85 + (seconds % 2 ? 1 : -1)) * METRE), speed: 0.1 });
+    const spots = saved('GPS_UPDATE').slice(2);
+    assert.ok(Math.abs(metresNorth(spots.at(-1)) - 85) < 1.5);
+    assert.ok(spots.length <= 6);
+});
+
+test('moves the parking spot when the van backs into it', () => {
+    const { tracker, saved } = setup();
+    tracker.add(drive(0));
+    tracker.add(gps(6, 56 + 80 * METRE)); // stopped in the road
+    for (const seconds of every(7, 14, 1)) tracker.add({ ...gps(seconds, 56 + (80 - (seconds - 6) * 1.5) * METRE), speed: 1.5 });
+    for (const seconds of every(15, 30, 1)) tracker.add(gps(seconds, 56 + 68 * METRE));
+    const packets = saved('GPS_UPDATE');
+    assert.equal(packets.length, 3);
+    assert.ok(Math.abs(metresNorth(packets[2]) - 68) < 1);
+    assert.ok(packets[2].speed < 1);
 });
 
 test('saves nothing after a stop until the van is 40 metres away', () => {

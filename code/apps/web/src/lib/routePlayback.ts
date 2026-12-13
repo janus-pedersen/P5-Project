@@ -1,18 +1,26 @@
 import type { Device } from './devices';
+import { distance } from './mapMatching.ts';
 
 type Coordinate = [number, number];
 const MAX_INTERPOLATION_GAP_MS = 5 * 60 * 1000;
+/** A van that stays within this many metres for this long has stopped, and the route splits into trips there. */
+const STOP_RADIUS_M = 30;
+const STOP_MS = 10 * 60 * 1000;
 
 interface RouteAtTime {
     position?: Coordinate;
     heading?: number;
-    /** Lines driven so far; the route breaks where the tracker was silent for a long time. */
+    /** Trips driven so far, oldest first; the route breaks where the tracker was silent or the van stood still for a long time. */
     past: Coordinate[][];
+    /** For each trip in `past`, the fixes it was driven between (indices into the device's points) and when it set off. */
+    trips: Trip[];
     future: Coordinate[][];
     interpolated: boolean;
     /** Whether the position lies on a road-matched point or path. */
     snapped: boolean;
 }
+
+export interface Trip { start: number; end: number; startTime: number }
 
 interface PlaybackPosition {
     count: number;
@@ -103,34 +111,62 @@ export function devicePositionAtTime(device: Device, time: number): Coordinate |
     return playbackPosition(device, time).position;
 }
 
-/** Join legs into lines, starting a new line after each silent gap (`null`). */
-function join(paths: (Coordinate[] | null)[]): Coordinate[][] {
+/** Legs that are part of a long stop: from a fix, the van stayed within 30 m for 10 minutes or more. */
+function stoppedLegs(device: Device): boolean[] {
+    const { points } = device;
+    const stopped = points.slice(1).map(() => false);
+    let start = 0;
+    for (let index = 1; index <= points.length; index++) {
+        if (index < points.length && distance(points[start].position, points[index].position) <= STOP_RADIUS_M) continue;
+        if (points[index - 1].timestamp - points[start].timestamp >= STOP_MS) stopped.fill(true, start, index - 1);
+        start = index;
+    }
+    return stopped;
+}
+
+const moves = (line: Coordinate[]) => line.some(point => point[0] !== line[0][0] || point[1] !== line[0][1]);
+
+/**
+ * Join legs into lines, starting a new line after each break (`null`). Lines that go nowhere are left out.
+ * Leg `index` runs from fix `index` to the next, so each line also gets the fixes it spans.
+ */
+function join(paths: (Coordinate[] | null)[]): { lines: Coordinate[][]; spans: [number, number][] } {
     const lines: Coordinate[][] = [];
+    const spans: [number, number][] = [];
     let line: Coordinate[] = [];
-    for (const path of paths) {
-        if (!path) {
-            if (line.length > 1) lines.push(line);
-            line = [];
-            continue;
-        }
+    let first = 0;
+    const close = (end: number) => {
+        if (moves(line)) { lines.push(line); spans.push([first, end]); }
+        line = [];
+    };
+    paths.forEach((path, index) => {
+        if (!path) { close(index); return; }
+        if (!line.length) first = index;
         const last = line[line.length - 1];
         line.push(...(last && last[0] === path[0][0] && last[1] === path[0][1] ? path.slice(1) : path));
-    }
-    if (line.length > 1) lines.push(line);
-    return lines;
+    });
+    close(paths.length);
+    return { lines, spans };
+}
+
+/** The road driven on each leg, or `null` where a trip breaks: across a long silence (where the van went is unknown) or a long stop. */
+function tripLegs(device: Device): (Coordinate[] | null)[] {
+    const { points } = device;
+    const stopped = stoppedLegs(device);
+    return points.slice(1).map((point, index) => stopped[index] || point.timestamp - points[index].timestamp > MAX_INTERPOLATION_GAP_MS ? null : leg(device, index));
 }
 
 /** Never extrapolate, interpolate long gaps, or expose future points in the past route. */
 export function routeAtTime(device: Device, time: number): RouteAtTime {
     const { count, position, heading, interpolated, snapped, leg: current } = playbackPosition(device, time);
-    const { points } = device;
-    const legs = points.slice(1).map((_, index) => index);
-    // Do not draw a line across a long silence: where the van went is unknown.
-    const pathFor = (index: number) => points[index + 1].timestamp - points[index].timestamp > MAX_INTERPOLATION_GAP_MS ? null : leg(device, index);
-    if (!count) return { interpolated, snapped, past: [], future: join(legs.map(pathFor)) };
-    const finished = legs.slice(0, count - 1).map(pathFor);
-    const pending = legs.slice(count - 1).map(pathFor);
-    const past = current ? join([...finished, current.before]) : join(finished);
-    const future = current ? join([current.after, ...pending.slice(1)]) : join(pending);
-    return { position, heading, interpolated, snapped, past, future };
+    const paths = tripLegs(device);
+    if (!count) return { interpolated, snapped, past: [], trips: [], future: join(paths).lines };
+    const finished = paths.slice(0, count - 1);
+    const pending = paths.slice(count - 1);
+    const moving = current && pending[0] ? current : undefined;
+    const { lines: past, spans } = join(moving ? [...finished, moving.before] : finished);
+    const future = moving ? join([moving.after, ...pending.slice(1)]).lines : join(pending).lines;
+    // A trip being driven ends at the last fix so far.
+    const trips = spans.map(([start, end]) => ({ start, end: Math.min(end, count - 1), startTime: device.points[start].timestamp }));
+    return { position, heading, interpolated, snapped, past, trips, future };
 }

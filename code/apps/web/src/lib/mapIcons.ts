@@ -66,9 +66,38 @@ function drawBadge({ color, glyph, square }: (typeof badges)[string]): ImageData
     return g.getImageData(0, 0, full, full);
 }
 
-/** Supplies our POI badges whenever the style asks for one, including after theme switches. */
+/** The white arrow drawn inside a raw GPS dot, pointing up (north); the map turns it to the fix's heading. */
+export const RAW_GPS_ARROW = 'raw-gps-arrow';
+const ARROW_SIZE = 12; // CSS pixels
+
+function drawArrow(): ImageData | undefined {
+    const full = ARROW_SIZE * RATIO;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = full;
+    const g = canvas.getContext('2d');
+    if (!g) return undefined;
+    g.scale(RATIO, RATIO);
+    // A navigation arrow, centred so it turns about the middle of the dot.
+    g.beginPath();
+    g.moveTo(6, 1);
+    g.lineTo(10.5, 10.5);
+    g.lineTo(6, 8);
+    g.lineTo(1.5, 10.5);
+    g.closePath();
+    g.lineJoin = 'round';
+    g.fillStyle = '#ffffff';
+    g.fill();
+    return g.getImageData(0, 0, full, full);
+}
+
+/** Supplies our POI badges and the raw GPS arrow whenever the map asks for one, including after theme switches. */
 export function registerPoiIcons(map: MaplibreMap) {
     map.setMissingStyleImageResolver(id => {
+        if (id === RAW_GPS_ARROW) {
+            const image = map.hasImage(id) ? undefined : drawArrow();
+            if (image) map.addImage(id, image, { pixelRatio: RATIO });
+            return;
+        }
         const badge = badges[id];
         if (!badge || map.hasImage(id)) return;
         const image = drawBadge(badge);

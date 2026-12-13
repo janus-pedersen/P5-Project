@@ -67,6 +67,85 @@ test('route playback interpolates safely without revealing future points', async
     assert.ok(Math.abs(Math.abs(dateline.position[0]) - 180) < 1e-9, 'interpolation crosses the short way around the globe');
 });
 
+test('a long stop splits the route into trips', async () => {
+    const { routeAtTime } = await loadModule('routePlayback');
+    const minute = 60_000;
+    // Drive about 1 km, stand at a customer for 20 minutes with fixes every minute (and a little GPS jitter), then drive on.
+    const drive = (start, from, to) => [0, 1, 2].map(step => ({ position: [from[0] + (to[0] - from[0]) * step / 2, from[1] + (to[1] - from[1]) * step / 2], timestamp: start + step * minute }));
+    const stop = Array.from({ length: 20 }, (_, step) => ({ position: [10.01 + (step % 2) * 0.00005, 56], timestamp: 3 * minute + step * minute }));
+    const points = [...drive(0, [10, 56], [10.01, 56]).slice(0, 2), ...stop, ...drive(23 * minute, [10.01, 56], [10.02, 56])];
+    const route = routeAtTime({ id: 'van', points }, points.at(-1).timestamp);
+    assert.equal(route.past.length, 2, 'the drive there and the drive on are separate trips');
+    assert.deepEqual(route.past.at(-1).at(-1), [10.02, 56]);
+    assert.deepEqual(route.trips.map(trip => [trip.start, trip.end]), [[0, 2], [points.findLastIndex(point => point.position[0] === 10.01), points.length - 1]], 'each trip knows the fixes it was driven between');
+    assert.equal(route.trips[1].startTime, points[route.trips[1].start].timestamp);
+    const parked = routeAtTime({ id: 'van', points }, 10 * minute);
+    assert.equal(parked.past.length, 1, 'standing at the stop draws no extra trip');
+    assert.equal(parked.future.length, 1);
+    const brief = [...points.slice(0, 7), ...drive(8 * minute, [10.01, 56], [10.02, 56])];
+    const shortStop = routeAtTime({ id: 'van', points: brief }, brief.at(-1).timestamp);
+    assert.equal(shortStop.past.length, 1, 'a few minutes at a red light or a quick drop-off stays one trip');
+});
+
+test('the map draws one trip per van; earlier trips only for a picked van or when asked for', async () => {
+    const { routeLines, mixColor } = await loadModule('routeLines');
+    assert.equal(mixColor('#000000', '#ffffff', 0.5), '#808080');
+    const trip = n => [[n, 0], [n + 1, 0]];
+    const lines = features => features.map(feature => feature.geometry.coordinates);
+    const routes = [{ id: 'a', color: '#2f9e44', past: [trip(0), trip(1), trip(2)], future: [trip(3), trip(4)] }, { id: 'b', color: '#3b82f6', past: [trip(5), trip(6)], future: [] }];
+
+    const calm = routeLines(routes, { dark: false });
+    assert.deepEqual(lines(calm.latest), [[trip(2)], [trip(6)]]);
+    assert.deepEqual(calm.quiet, [], 'earlier trips are not drawn at all');
+    assert.deepEqual(lines(calm.ahead), [[trip(3)]], 'only the next stretch is drawn ahead');
+    assert.deepEqual(lines(calm.stops), [[2, 0], [6, 0]], 'a dot where each drawn trip set off');
+
+    const picked = routeLines(routes, { selectedId: 'a', dark: false });
+    assert.deepEqual(lines(picked.latest), [[trip(2)]], 'the picked van is shown alone');
+    assert.deepEqual(lines(picked.quiet), [[trip(0)], [trip(1)]], 'with its earlier trips, one line each');
+    assert.deepEqual(lines(picked.stops), [[0, 0], [1, 0], [2, 0]], 'every stop of the picked van');
+    assert.ok(picked.quiet.every(feature => !['#2f9e44', '#3b82f6'].includes(feature.properties.color)), 'thin lines are toned down');
+
+    const all = routeLines(routes, { showEarlier: true, dark: true });
+    assert.deepEqual(lines(all.quiet), [[trip(0)], [trip(1)], [trip(5)]]);
+    assert.deepEqual(lines(all.latest), [[trip(2)], [trip(6)]]);
+    assert.deepEqual(lines(routeLines(routes, { selectedId: 'gone', dark: false }).latest), [[trip(2)], [trip(6)]], 'a picked van that is not on the map hides nothing');
+});
+
+test('a clicked trip is drawn bold over the rest, which fade back', async () => {
+    const { routeLines, shownTrip } = await loadModule('routeLines');
+    const trip = n => [[n, 0], [n + 1, 0]];
+    const lines = features => features.map(feature => feature.geometry.coordinates);
+    const routes = [
+        { id: 'a', color: '#2f9e44', past: [trip(0), trip(1), trip(2)], future: [trip(3)], trips: [100, 200, 300] },
+        { id: 'b', color: '#3b82f6', past: [trip(5)], future: [], trips: [500] }
+    ];
+    const earlier = routeLines(routes, { showEarlier: true, highlight: { id: 'a', trip: 200 }, dark: false });
+    assert.deepEqual(lines(earlier.picked), [[trip(1)]]);
+    assert.deepEqual(lines(earlier.quiet), [[trip(0)]], 'the clicked trip is not drawn twice');
+    assert.equal(earlier.picked[0].properties.color, '#2f9e44', 'in the van\'s own colour');
+    assert.ok([...earlier.latest, ...earlier.ahead].every(feature => !['#2f9e44', '#3b82f6'].includes(feature.properties.color)), 'everything else fades');
+    assert.deepEqual(earlier.latest.map(feature => feature.properties), [{ color: earlier.latest[0].properties.color, id: 'a', trip: 300 }, { color: earlier.latest[1].properties.color, id: 'b', trip: 500 }], 'each line says which trip it is, for clicks');
+
+    const current = routeLines(routes, { highlight: { id: 'b', trip: 500 }, dark: false });
+    assert.deepEqual(lines(current.picked), [[trip(5)]], 'the trip a van is on can be clicked too');
+    assert.deepEqual(lines(current.latest), [[trip(2)]]);
+
+    assert.equal(shownTrip(routes, { highlight: { id: 'a', trip: 200 } }), null, 'an earlier trip that is hidden highlights nothing');
+    assert.equal(shownTrip(routes, { selectedId: 'b', showEarlier: true, highlight: { id: 'a', trip: 300 } }), null, 'nor does a trip of a van that is hidden');
+    assert.equal(shownTrip(routes, { highlight: { id: 'a', trip: 999 } }), null, 'nor one not driven yet');
+    const calm = routeLines(routes, { highlight: { id: 'a', trip: 200 }, dark: false });
+    assert.deepEqual(calm.picked, []);
+    assert.equal(calm.latest[0].properties.color, '#2f9e44', 'and nothing fades');
+});
+
+test('vans get different colours, in name order', async () => {
+    const { deviceColors, VAN_COLORS } = await loadModule('deviceColors');
+    const colors = deviceColors(['van-03', 'van-01', 'van-02', 'van-01']);
+    assert.deepEqual([colors.get('van-01'), colors.get('van-02'), colors.get('van-03')], VAN_COLORS.slice(0, 3));
+    assert.equal(new Set(VAN_COLORS).size, VAN_COLORS.length);
+});
+
 test('playback follows the matched road between fixes', async () => {
     const { routeAtTime, devicePositionAtTime } = await loadModule('routePlayback');
     const points = [{ position: [10, 56.0001], timestamp: 0 }, { position: [10.002, 56.0001], timestamp: 10000 }, { position: [10.002, 56.0001], timestamp: 20000 }];
@@ -210,6 +289,33 @@ test('matching follows roads, keeps parked vans still and rejects invented detou
     } finally { globalThis.fetch = oldFetch; }
 });
 
+test('each trip is matched on its own, and finished trips are not sent again', async () => {
+    const oldFetch = globalThis.fetch;
+    const sent = [];
+    globalThis.fetch = async (_url, init) => {
+        const fixes = JSON.parse(init.body).shape.map(point => [point.lon, point.lat]);
+        sent.push(fixes);
+        return okReply(traceReply([[9.99, 56], [10.05, 56]], fixes.map(([lon]) => [lon, 56])));
+    };
+    try {
+        const { matchRouteCached } = await loadModule('mapMatching', 'trips');
+        const drive = (start, longitude) => [0, 1, 2, 3].map(k => ({ position: [longitude + 0.002 * k, 56], timestamp: start + k * 5000, speed: 12, accuracy: 5 }));
+        // The van parks, sends nothing for an hour, and is next heard from a little further on.
+        const points = [...drive(0, 10), ...drive(3600000, 10.008)];
+        const route = await matchRouteCached('https://trips.example', 'van', points);
+        assert.deepEqual(sent, [points.slice(0, 4), points.slice(4)].map(trip => trip.map(point => point.position)), 'the parking spot never pulls the next trip onto another road');
+        assert.deepEqual(route.snapped, Array(8).fill(true));
+        assert.equal(route.paths[3], null, 'no road is guessed across the silence');
+        assert.ok(route.paths.every((path, i) => i === 3 || path));
+
+        const next = { position: [10.016, 56], timestamp: 3620000, speed: 12, accuracy: 5 };
+        const grown = await matchRouteCached('https://trips.example', 'van', [...points, next]);
+        assert.equal(sent.length, 3, 'a new fix only sends the trip it belongs to');
+        assert.equal(sent[2].length, 5);
+        assert.deepEqual(grown.positions.slice(0, 8), route.positions);
+    } finally { globalThis.fetch = oldFetch; }
+});
+
 test('a turn stays in the right-hand lane of both streets, without a hook at the corner', async () => {
     const oldFetch = globalThis.fetch;
     const metres = 1 / 111320;
@@ -236,6 +342,28 @@ test('a turn stays in the right-hand lane of both streets, without a hook at the
         }
         const corner = drawn.find(([lon, lat]) => Math.abs((lon - 10) / east - 1.75) < 0.05 && Math.abs((56.01 - lat) / metres - 1.75) < 0.05);
         assert.ok(corner, 'the corner is where the two lanes meet');
+    } finally { globalThis.fetch = oldFetch; }
+});
+
+test('a parked van is drawn at its own averaged spot, not on the street next to it', async () => {
+    const oldFetch = globalThis.fetch;
+    const metres = 1 / 111320;
+    // The matcher puts every fix it is sent onto the road along latitude 56.
+    globalThis.fetch = async (_url, init) => {
+        const body = JSON.parse(init.body);
+        return okReply(traceReply([[9.99, 56], [10.03, 56]], body.shape.map(point => [point.lon, 56])));
+    };
+    try {
+        const { matchRoute } = await loadModule('mapMatching', 'parking');
+        const drive = [0, 1, 2, 3].map(k => ({ position: [10 + 0.002 * k, 56], timestamp: k * 5000, speed: 12, accuracy: 5 }));
+        // Pulled in 6 m off the road at the kerb (where the van first slowed to a crawl), then the van's corrected, averaged spot 8 m off.
+        const spot = [10.0062, 56 + 8 * metres];
+        const parked = [...drive, { position: [10.0061, 56 + 6 * metres], timestamp: 20000, speed: 0.6, accuracy: 4 }, { position: spot, timestamp: 26000, speed: 0, accuracy: 3 }];
+        const now = await matchRoute('https://roads.example', parked);
+        assert.deepEqual(now.positions.at(-1), spot, 'still parked: drawn where the van stands');
+        assert.equal(now.snapped.at(-1), false);
+        const later = await matchRoute('https://roads.example', [...parked, ...drive.map(point => ({ ...point, timestamp: point.timestamp + 3600000 }))]);
+        assert.deepEqual(later.positions[5], spot, 'after driving off: the parking spot is kept');
     } finally { globalThis.fetch = oldFetch; }
 });
 

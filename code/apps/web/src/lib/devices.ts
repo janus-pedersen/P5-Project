@@ -6,7 +6,8 @@ export interface GpsPoint { position: [number, number]; timestamp: number; headi
 type DeviceStatus = ReturnType<typeof DeviceStatusPacketSchema.parse>;
 /** What the server knows about a device besides its GPS history. */
 export interface DeviceInfo { id: string; lastSeen?: number; status?: DeviceStatus }
-export interface Device extends DeviceInfo { points: GpsPoint[]; matched?: MatchedRoute; matching?: boolean; matchError?: string }
+/** `received` is when the server received the newest GPS packet loaded, so a refresh can ask only for later ones. */
+export interface Device extends DeviceInfo { points: GpsPoint[]; received?: number; matched?: MatchedRoute; matching?: boolean; matchError?: string }
 
 /** The devices from GET /device, with when the server last heard from each and its last status. */
 export async function fetchDeviceInfos(signal?: AbortSignal): Promise<DeviceInfo[]> {
@@ -23,13 +24,23 @@ export async function fetchDeviceInfos(signal?: AbortSignal): Promise<DeviceInfo
     return [...infos.values()];
 }
 
-/** Read GPS_UPDATE packets returned by GET /device/:cn/packets. */
-export async function fetchDevice(id: string, signal?: AbortSignal): Promise<Device> {
-    const response = await api.device[':cn'].packets.$get({ param: { cn: encodeURIComponent(id) } }, { init: { signal } });
+/**
+ * Read a device's GPS history from GET /device/:cn/packets. Given the device as last loaded, it asks only for
+ * the GPS packets received since and adds them, because reading the whole history every refresh used up
+ * the database's daily read allowance.
+ */
+export async function fetchDevice(id: string, signal?: AbortSignal, previous?: Device): Promise<Device> {
+    const after = previous?.received;
+    const query = after === undefined ? { type: 'GPS_UPDATE' } : { type: 'GPS_UPDATE', after: String(after) };
+    const response = await api.device[':cn'].packets.$get({ param: { cn: encodeURIComponent(id) }, query }, { init: { signal } });
     if (!response.ok) throw new Error(`Server returned ${response.status}`);
     const rows = await response.json();
-    const points: GpsPoint[] = [];
+    if (previous && after !== undefined && !rows.length) return { id, points: previous.points, received: after, matching: previous.points.length >= 2 };
+    const points: GpsPoint[] = after === undefined || !previous ? [] : [...previous.points];
+    let received = after;
     for (const row of rows) {
+        const time = Date.parse(row.recieved);
+        if (!Number.isNaN(time)) received = Math.max(received ?? time, time);
         if (row.type !== 'GPS_UPDATE') continue;
         const parsed = GpsUpdatePacketSchema.safeParse(decodePayload(row.payload));
         if (!parsed.success) continue;
@@ -37,7 +48,7 @@ export async function fetchDevice(id: string, signal?: AbortSignal): Promise<Dev
         points.push({ position: [coordinates.longitude, coordinates.latitude], timestamp: Date.parse(timestamp), heading, accuracy, speed });
     }
     points.sort((a, b) => a.timestamp - b.timestamp);
-    return { id, points, matching: points.length >= 2 };
+    return { id, points, received, matching: points.length >= 2 };
 }
 
 export function lastHeading(points: GpsPoint[]): number {

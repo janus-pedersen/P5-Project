@@ -9,6 +9,7 @@ import { cn } from '../components/ui';
 import { SelectionCard } from '../components/SelectionCard';
 import { TimelineControl } from '../components/TimelineControl';
 import { statusLabel } from '../components/ToolStatusBadge';
+import { RawGpsKey } from '../components/map/RawGpsOverlay';
 import { LostToolMarkers } from '../components/map/LostToolMarkers';
 import { MissingToolsCard, MissingToolsPanel } from '../components/map/MissingToolsCard';
 import { lostTools, type LostTool } from '../components/map/lostTools';
@@ -20,6 +21,7 @@ import type { Device } from '../lib/devices';
 import { shortWhen } from '../lib/format';
 import { boundsForPositions } from '../lib/mapBounds';
 import { devicePositionAtTime } from '../lib/routePlayback';
+import type { TripRef } from '../lib/routeLines';
 import { readStored, store } from '../lib/storage';
 import { DAY_MS, deviceSince, eventsSince, type TimeRange } from '../lib/timeRange';
 import { toolMapPosition, type Tool, type ToolEvent } from '../lib/tools';
@@ -28,6 +30,8 @@ import { navigate, type MapFocus } from '../router';
 
 const AERIAL_KEY = 'map-aerial';
 const RANGE_KEY = 'timeline-range';
+const RAW_GPS_KEY = 'map-raw-gps';
+const EARLIER_TRIPS_KEY = 'map-earlier-trips';
 
 /** How far the map tilts in 3D. */
 const TILT = 60;
@@ -71,6 +75,12 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     // What you last picked with the 2D/3D switch, if anything. Picking 2D keeps the map flat when it flies somewhere too.
     const pickedView = useRef<'2d' | '3d' | null>(null);
     const [aerial, setAerial] = useState(() => readStored(AERIAL_KEY) === '1');
+    const [rawGps, setRawGps] = useState(() => readStored(RAW_GPS_KEY) === '1');
+    // Off unless asked for: every earlier trip of every van at once is a tangle of lines over the same roads.
+    const [earlierTrips, setEarlierTrips] = useState(() => readStored(EARLIER_TRIPS_KEY) === '1');
+    // A trip clicked on the map stands out; clicking it again, or the empty map, lets it go.
+    const [highlightedTrip, setHighlightedTrip] = useState<TripRef | null>(null);
+    const clickTrip = useCallback((trip: TripRef | null) => setHighlightedTrip(current => trip && (current?.id !== trip.id || current.trip !== trip.trip) ? trip : null), []);
     const [range, setRange] = useState<TimeRange>(() => readStored(RANGE_KEY) === 'all' ? 'all' : 'day');
     // Moved on once a minute, so the last-24-hours window slides without re-rendering every second.
     const now = useNow(60_000);
@@ -215,11 +225,21 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
 
     const missingProps = { tools: lost, loading: catalog.loading, live: playback.live, time, openId: openLost, onShow: showLost };
     const viewProps = {
-        loading: fleet.loading || catalog.loading, error: [fleet.error, catalog.error].filter(Boolean).join(' '), is3D, aerial,
+        loading: fleet.loading || catalog.loading, error: [fleet.error, catalog.error].filter(Boolean).join(' '), is3D, aerial, rawGps, earlierTrips,
         onToggleAerial: () => {
             const next = !aerial;
             setAerial(next);
             store(AERIAL_KEY, next ? '1' : '0');
+        },
+        onToggleRawGps: () => {
+            const next = !rawGps;
+            setRawGps(next);
+            store(RAW_GPS_KEY, next ? '1' : '0');
+        },
+        onToggleEarlierTrips: () => {
+            const next = !earlierTrips;
+            setEarlierTrips(next);
+            store(EARLIER_TRIPS_KEY, next ? '1' : '0');
         },
         onRefresh: refreshAll,
         onToggleView: () => {
@@ -236,7 +256,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     // `map-page` and `map-page-docked` place and restyle MapLibre's credits button in global.css.
     return <div className={cn('map-page @container relative size-full overflow-hidden', docked && 'map-page-docked')}>
         <FleetMap
-            ref={map} devices={mapDevices} time={time} dark={dark} aerial={aerial}
+            ref={map} devices={mapDevices} time={time} dark={dark} aerial={aerial} rawGps={rawGps} earlierTrips={earlierTrips} highlightedTrip={highlightedTrip} onTripClick={clickTrip}
             toolId={focusedTool?.id} toolName={focusedTool?.name} toolEvents={focusedEvents}
             selectedVanId={selectedVan} onVanClick={selectVan} onVanDoubleClick={zoomToVan} onVanClose={closeVan} onOpenVan={openVan}
             onPitchEnd={pitch => setIs3D(pitch > 1)} onReady={() => setMapReady(true)}>
@@ -263,6 +283,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
         <div className={cn('pointer-events-none absolute inset-x-3 z-10 flex flex-col items-center gap-2 *:pointer-events-auto', docked ? 'bottom-6' : 'bottom-3')}>
             <SelectionCard mounted={!!focusedTool} icon={<Wrench size={18} />} color={focusedStatus?.kind === 'lost' ? 'red' : undefined}
                 title={focusedTool?.name ?? ''} description={focusedStatus ? [statusLabel(focusedStatus), focusedStatus.vanId, focusedStatus.last && shortWhen(focusedStatus.last.timestamp)].filter(Boolean).join(' · ') : ''} onClose={() => navigate({ page: 'map' })} />
+            {rawGps && <RawGpsKey />}
             {!docked && <MapToolbar {...viewProps} {...zoomProps} />}
         </div>
         {/* Above the map credits button in the bottom-right corner. */}

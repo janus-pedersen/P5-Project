@@ -18,6 +18,8 @@ const TURN_ANGLE = 20;
 const TURN_DISTANCE = 10; // metres
 // A parked GPS wanders and can claim to move, so a parked van has only left once it is this far away
 const LEAVE_DISTANCE = 40; // metres
+// While parked, the spot is the average of the fixes since the van stopped, saved again when it moves this far
+const PARK_SHIFT = 1; // metres
 /** A tag must still be read this long after the first read, so a tag passing by the van is not added. */
 const TAG_CONFIRM_AFTER = 10_000;
 /** A tag read only for a moment is forgotten after this long. */
@@ -49,6 +51,8 @@ export class Tracker {
     private tags = new Map<string, Tag>();
     private saved?: Fix;
     private nextSnapshot?: number;
+    /** The fixes since the van stopped, added up for their average. */
+    private parked = { latitude: 0, longitude: 0, count: 0 };
 
     /**
      * The last position is used for tag events, also when the GPS has no signal.
@@ -70,9 +74,13 @@ export class Tracker {
         if (reading.type === 'GPS') {
             const { latitude, longitude, accuracy, speed, heading } = reading;
             this.fix = { timestamp, coordinates: { latitude, longitude }, accuracy, speed, heading };
-            if (this.shouldSave(this.fix)) {
-                this.saved = this.fix;
-                this.save({ type: 'GPS_UPDATE', ...this.fix });
+            this.parked = stopped(this.fix)
+                ? { latitude: this.parked.latitude + latitude, longitude: this.parked.longitude + longitude, count: this.parked.count + 1 }
+                : { latitude: 0, longitude: 0, count: 0 };
+            const fix = this.shouldSave(this.fix) ? this.fix : this.parkingSpot(this.fix);
+            if (fix) {
+                this.saved = fix;
+                this.save({ type: 'GPS_UPDATE', ...fix });
             }
         } else {
             const tag = this.tags.get(reading.epc) ?? { rssi: reading.rssi, confirmed: false };
@@ -117,7 +125,7 @@ export class Tracker {
     /**
      * Saves a position every 5 seconds while driving, and at every turn, but none while parked:
      * a parked GPS wanders, and those positions would look like trips. Where the van stopped is
-     * saved once when it arrives.
+     * saved when it arrives.
      */
     private shouldSave(fix: Fix): boolean {
         const last = this.saved;
@@ -128,6 +136,17 @@ export class Tracker {
         const elapsed = Date.parse(fix.timestamp) - Date.parse(last.timestamp);
         const turned = fix.heading !== undefined && last.heading !== undefined && angle(fix.heading, last.heading) >= TURN_ANGLE;
         return (elapsed >= GPS_GAP && distance >= GPS_DISTANCE) || (turned && distance >= TURN_DISTANCE);
+    }
+
+    /**
+     * While parked, the average of the fixes since the van stopped, when it has moved from the saved spot.
+     * The van often rolls on a few metres after it slows down, or backs into its spot.
+     */
+    private parkingSpot(fix: Fix): Fix | undefined {
+        const { latitude, longitude, count } = this.parked;
+        if (!this.saved || !stopped(this.saved) || !count) return undefined;
+        const spot = { ...fix, coordinates: { latitude: latitude / count, longitude: longitude / count }, heading: this.saved.heading };
+        return metres(this.saved, spot) >= PARK_SHIFT ? spot : undefined;
     }
 
     private tagEvent(event: 'ADDED' | 'REMOVED', epc: string, rssi: number, timestamp: string, gps?: Fix): void {

@@ -1,0 +1,5 @@
+/build/
+__pycache__/
+*.blend1
+# Private route exports include vehicle coordinates.
+/data/gps-night-drive-2026-12-11/
