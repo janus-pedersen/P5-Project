@@ -1,0 +1,1 @@
+{"series": [6.2, 6.0], "time": "18:53:56", "seconds": 30, "sats": {"28": {"el": null, "az": null, "n": 1, "mean": 25, "max": 25}, "30": {"el": null, "az": null, "n": 1, "mean": 24, "max": 24}}, "used": 0.0, "hdop": 99.99, "err_m": 5303305.1, "fix": "0", "noise": 88.0, "agc": 6970.0, "jam": 32.5}

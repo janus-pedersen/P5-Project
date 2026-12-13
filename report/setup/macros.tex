@@ -83,7 +83,7 @@
 \newcommand{\unsecureCodebase}{../unsecure_app/}
 
 \NewDocumentCommand{\insertcode}{ O{typescript} m }{
-  \StrBehind[2]{#2}{/}[\filename]
+  \StrBehind{#2}{/}[\filename]
   \begin{sourceblock}
     \captionof{source}{\filename}
     \label{code:\filename}
@@ -100,7 +100,7 @@
 }
 
 \NewDocumentCommand{\insertcodeblock}{ O{typescript} m m m m }{
- \StrBehind[2]{#2}{/}[\filename]
+ \StrBehind{#2}{/}[\filename]
 \begin{minipage}{\linewidth}
   \begin{codeblock}
     \captionof{code}{#5 (\textit{\filename} #3--#4)}

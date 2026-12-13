@@ -1,0 +1,9 @@
+# System diagrams
+
+Run `python3 report/figures/architecture/draw.py` from the repository root with Matplotlib installed. LaTeX includes the vector PDFs. The PNGs are for reviewing the same diagrams outside the report.
+
+The figures describe commit `1d04064`. Paths below are relative to `code/`. For a different checkout, inspect a file with `git show 1d04064:code/<path>`.
+
+- **Data flow** uses Gane–Sarson notation. The system boundary includes the edge software and the server. The reader, receiver and web client are external to this view. The open stores D01 and D02 hold local packets and central records respectively. The return flow from D01 to process 1 represents the initialisation of the tracker by `lastFix()` and `tagsInVan()` in `apps/edge/sync/src/index.ts`. Device status and catalogue maintenance are outside this figure.
+- **Packages** uses UML dependencies. Follow imports in `apps/edge/sensors/src/status.ts`, `apps/edge/sync/src/index.ts`, `apps/server/src/device.ts`, `apps/web/src/lib/api.ts` and `apps/web/src/lib/tools.ts`. All arrows point from a dependent package to the package it uses. The client imports a type from the server. The Pi services communicate over HTTP.
+- **Sequence** uses UML calls and replies. The example assumes an earlier reply, a position, a confirming observation and a successful database write. Compare `apps/edge/sensors/src/sender.ts`, `apps/edge/sync/src/{index,tracker,upload}.ts`, `apps/web/worker/index.ts` and `apps/server/src/device.ts`. The gateway strips the public `/api` prefix before forwarding the request. The server and gateway form one participant in this view. The folded-corner note marks the independent upload task. The order shown is one possible execution. If the acknowledgement is lost, the same packet can be stored under another server ID. See `packages/database/src/schema/packet.ts`.

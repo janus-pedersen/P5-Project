@@ -1,33 +1,33 @@
-\subsection{Overview}
-This section will cover the general setup of the system design. What communicates with what, and how the project was setup. The following sections will dive into details in specific subjects, and provide a more detailed understanding of each of the parts of the system.
+\subsection{System overview}
+\label{sec:system-overview}
+\begingroup
+\captionsetup{width=.95\linewidth}
+A worker loads a tagged drill into a van without internet access. The device must register it on board (F6, F8), even though a colleague checking remotely can see only the last upload. The design separates registration from delivery (F9).
 
-
-\subsubsection{General Architecture}
-Before any code was written, an architectural diagram first had to be sketched up. That way, everyone knew what the end-goal was with the implementation. It also helped split up the project into smaller pieces, that could be implemented in parallel, to speed up the process.
-
-The diagram came from the requirements tables (see \autoref{tab:Functional_requirement_table} and
-\autoref{tab:Nonfunctional_requirement_table}), along with the consideration to prioritize familiar tools, to reduce the amount of extra work needed to implement a working prototype. 
+In \autoref{fig:system_architecture}, arrows identify the data exchanged, numbered boxes represent processes and open rectangles denote data stores \cite{ganeSarsonDFD}.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.75\linewidth]{report/content/Sections/design/System Overview.pdf}
-    \caption{System architecture diagram}
+    \includegraphics[width=.98\linewidth]{report/figures/architecture/data-flow.pdf}
+    \caption[System data flow from the vehicle to the web client]{Gane--Sarson data flow diagram for inventory and route records. Processes 1 and 2 run in the vehicle. Processes 3 and 4 run on the server.}
     \label{fig:system_architecture}
 \end{figure}
 
-\subsubsection{Conciderations} \label{sec:conciderations}
-Cloudflare Workers (ref?) was chosen as the cloud compute, due to existing experience with the system. Previous experience has shown that services like AWS, Azure or GCP require considerably more configuration and tinkering to get to the same starting point as with Cloudflare Workers.
+The device turns repeated replies into inventory changes and saves periodic copies of the inventory, called snapshots. Each change, snapshot or selected GPS position forms a packet for later delivery.
+\endgroup
 
-The monorepo structure was also chosen over something closer to microservices, due to the small team size. Since the team consisted of 4 members, it made more sense to separate the project into different smaller "products". One for the code that would run on the edge devices, one for the backend server that would talk to the database, and one for the frontend web-app. Then, each part could be worked on independently of eachother.
+\newpage
+\subsubsection{Where the inventory is maintained}
+\label{sec:conciderations}
+The device in each van maintains its own inventory. The reader can report the same tag many times while the drill remains on a shelf. Sending every reply would make the volume of stored data during an outage depend on the polling rate. Recording changes and snapshots instead allows the device to discard repeated replies once it has updated the inventory.
 
-The frontend web-app was decided to be out-of-scope, as it was determined that the time it would take to get a good-looking, usable product would be better spent elsewhere. Instead, gen-ai was used to generate a vertical slice, to view and present the data collected by the hardware prototypes.
+The local store (D01 in \autoref{fig:system_architecture}) holds packets awaiting upload and keeps their history after delivery. The arrow from D01 to process~1 shows how the device recovers after a restart (F16). It loads the latest snapshot, applies subsequent inventory changes and retrieves the last saved vehicle position.
 
+The server combines records from several vehicles. A tag identifier links observations of a physical tag to a named tool. If the drill is left at a site, the worker needs the position at which the tag was last detected (F14). The time at which the server received the removal record may be much later. We therefore preserve the device timestamp separately from the time of receipt (F7).
 
-\subsubsection{Communication Protocols}
-Early on, a decision was made to deliberately leave out live data, fetching and updating. It was regarded too complex to implement within the time limit, and would require a different cloud infrastructure setup, to be able to support WebSocket, or another real-time protocol.
+\subsubsection{Communication between the vehicle and the server}
+We chose periodic uploads initiated by the device (F2). This allows the vehicle to leave a network and resume delivery on another without maintaining a continuous connection. We selected Cloudflare Workers and D1 for the server and its database because the group had experience with this platform \cite{projectWorkers,projectD1}.
 
-Instead, a focus was put on how you could secure the edge device together with the server, and strongly authenticate that the received data was correct, as well as identify each edge device to know who's data was received. To achieve this, two options were concidered, either using Cloudflare Tunnels together with the worker, or using a more universally applicable \acrshort{mtls}, with client certificates.
+We considered a Cloudflare Tunnel for remote access but only needed the device to initiate uploads. We chose mutual TLS (mTLS) with a client certificate for each device \cite{projectMutualTLS}. The server uses the certificate identity to associate a batch with a vehicle. Authentication identifies the source of the batch. The accuracy of its measurements must be evaluated separately. Automated certificate rotation was outside the prototype scope.
 
-Cloudflare Tunnels would potentially allow two-way communication, to allow secure remote access for potential manual updates or other configuration changes. The downside is that it relies on vendor specific products, and would therefor be susceptible to vendor lock-in.
-
-\acrshort{mtls} does also come with some downsides when compared to Cloudflare Tunnels, but the flexibility that it provides is why it was chosen. It can be used with many different protocols like MQTT, or raw UDP streams if the system should support larger real-time data streaming. The one major downside of \acrshort{mtls} that you would have to figure out, is rotating the certificates regularly, that way if a malicious actor got their hands on one certificate, it wouldn't just be valid until the end of time. For the purposes of this project however, that is out-of-scope, and a single certificate pair will be used for each edge device.  
+The web demonstrator requests records from the server. It can therefore show an older inventory while the van is offline. We used generative AI to build the demonstrator for inspecting the collected data. Evaluation of the user interface lies outside the scope of the edge device tests.

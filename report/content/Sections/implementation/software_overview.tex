@@ -1,0 +1,36 @@
+\subsection{Software organisation}
+\label{sec:software-overview}
+\begingroup
+\captionsetup{width=.95\linewidth}
+At commit \texttt{1d04064}, four applications and two shared packages form a pnpm workspace \cite{projectPnpm}. The Unified Modeling Language (UML) package diagram in \autoref{fig:software-packages} shows which parts of the code depend on one another \cite{projectUML}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{report/figures/architecture/packages.pdf}
+    \caption[UML package diagram of the project code]{Each dashed arrow points from a package to one it uses. Applications appear in the upper row (\path{code/apps}) and shared definitions in the lower row (\path{code/packages}).}
+    \label{fig:software-packages}
+\end{figure}
+
+Two services on the Pi share process~1 in \autoref{fig:system_architecture}. The \texttt{sensors} service reads the serial ports, dates observations and sends them over HTTP to the tracker in \texttt{sync}. The tracker updates the inventory and selects route points. While the services exchange readings, neither imports the other's code. A separate task in \texttt{sync} handles uploads (process~2).
+
+The \texttt{contract} package defines sensor status and packet formats. For example, \texttt{sync} and \texttt{server} validate a tag event against the same definition. The web client uses it to interpret the event. The \texttt{database} package defines the server tables. The Pi uses a separate SQLite schema to track delivery.
+
+The \texttt{web} package imports the server's route type to check requests during development \cite{projectHonoRPC}. At runtime its worker forwards requests under \path{/api} to \texttt{server}, which accepts uploads and answers queries (processes~3 and~4).
+
+\newpage
+\subsubsection{Delivery of a tool registration}
+\label{sec:system-delivery}
+Consider the drill from Section~\ref{sec:system-overview}. The tracker has already seen its tag once and has a GPS position. A reply at least ten seconds after the first confirms that the drill is on board. \autoref{fig:registration-sequence} follows this reply through a successful upload. Time runs down the page. Solid arrows denote calls and dashed arrows show replies \cite{projectUML}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=.99\linewidth]{report/figures/architecture/sequence.pdf}
+    \caption[UML sequence diagram of a tool registration]{UML sequence diagram for one registration. The first three participants run on the Pi. The server API includes request forwarding, and D1 is the remote database.}
+    \label{fig:registration-sequence}
+\end{figure}
+
+HTTP~204 completes the local exchange. In this example the Pi has saved the registration in SQLite, so the drill appears in the vehicle's inventory. The server may still have the previous inventory.
+
+The upload task runs independently. When it reaches the drill's record, it sends the batch to the server. The second response confirms that the server has stored the batch and its tag references in D1. The web client can now retrieve the registration. Section~\ref{sec:edge-impl} describes the retry policy and Section~\ref{sec:test-field} examines delayed delivery.
+\endgroup
+\clearpage
