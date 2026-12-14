@@ -1,4 +1,4 @@
-import { Ellipsis, Pencil, Trash2 } from 'lucide-react';
+import { Ellipsis, Pencil, Trash2, Truck } from 'lucide-react';
 import { usePhone } from '../../hooks/useMediaQuery';
 import { fullWhen, relativeWhen } from '../../lib/format';
 import type { Tag, Tool } from '../../lib/tools';
@@ -8,17 +8,17 @@ import { ToolIcon } from '../ToolIcon';
 import { Card, IconButton, Menu, MenuItem, Tooltip } from '../ui';
 import { TagCode } from './TagCode';
 
-interface Props { tags: Tag[]; onRename: (tag: Tag) => void; onRemove: (tag: Tag) => void }
-interface RowProps { tag: Tag; tool: Tool; now: number; onRename: () => void; onRemove: () => void }
+interface Props { tags: Tag[]; onRename: (tag: Tag) => void; onChangeVan: (tag: Tag) => void; onRemove: (tag: Tag) => void }
+interface RowProps { tag: Tag; tool: Tool; now: number; onRename: () => void; onChangeVan: () => void; onRemove: () => void }
 
 /** Tags that are on a tool: which tool, which van it belongs in, the code and when a van last read it. A table on wide screens, rows on phones. */
-export function TagList({ tags, onRename, onRemove }: Props) {
+export function TagList({ tags, onRename, onChangeVan, onRemove }: Props) {
     const phone = usePhone();
     // "12 min ago" would go stale while the page stays open.
     const now = useNow(60_000);
     const rows = tags.flatMap(tag => tag.tool ? [{ tag, tool: tag.tool }] : []);
     if (phone) return <Card as="ul" className="divide-y divide-line overflow-hidden">
-        {rows.map(({ tag, tool }) => <PhoneRow key={tag.epc} tag={tag} tool={tool} onRename={() => onRename(tag)} onRemove={() => onRemove(tag)} />)}
+        {rows.map(({ tag, tool }) => <PhoneRow key={tag.epc} tag={tag} tool={tool} onRename={() => onRename(tag)} onChangeVan={() => onChangeVan(tag)} onRemove={() => onRemove(tag)} />)}
     </Card>;
     return <Card className="overflow-hidden">
         <table className="w-full table-fixed border-collapse text-sm">
@@ -39,13 +39,13 @@ export function TagList({ tags, onRename, onRemove }: Props) {
                 </tr>
             </thead>
             <tbody className="divide-y divide-line">
-                {rows.map(({ tag, tool }) => <TableRow key={tag.epc} tag={tag} tool={tool} now={now} onRename={() => onRename(tag)} onRemove={() => onRemove(tag)} />)}
+                {rows.map(({ tag, tool }) => <TableRow key={tag.epc} tag={tag} tool={tool} now={now} onRename={() => onRename(tag)} onChangeVan={() => onChangeVan(tag)} onRemove={() => onRemove(tag)} />)}
             </tbody>
         </table>
     </Card>;
 }
 
-function TableRow({ tag, tool, now, onRename, onRemove }: RowProps) {
+function TableRow({ tag, tool, now, onRename, onChangeVan, onRemove }: RowProps) {
     return <tr className="group/row h-12 transition-colors hover:bg-hover">
         <td className="px-4 py-1.5">
             <div className="flex min-w-0 items-center gap-3">
@@ -60,11 +60,11 @@ function TableRow({ tag, tool, now, onRename, onRemove }: RowProps) {
         </td>
         <td className="px-3 py-1.5"><TagCode code={tag.epc} copy="hover" /></td>
         <td className="whitespace-nowrap px-3 py-1.5 text-dimmed"><LastRead tag={tag} now={now} /></td>
-        <td className="py-1.5 pr-2 text-right"><RowMenu tool={tool} onRename={onRename} onRemove={onRemove} /></td>
+        <td className="py-1.5 pr-2 text-right"><RowMenu tool={tool} onRename={onRename} onChangeVan={onChangeVan} onRemove={onRemove} /></td>
     </tr>;
 }
 
-function PhoneRow({ tag, tool, onRename, onRemove }: Omit<RowProps, 'now'>) {
+function PhoneRow({ tag, tool, onRename, onChangeVan, onRemove }: Omit<RowProps, 'now'>) {
     return <li className="flex min-h-16 items-center gap-3 py-2 pl-3 pr-1">
         <ToolIcon name={tool.name} description={tool.description} size={32} />
         <div className="min-w-0 flex-1">
@@ -74,7 +74,7 @@ function PhoneRow({ tag, tool, onRename, onRemove }: Omit<RowProps, 'now'>) {
                 <span className="min-w-0 truncate font-mono">{tag.epc}</span>
             </div>
         </div>
-        <RowMenu tool={tool} onRename={onRename} onRemove={onRemove} />
+        <RowMenu tool={tool} onRename={onRename} onChangeVan={onChangeVan} onRemove={onRemove} />
     </li>;
 }
 
@@ -86,9 +86,10 @@ function LastRead({ tag, now }: { tag: Tag; now: number }) {
     return <Tooltip label={details} className="whitespace-pre-line"><span>{text}</span></Tooltip>;
 }
 
-function RowMenu({ tool, onRename, onRemove }: { tool: Tool; onRename: () => void; onRemove: () => void }) {
+function RowMenu({ tool, onRename, onChangeVan, onRemove }: { tool: Tool; onRename: () => void; onChangeVan: () => void; onRemove: () => void }) {
     return <Menu label="More" trigger={<IconButton aria-label={`More: ${tool.name}`}><Ellipsis size={16} /></IconButton>}>
         <MenuItem leftSection={<Pencil size={14} />} onClick={onRename}>Rename</MenuItem>
+        <MenuItem leftSection={<Truck size={14} />} onClick={onChangeVan}>Change van</MenuItem>
         <MenuItem tone="red" leftSection={<Trash2 size={14} />} onClick={onRemove}>Remove</MenuItem>
     </Menu>;
 }
