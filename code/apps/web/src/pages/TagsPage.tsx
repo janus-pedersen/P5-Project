@@ -4,6 +4,7 @@ import { LoadError } from '../components/LoadError';
 import { Page } from '../components/Page';
 import { SearchField } from '../components/SearchField';
 import { Button, EmptyState, Spinner } from '../components/ui';
+import { ChangeVanModal } from '../components/tags/ChangeVanModal';
 import { NameTagModal } from '../components/tags/NameTagModal';
 import { NewTagsSection } from '../components/tags/NewTagsSection';
 import { RegisterTagModal } from '../components/tags/RegisterTagModal';
@@ -15,9 +16,9 @@ import { useFleetData } from '../data/FleetData';
 import { useTags } from '../hooks/useTags';
 import type { Tag } from '../lib/tools';
 
-type Dialog = { kind: 'register' } | { kind: 'name' | 'rename' | 'remove'; tag: Tag };
+type Dialog = { kind: 'register' } | { kind: 'name' | 'rename' | 'van' | 'remove'; tag: Tag };
 
-/** RFID tags: register tags, say which tool each is on, rename and remove them. */
+/** RFID tags: register tags, say which tool each is on, rename them, change which van they belong in and remove them. */
 export function TagsPage() {
     const { fleet, catalog } = useFleetData();
     const { tags, loading, error, refresh, refreshQuietly } = useTags();
@@ -56,7 +57,7 @@ export function TagsPage() {
                     <span className="text-xs text-dimmed tabular-nums">{search ? `${shownNamed.length} of ${namedTags.length}` : namedTags.length}</span>
                 </div>
                 {shownNamed.length
-                    ? <TagList tags={shownNamed} onRename={tag => open({ kind: 'rename', tag })} onRemove={tag => open({ kind: 'remove', tag })} />
+                    ? <TagList tags={shownNamed} onRename={tag => open({ kind: 'rename', tag })} onChangeVan={tag => open({ kind: 'van', tag })} onRemove={tag => open({ kind: 'remove', tag })} />
                     : search
                         ? <EmptyState icon={<Search size={24} />} title="No matches" action={<Button variant="outline" onClick={() => setQuery('')}>Clear search</Button>}>
                             <span className="[overflow-wrap:anywhere]">No tag on a tool matches “{query.trim()}”.</span>
@@ -70,6 +71,7 @@ export function TagsPage() {
         {dialog?.kind === 'register' && <RegisterTagModal key={dialogKey} opened={dialogOpen} onClose={close} tags={tags} vans={vans} onChanged={changed} />}
         {dialog?.kind === 'name' && <NameTagModal key={dialogKey} opened={dialogOpen} onClose={close} tag={dialog.tag} tools={catalog.tools} vans={vans} onChanged={changed} />}
         {dialog?.kind === 'rename' && dialog.tag.tool && <RenameToolModal key={dialogKey} opened={dialogOpen} onClose={close} tool={dialog.tag.tool} onChanged={changed} />}
+        {dialog?.kind === 'van' && dialog.tag.tool && <ChangeVanModal key={dialogKey} opened={dialogOpen} onClose={close} tool={dialog.tag.tool} vans={vans} onChanged={changed} />}
         {dialog?.kind === 'remove' && <RemoveTagModal key={dialogKey} opened={dialogOpen} onClose={close} tag={dialog.tag} onChanged={changed} />}
     </Page>;
 }

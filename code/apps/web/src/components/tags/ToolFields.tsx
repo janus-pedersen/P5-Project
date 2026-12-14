@@ -19,8 +19,15 @@ export function ToolFields({ values, onChange, vans, nameError, disabled, autoFo
             onChange={event => onChange({ ...values, name: event.currentTarget.value })} />
         <TextArea label="Description" placeholder="Make, model, serial no. (optional)" maxRows={5} value={values.description} disabled={disabled}
             onChange={event => onChange({ ...values, description: event.currentTarget.value })} />
-        <Select label="Belongs in" placeholder={vans.length ? 'No van' : 'No vans found'}
-            options={vans.map(van => ({ value: van, label: van }))} value={values.van} onChange={van => onChange({ ...values, van })} clearable
-            emptyMessage="No van with that name" disabled={disabled || !vans.length} />
+        <VanSelect value={values.van} onChange={van => onChange({ ...values, van })} vans={vans} disabled={disabled} />
     </>;
+}
+
+interface VanSelectProps { value: string | null; onChange: (van: string | null) => void; vans: string[]; disabled?: boolean; autoFocus?: boolean }
+
+/** The van a tool belongs in; empty means no van. */
+export function VanSelect({ value, onChange, vans, disabled, autoFocus }: VanSelectProps) {
+    return <Select label="Belongs in" placeholder={vans.length ? 'No van' : 'No vans found'}
+        options={vans.map(van => ({ value: van, label: van }))} value={value} onChange={onChange} clearable
+        emptyMessage="No van with that name" disabled={disabled || !vans.length} autoFocus={autoFocus} />;
 }
