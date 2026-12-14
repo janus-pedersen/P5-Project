@@ -14,7 +14,6 @@ import { lostTools, type LostTool } from '../components/map/lostTools';
 import { useFleetData } from '../data/FleetData';
 import { useMapView, type Padding } from '../hooks/useMapView';
 import { useNow } from '../hooks/useNow';
-import { deviceColors } from '../lib/deviceColors';
 import type { Device } from '../lib/devices';
 import { shortWhen } from '../lib/format';
 import { devicePositionAtTime } from '../lib/routePlayback';
@@ -23,13 +22,14 @@ import { readStored, store } from '../lib/storage';
 import { toolMapPosition, type Tool, type ToolEvent } from '../lib/tools';
 import { toolStatus } from '../lib/toolStatus';
 import { tripAt, vanTrips } from '../lib/trips';
+import { missingByVan } from '../lib/vanState';
 import { navigate, type MapFocus } from '../router';
 
-const EARLIER_TRIPS_KEY = 'map-earlier-trips';
+const ALL_TRIPS_KEY = 'map-all-trips';
 
-/** Room around framed vans, so the toolbar and missing-tools card don't cover them. With the list in the menu, only the zoom stack and the GPS key sit on the map. */
+/** Room around framed vans, so the toolbar and missing-tools card don't cover them or the name tags hanging under them. With the list in the menu, only the zoom stack and the GPS key sit on the map. */
 function fitPadding(width: number, docked: boolean): Padding {
-    return docked ? { top: 60, bottom: 50, left: 50, right: 80 } : { top: 80, bottom: 90, left: width >= 700 ? 340 : 50 /* the open missing-tools card is about 300px wide */, right: 50 };
+    return docked ? { top: 60, bottom: 70, left: 60, right: 90 } : { top: 80, bottom: 125, left: width >= 700 ? 340 : 60 /* the open missing-tools card is about 300px wide */, right: 60 };
 }
 
 /** Where to go for a focus: a van where it is; a tool in the van that has it, where it was taken out, or where it was last read. */
@@ -55,9 +55,8 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     const { devices } = fleet;
     // On wide screens the missing tools and view settings sit in the left menu, leaving the map clear.
     const docked = useContext(NavSlotContext) !== null;
-    // Off unless asked for: every earlier trip of every van at once is a tangle of lines over the same roads.
-    const [earlierTrips, setEarlierTrips] = useState(() => readStored(EARLIER_TRIPS_KEY) === '1');
-    const colors = useMemo(() => deviceColors(devices.map(device => device.id)), [devices]);
+    // Off unless asked for: at rest the map shows no routes, only a short tail behind each driving van.
+    const [allTrips, setAllTrips] = useState(() => readStored(ALL_TRIPS_KEY) === '1');
     // A trip clicked on the map opens on its own. One too short for the van's trip list doesn't open.
     const openTrip = useCallback(({ id, trip: start }: TripRef) => {
         const van = devices.find(device => device.id === id);
@@ -80,6 +79,8 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     }
 
     const lost = useMemo(() => lostTools(catalog.tools, catalog.events, catalog.failedIds, devices), [catalog.tools, catalog.events, catalog.failedIds, devices]);
+    // Counted from the same list as the missing tools panel, so a van's tag always agrees with it.
+    const missing = useMemo(() => missingByVan(lost), [lost]);
     const focusedTool = focus?.kind === 'tool' ? catalog.tools.find(tool => tool.id === focus.id) : undefined;
     const focusedStatus = focusedTool && toolStatus(focusedTool, catalog.events[focusedTool.id], catalog.failedIds.includes(focusedTool.id), devices);
     const focusedLost = focusedTool && lost.find(tool => tool.id === focusedTool.id);
@@ -157,11 +158,11 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
 
     const missingProps = { tools: lost, loading: catalog.loading, now, openId: openLost, onShow: showLost };
     const viewProps = {
-        ...view.viewProps, earlierTrips,
-        onToggleEarlierTrips: () => {
-            const next = !earlierTrips;
-            setEarlierTrips(next);
-            store(EARLIER_TRIPS_KEY, next ? '1' : '0');
+        ...view.viewProps, allTrips,
+        onToggleAllTrips: () => {
+            const next = !allTrips;
+            setAllTrips(next);
+            store(ALL_TRIPS_KEY, next ? '1' : '0');
         },
         onRefresh: refreshAll
     };
@@ -171,7 +172,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     // `map-page` and `map-page-docked` place and restyle MapLibre's credits button in global.css.
     return <div className={cn('map-page @container relative size-full overflow-hidden', docked && 'map-page-docked')}>
         <FleetMap
-            ref={map} {...view.mapProps} devices={devices} colors={colors} earlierTrips={earlierTrips} onTripClick={openTrip}
+            ref={map} {...view.mapProps} devices={devices} missing={missing} allTrips={allTrips} onTripClick={openTrip}
             toolId={focusedTool?.id} toolName={focusedTool?.name} toolEvents={focusedEvents}
             selectedVanId={selectedVan} onVanClick={selectVan} onVanDoubleClick={zoomToVan} onVanClose={closeVan}>
             <LostToolMarkers tools={lost} openId={openLost} onOpen={openLostTool} focusedId={focusedTool?.id} />

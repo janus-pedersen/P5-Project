@@ -13,7 +13,7 @@ import { TripTitle, tripFacts } from './TripText';
 const SKETCH_POINTS = 60;
 
 /** A tiny drawing of where the trip went, north up, with a dot where it ended. */
-function TripSketch({ points, color }: { points: GpsPoint[]; color: string }) {
+function TripSketch({ points }: { points: GpsPoint[] }) {
     const step = Math.ceil(points.length / SKETCH_POINTS);
     // A degree of longitude is shorter than one of latitude, and y points down in an SVG.
     const squeeze = Math.cos(points[0].position[1] * Math.PI / 180);
@@ -25,20 +25,20 @@ function TripSketch({ points, color }: { points: GpsPoint[]; color: string }) {
     const spots = line.map(([x, y]) => [23 + (x - (left + right) / 2) * scale, 23 + (y - (top + bottom) / 2) * scale]);
     const [endX, endY] = spots[spots.length - 1];
     return <svg viewBox="0 0 46 46" aria-hidden className="size-[46px] shrink-0 rounded-md bg-hover">
-        <polyline points={spots.map(spot => spot.map(value => value.toFixed(1)).join(',')).join(' ')} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx={endX} cy={endY} r="3.5" fill={color} />
+        <polyline points={spots.map(spot => spot.map(value => value.toFixed(1)).join(',')).join(' ')} fill="none" stroke="var(--color-green)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx={endX} cy={endY} r="3.5" fill="var(--color-green)" />
     </svg>;
 }
 
 interface Props {
-    device: Device; color: string; now: number;
+    device: Device; now: number;
     tools: Tool[]; events: Record<string, ToolEvent[]>;
     /** The tools are still loading, so it isn't known yet which were left behind. */
     loading: boolean;
 }
 
 /** A van's trips, newest first, under a heading per day. A trip opens on the map. */
-export function VanTrips({ device, color, now, tools, events, loading }: Props) {
+export function VanTrips({ device, now, tools, events, loading }: Props) {
     const trips = useMemo(() => vanTrips(device), [device]);
     const days = useMemo(() => {
         const days = new Map<string, { trip: VanTrip; left: Tool[] }[]>();
@@ -62,7 +62,7 @@ export function VanTrips({ device, color, now, tools, events, loading }: Props) 
             {day.map(({ trip, left }) => <li key={trip.startTime}>
                 <a href={routeHref({ page: 'trip', vanId: device.id, time: trip.startTime })}
                     className="flex items-center gap-3 px-3 py-2.5 text-fg no-underline hover:bg-hover focus-visible:-outline-offset-2">
-                    <TripSketch points={device.points.slice(trip.start, trip.end + 1)} color={color} />
+                    <TripSketch points={device.points.slice(trip.start, trip.end + 1)} />
                     <div className="min-w-0 flex-1">
                         <div className="text-sm font-semibold text-strong"><TripTitle trip={trip} /></div>
                         <div className="text-sm tabular-nums text-dimmed">{tripFacts(trip)}</div>

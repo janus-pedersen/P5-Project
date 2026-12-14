@@ -16,9 +16,9 @@ import { useFleetData } from '../data/FleetData';
 import { useMapView } from '../hooks/useMapView';
 import { useReplay } from '../hooks/useReplay';
 import type { Device } from '../lib/devices';
-import { deviceColors } from '../lib/deviceColors';
 import { dayName } from '../lib/format';
 import { duringTrip, tripAt, tripDevice, vanTrips, type VanTrip } from '../lib/trips';
+import { missingByVan } from '../lib/vanState';
 import { closeTo, navigate, routeHref, type Route } from '../router';
 
 /** A missing tool's pin stands this far above its spot. */
@@ -55,7 +55,6 @@ function TripMap({ address, device, trips, trip, onClose }: Props) {
     const docked = useContext(NavSlotContext) !== null;
     const view = useMapView();
     const { map, mapReady, rawGps, fitPositions, viewProps, zoomProps } = view;
-    const colors = useMemo(() => deviceColors(fleet.devices.map(item => item.id)), [fleet.devices]);
     const van = useMemo(() => tripDevice(device, trip), [device, trip]);
     const shownVans = useMemo(() => [van], [van]);
     const timestamps = useMemo(() => [...new Set(van.points.map(point => point.timestamp))], [van]);
@@ -70,6 +69,7 @@ function TripMap({ address, device, trips, trip, onClose }: Props) {
         const during = duringTrip(trips, trip);
         return lostTools(catalog.tools, catalog.events, catalog.failedIds, fleet.devices, moment).filter(tool => tool.vanId === device.id && during(tool.at));
     };
+    const left = leftAt(time);
     const [openTool, setOpenTool] = useState<string | null>(null);
     const [vanOpen, setVanOpen] = useState(false);
     const openVan = useCallback(() => setVanOpen(true), []);
@@ -81,7 +81,7 @@ function TripMap({ address, device, trips, trip, onClose }: Props) {
         if (!mapReady) return;
         const positions = [...van.points.map(point => point.position), ...leftAt(trip.endTime).map(tool => tool.position)];
         const height = (box: typeof top) => box.current?.offsetHeight ?? 0;
-        fitPositions(positions, { top: height(top) + PIN_HEIGHT + 30, bottom: height(bottom) + 50, left: 50, right: docked ? 80 : 50 }, { flat: true });
+        fitPositions(positions, { top: height(top) + PIN_HEIGHT + 30, bottom: height(bottom) + 70, left: 50, right: docked ? 80 : 50 }, { flat: true });
     }, [mapReady, address]);
 
     const index = trips.indexOf(trip);
@@ -91,9 +91,9 @@ function TripMap({ address, device, trips, trip, onClose }: Props) {
     </Tooltip>;
 
     return <div className={cn('map-page @container relative size-full overflow-hidden', docked && 'map-page-docked')}>
-        <FleetMap ref={map} {...view.mapProps} devices={shownVans} colors={colors} time={time} toolEvents={[]}
+        <FleetMap ref={map} {...view.mapProps} devices={shownVans} missing={missingByVan(left)} time={time} toolEvents={[]}
             selectedVanId={vanOpen ? device.id : null} onVanClick={openVan} onVanDoubleClick={openVan} onVanClose={() => setVanOpen(false)}>
-            <LostToolMarkers tools={leftAt(time)} openId={openTool} onOpen={setOpenTool} />
+            <LostToolMarkers tools={left} openId={openTool} onOpen={setOpenTool} />
         </FleetMap>
         <div ref={top} className="pointer-events-none absolute inset-x-3 top-3 z-10 flex justify-center *:pointer-events-auto">
             <ReplayBar timestamps={timestamps} replay={replay} />

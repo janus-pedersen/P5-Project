@@ -1,6 +1,6 @@
 import { Layer, Source } from 'react-map-gl/maplibre';
 import type { ExpressionSpecification } from 'maplibre-gl';
-import { routeLines, type RouteInput } from '../../lib/routeLines';
+import { mapBackground, routeLines, vanGreen, type RouteInput } from '../../lib/routeLines';
 
 const ROUND = { 'line-cap': 'round', 'line-join': 'round' } as const;
 /** Thinner lines when zoomed out, where a whole region's roads share a few pixels. */
@@ -8,26 +8,43 @@ const width = (zoomedOut: number, street: number): ExpressionSpecification => ['
 /** Wide see-through copies of the trip lines, so a thin line is easy to hit with a click. */
 export const TRIP_HIT_LAYERS = ['routes-quiet-hit', 'routes-latest-hit'];
 const HIT_PAINT = { 'line-color': '#000000', 'line-opacity': 0, 'line-width': 18 };
+/** `color` at `opacity`, as MapLibre wants it inside a gradient. */
+const alpha = (color: string, opacity: number) => `rgba(${[1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16)).join(',')},${opacity})`;
+/** Fades from nothing at the far end of a tail to `color` at the van. */
+const fadeIn = (color: string, opacity: number): ExpressionSpecification => ['interpolate', ['linear'], ['line-progress'], 0, alpha(color, 0), 1, alpha(color, opacity)];
 
-/** Where the vans drove: one bold trip per van, and earlier trips thinner when asked for. While replaying a trip, the part not driven yet is faint. */
-export function RouteLines({ routes, selectedId, showEarlier, dark }: { routes: RouteInput[]; selectedId?: string | null; showEarlier: boolean; dark: boolean }) {
-    const { quiet, latest, stops } = routeLines(routes, { selectedId, showEarlier, dark });
-    const background = dark ? '#17212b' : '#ffffff';
+/**
+ * Where the vans drove. At rest only a short fading tail behind each driving van; a picked van's whole route in clear green,
+ * earlier trips thinner; every van's trips in one quiet green when asked for. While replaying a trip, the part not driven
+ * yet is faint. On the aerial photo the lines take their brighter colours and the tail gets an outline.
+ */
+export function RouteLines({ routes, selectedId, showAll, dark, aerial }: { routes: RouteInput[]; selectedId?: string | null; showAll: boolean; dark: boolean; aerial: boolean }) {
+    const bright = dark || aerial;
+    const { quiet, latest, stops, tails } = routeLines(routes, { selectedId, showAll, dark, bright });
+    const replaying = routes.some(route => route.whole);
+    // One van's route is drawn bolder than every van's trips at once, which should stay quiet.
+    const bold = replaying || routes.some(route => route.id === selectedId);
+    const background = mapBackground(dark);
     // Always mounted, in this order, so the thin lines stay under the bold ones whatever loads first.
     return <>
         <Source id="routes-quiet" type="geojson" data={{ type: 'FeatureCollection', features: quiet }}>
             <Layer id="routes-quiet" type="line" layout={ROUND} paint={{ 'line-color': ['get', 'color'], 'line-width': width(2, 3.5) }} />
             <Layer id="routes-quiet-hit" type="line" layout={ROUND} paint={HIT_PAINT} />
         </Source>
+        {/* `lineMetrics` lets the line fade along its length. */}
+        <Source id="routes-tails" type="geojson" lineMetrics data={{ type: 'FeatureCollection', features: tails }}>
+            <Layer id="routes-tails-casing" type="line" layout={{ 'line-join': 'round' }} paint={{ 'line-width': 8, 'line-gradient': fadeIn(background, aerial ? 0.8 : 0) }} />
+            <Layer id="routes-tails" type="line" layout={{ 'line-join': 'round' }} paint={{ 'line-width': 5, 'line-gradient': fadeIn(dark ? '#86be9a' : vanGreen(bright), 0.95) }} />
+        </Source>
         <Source id="routes-latest" type="geojson" data={{ type: 'FeatureCollection', features: latest }}>
             {/* One outline under all bold lines, so two vans on the same road read as one clean line rather than a braid. */}
-            <Layer id="routes-latest-casing" type="line" layout={ROUND} paint={{ 'line-color': background, 'line-width': width(5.5, 9), 'line-opacity': 0.9 }} />
-            <Layer id="routes-latest" type="line" layout={ROUND} paint={{ 'line-color': ['get', 'color'], 'line-width': width(3.5, 5.5) }} />
+            <Layer id="routes-latest-casing" type="line" layout={ROUND} paint={{ 'line-color': background, 'line-width': bold ? width(5.5, 9) : width(4.5, 7), 'line-opacity': 0.9 }} />
+            <Layer id="routes-latest" type="line" layout={ROUND} paint={{ 'line-color': ['get', 'color'], 'line-width': bold ? width(3.5, 5.5) : width(2.5, 4) }} />
             <Layer id="routes-latest-hit" type="line" layout={ROUND} paint={HIT_PAINT} />
         </Source>
         <Source id="routes-stops" type="geojson" data={{ type: 'FeatureCollection', features: stops }}>
             {/* Hidden when zoomed far out, where the dots of many trips run together; a trip on its own always has its start marked. */}
-            <Layer id="routes-stops" type="circle" minzoom={routes.some(route => route.whole) ? 0 : 11} paint={{ 'circle-radius': width(3, 5), 'circle-color': background, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': width(2, 2.5) }} />
+            <Layer id="routes-stops" type="circle" minzoom={replaying ? 0 : 11} paint={{ 'circle-radius': bold ? width(3, 5) : width(2, 4), 'circle-color': background, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': bold ? width(2, 2.5) : width(1.5, 2) }} />
         </Source>
     </>;
 }

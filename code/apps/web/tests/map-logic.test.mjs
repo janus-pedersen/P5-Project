@@ -84,55 +84,70 @@ test('a long stop splits the route into trips', async () => {
     assert.equal(shortStop.past.length, 1, 'a few minutes at a red light or a quick drop-off stays one trip');
 });
 
-test('the map draws one trip per van; earlier trips only for a picked van or when asked for', async () => {
-    const { routeLines, mixColor } = await loadModule('routeLines');
+test('at rest the map draws no routes, only a tail behind driving vans; a picked van shows its whole route', async () => {
+    const { routeLines, mixColor, vanGreen, quietGreen } = await loadModule('routeLines');
     assert.equal(mixColor('#000000', '#ffffff', 0.5), '#808080');
     const trip = n => [[n, 0], [n + 1, 0]];
     const lines = features => features.map(feature => feature.geometry.coordinates);
-    const routes = [{ id: 'a', color: '#2f9e44', past: [trip(0), trip(1), trip(2)] }, { id: 'b', color: '#3b82f6', past: [trip(5), trip(6)] }];
+    const colors = features => [...new Set(features.map(feature => feature.properties.color))];
+    const routes = [{ id: 'a', past: [trip(0), trip(1), trip(2)], driving: true }, { id: 'b', past: [trip(5), trip(6)] }];
 
     const calm = routeLines(routes, { dark: false });
-    assert.deepEqual(lines(calm.latest), [[trip(2)], [trip(6)]]);
-    assert.deepEqual(calm.quiet, [], 'earlier trips are not drawn at all');
-    assert.deepEqual(lines(calm.stops), [[2, 0], [6, 0]], 'a dot where each drawn trip set off');
+    assert.deepEqual([calm.latest, calm.quiet, calm.stops], [[], [], []], 'no routes');
+    assert.deepEqual(calm.tails.map(feature => feature.properties.id), ['a'], 'only the driving van has a tail');
+    assert.deepEqual(calm.tails[0].geometry.coordinates.at(-1), [3, 0], 'which ends at the van');
 
     const picked = routeLines(routes, { selectedId: 'a', dark: false });
     assert.deepEqual(lines(picked.latest), [[trip(2)]], 'the picked van is shown alone');
     assert.deepEqual(lines(picked.quiet), [[trip(0)], [trip(1)]], 'with its earlier trips, one line each');
     assert.deepEqual(lines(picked.stops), [[0, 0], [1, 0], [2, 0]], 'every stop of the picked van');
-    assert.ok(picked.quiet.every(feature => !['#2f9e44', '#3b82f6'].includes(feature.properties.color)), 'thin lines are toned down');
+    assert.deepEqual(colors(picked.latest), [vanGreen(false)], 'in clear green');
+    assert.ok(!colors(picked.quiet).includes(vanGreen(false)), 'thin lines are toned down');
+    assert.deepEqual(picked.tails, [], 'and no van has a tail');
 
-    const all = routeLines(routes, { showEarlier: true, dark: true });
+    const all = routeLines(routes, { showAll: true, dark: true });
     assert.deepEqual(lines(all.quiet), [[trip(0)], [trip(1)], [trip(5)]]);
     assert.deepEqual(lines(all.latest), [[trip(2)], [trip(6)]]);
-    assert.deepEqual(lines(routeLines(routes, { selectedId: 'gone', dark: false }).latest), [[trip(2)], [trip(6)]], 'a picked van that is not on the map hides nothing');
+    assert.deepEqual(colors([...all.quiet, ...all.latest, ...all.stops]), [quietGreen(true)], 'every van\'s trips in one quiet green');
+    assert.equal(all.tails.length, 1, 'the driving van keeps its tail');
+    const gone = routeLines(routes, { selectedId: 'gone', dark: false });
+    assert.deepEqual([gone.latest, gone.tails.length], [[], 1], 'a picked van that is not on the map changes nothing');
+});
+
+test('a tail is the last stretch of the path, cut to length', async () => {
+    const { pathEnd } = await loadModule('routeLines');
+    const { distance } = await loadModule('mapMatching');
+    // About 630 m per 0.01° of longitude at this latitude.
+    const path = [[9.90, 57], [9.91, 57], [9.92, 57], [9.92, 57], [9.93, 57]];
+    const tail = pathEnd(path, 1000);
+    assert.deepEqual(tail.at(-1), [9.93, 57]);
+    assert.deepEqual(tail.slice(1), [[9.92, 57], [9.93, 57]], 'whole fixes inside the length are kept, a repeated one once');
+    const length = tail.slice(1).reduce((sum, point, index) => sum + distance(tail[index], point), 0);
+    assert.ok(Math.abs(length - 1000) < 1, `the far end is cut on the path, got ${length} m`);
+    assert.deepEqual(pathEnd(path.slice(-2), 1000), path.slice(-2), 'a shorter path is kept whole');
+    assert.deepEqual(pathEnd([], 1000), []);
 });
 
 test('each route line says which trip it is, for clicks', async () => {
     const { routeLines } = await loadModule('routeLines');
     const trip = n => [[n, 0], [n + 1, 0]];
-    const routes = [{ id: 'a', color: '#2f9e44', past: [trip(0), trip(1)], trips: [100, 200] }];
-    const { quiet, latest } = routeLines(routes, { showEarlier: true, dark: false });
+    const routes = [{ id: 'a', past: [trip(0), trip(1)], trips: [100, 200] }];
+    const { quiet, latest } = routeLines(routes, { showAll: true, dark: false });
     assert.deepEqual([...quiet, ...latest].map(feature => [feature.properties.id, feature.properties.trip]), [['a', 100], ['a', 200]]);
 });
 
-test('a trip being replayed is faint from end to end, with the driven part bold', async () => {
-    const { routeLines } = await loadModule('routeLines');
+test('a trip being replayed is faint from end to end, with the driven part in clear green and no tail', async () => {
+    const { routeLines, vanGreen } = await loadModule('routeLines');
     const whole = [[[0, 0], [1, 0], [2, 0]]];
-    const { quiet, latest, stops } = routeLines([{ id: 'a', color: '#2f9e44', past: [[[0, 0], [1, 0]]], whole }], { dark: false });
+    const { quiet, latest, stops, tails } = routeLines([{ id: 'a', driving: true, past: [[[0, 0], [1, 0]]], whole }], { dark: false });
     assert.deepEqual(quiet.map(feature => feature.geometry.coordinates), [whole]);
-    assert.notEqual(quiet[0].properties.color, '#2f9e44');
+    assert.notEqual(quiet[0].properties.color, vanGreen(false));
     assert.deepEqual(latest.map(feature => feature.geometry.coordinates), [[[[0, 0], [1, 0]]]]);
+    assert.equal(latest[0].properties.color, vanGreen(false));
     assert.deepEqual(stops.map(feature => feature.geometry.coordinates), [[0, 0]], 'the start is marked once');
-    const start = routeLines([{ id: 'a', color: '#2f9e44', past: [], whole }], { dark: false });
+    assert.deepEqual(tails, []);
+    const start = routeLines([{ id: 'a', past: [], whole }], { dark: false });
     assert.deepEqual([start.quiet.length, start.latest.length, start.stops.length], [1, 0, 1], 'also before the van has moved');
-});
-
-test('vans get different colours, in name order', async () => {
-    const { deviceColors, VAN_COLORS } = await loadModule('deviceColors');
-    const colors = deviceColors(['van-03', 'van-01', 'van-02', 'van-01']);
-    assert.deepEqual([colors.get('van-01'), colors.get('van-02'), colors.get('van-03')], VAN_COLORS.slice(0, 3));
-    assert.equal(new Set(VAN_COLORS).size, VAN_COLORS.length);
 });
 
 test('playback follows the matched road between fixes', async () => {
@@ -434,6 +449,18 @@ test('tool event dots at the same spot are pulled apart so each can be clicked',
         for (let b = a + 1; b < placed.length; b++) assert.ok(Math.hypot(placed[a][0] - placed[b][0], placed[a][1] - placed[b][1]) >= 16, `dots ${a} and ${b} still overlap`);
     }
     assert.ok(offsets.slice(0, 3).every(([x, y]) => Math.hypot(x, y) <= 16), 'dots stay close to where they happened');
+});
+
+test('name tags of vans parked side by side are stacked instead of covering each other', async () => {
+    const { stackOffsets } = await loadModule('markerSpread');
+    const depot = [{ x: 100, y: 100, width: 60 }, { x: 104, y: 98, width: 80 }, { x: 100, y: 100, width: 60 }, { x: 400, y: 100, width: 60 }, { x: 180, y: 100, width: 60 }];
+    const offsets = stackOffsets(depot, 19, 2);
+    assert.deepEqual([offsets[3], offsets[4]], [0, 0], 'tags with room stay put');
+    assert.deepEqual(offsets.slice(0, 3), [19, 0, 40], 'the others drop under the highest one, in order, a 2 px gap between');
+    const placed = depot.map((tag, index) => ({ ...tag, y: tag.y + offsets[index] }));
+    for (let a = 0; a < placed.length; a++) {
+        for (let b = a + 1; b < placed.length; b++) assert.ok(Math.abs(placed[a].x - placed[b].x) >= (placed[a].width + placed[b].width) / 2 || Math.abs(placed[a].y - placed[b].y) >= 19, `tags ${a} and ${b} still overlap`);
+    }
 });
 
 test('withoutTunnelStubs cuts out short open railway between two tunnels and keeps the rest', async () => {

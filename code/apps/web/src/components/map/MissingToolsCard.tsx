@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ChevronDown, CircleCheck, Truck } from 'lucide-react';
+import { ChevronDown, CircleCheck } from 'lucide-react';
 import { fullWhen, relativeWhen } from '../../lib/format';
 import { PHONE_QUERY } from '../../hooks/useMediaQuery';
 import { Badge, Card, cn, Spinner } from '../ui';
 import type { LostTool } from './lostTools';
 import { LostPin } from './LostToolMarkers';
+import { VanKey } from './VanTags';
 
 // Read once when the card first shows and on a click, so a plain function does; the same split as usePhone.
 const isPhone = () => window.matchMedia(PHONE_QUERY).matches;
@@ -40,11 +41,7 @@ function Body({ tools, loading, now, openId, onShow, docked }: Props & { docked?
                     </button>
                 </li>)}</ul>
                 : <div className="flex flex-nowrap items-center gap-2 px-3 py-2.5"><CircleCheck size={16} className="flex-none text-green-text" aria-hidden="true" /><span className="text-sm">No missing tools</span></div>}
-        <div role="group" aria-label="Map key" className={cn('mt-1.5 flex flex-none flex-wrap items-center gap-4 border-t border-line py-2', docked ? 'px-1.5' : 'px-3')}>
-            {/* Same green as the van routes. */}
-            <span className="flex flex-nowrap items-center gap-1.5"><span className="grid size-[17px] place-items-center rounded-full border-[1.5px] border-white bg-[#218443] text-white shadow-[0_1px_2px_#0005]" aria-hidden="true"><Truck size={11} /></span><span className="text-xs text-dimmed">Van</span></span>
-            <span className="flex flex-nowrap items-center gap-1.5"><LostPin size={13} /><span className="text-xs text-dimmed">Missing tool</span></span>
-        </div>
+        <div role="group" aria-label="Map key" className={cn('mt-1.5 flex-none border-t border-line py-2', docked ? 'px-1.5' : 'px-3')}><VanKey /></div>
     </>;
 }
 

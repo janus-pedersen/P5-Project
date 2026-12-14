@@ -1,12 +1,16 @@
+import { distance } from './mapMatching.ts';
+
 type Coordinate = [number, number];
 
 interface Feature<G, P> { type: 'Feature'; properties: P; geometry: G }
 type LineFeature<P> = Feature<{ type: 'MultiLineString'; coordinates: Coordinate[][] }, P>;
 type PointFeature<P> = Feature<{ type: 'Point'; coordinates: Coordinate }, P>;
 export interface RouteInput {
-    id: string; color: string; past: Coordinate[][];
+    id: string; past: Coordinate[][];
     /** When each trip in `past` set off, which names it on the map. */
     trips?: number[];
+    /** Driving right now, so it trails a short tail. */
+    driving?: boolean;
     /** Set while replaying: the route from end to end, of which `past` is the part driven so far. */
     whole?: Coordinate[][];
 }
@@ -14,7 +18,19 @@ export interface RouteInput {
 export interface TripRef { id: string; trip: number }
 /** Which van and trip a line is, so a click can pick it. */
 interface Properties { color: string; id: string; trip?: number }
-interface Options { selectedId?: string | null; showEarlier?: boolean }
+interface Options { selectedId?: string | null; showAll?: boolean }
+
+/**
+ * Every van has the same colours on the map, so a colour never has to be matched to a van: a clear green for the van you
+ * picked or whose trip is open (its route, its tail, its accuracy circle), and one quiet green for every van's trips when all are shown.
+ * `bright` is the dark map and the aerial photo.
+ */
+export const vanGreen = (bright: boolean) => bright ? '#43c266' : '#218443';
+export const quietGreen = (bright: boolean) => bright ? '#74917f' : '#5f8a70';
+/** What is drawn under and around the lines, which they fade towards. */
+export const mapBackground = (dark: boolean) => dark ? '#17212b' : '#ffffff';
+/** How much of the road just driven trails a driving van, in metres. */
+export const TAIL_METRES = 1000;
 
 /** `color` blended `amount` of the way towards `toward`; both as #rrggbb. */
 export function mixColor(color: string, toward: string, amount: number): string {
@@ -25,42 +41,64 @@ export function mixColor(color: string, toward: string, amount: number): string 
 
 const line = <P>(properties: P, coordinates: Coordinate[][]): LineFeature<P> => ({ type: 'Feature', properties, geometry: { type: 'MultiLineString', coordinates } });
 
-const visible = (routes: RouteInput[], { selectedId, showEarlier = false }: Options) => {
+/** Whose trips are drawn: a picked van's alone, or with none picked every van's when all trips are asked for, else nobody's. */
+const drawn = (routes: RouteInput[], { selectedId, showAll = false }: Options) => {
     const focused = routes.some(route => route.id === selectedId) ? selectedId : null;
-    return { shown: (id: string) => !focused || id === focused, withEarlier: (id: string) => id === focused || showEarlier };
+    return { focused, shown: (id: string) => focused ? id === focused : showAll };
 };
 
+/** The last `metres` of a path, ending where the path ends. */
+export function pathEnd(path: Coordinate[], metres: number): Coordinate[] {
+    const end: Coordinate[] = path.slice(-1);
+    let left = metres;
+    for (let index = path.length - 2; index >= 0 && left > 0; index--) {
+        const from = end[0], to = path[index];
+        const length = distance(from, to);
+        if (!length) continue;
+        const part = Math.min(1, left / length);
+        end.unshift([from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part]);
+        left -= length;
+    }
+    return end;
+}
+
 /**
- * The route lines to draw. The map shows one trip per van: the one it is on, or last finished. Its earlier trips are left
- * out, so repeat drives on the same roads don't pile up, until you pick the van (or ask for every van's with
- * `showEarlier`): then they are drawn thinner, with a dot at each stop. A picked van is shown alone: the other vans keep their marker but lose their line.
+ * The route lines to draw. At rest the map shows no routes at all: only a short tail behind each van that is driving.
+ * Picking a van shows that van alone: the trip it is on (or last finished) bold, its earlier trips thinner with a dot at
+ * each stop. With no van picked, `showAll` draws every van's trips the same way in one quiet colour.
  * A trip being replayed is drawn faintly from end to end, with the part driven so far bold on top.
  */
-export function routeLines(routes: RouteInput[], options: Options & { dark: boolean }) {
+export function routeLines(routes: RouteInput[], options: Options & { dark: boolean; bright?: boolean }) {
+    const { dark, bright = dark } = options;
     // Mixed towards the map rather than see-through, so lines over the same road don't stack into a darker smear.
-    const background = options.dark ? '#17212b' : '#ffffff';
-    const { shown, withEarlier } = visible(routes, options);
+    const background = mapBackground(dark);
+    const { focused, shown } = drawn(routes, options);
+    const clear = vanGreen(bright);
+    const color = focused ? clear : quietGreen(bright);
     /** Earlier trips: thin lines under the bold ones. */
     const quiet: LineFeature<Properties>[] = [];
     const latest: LineFeature<Properties>[] = [];
     /** Where a drawn trip set off: the places the van stood still. */
     const stops: PointFeature<{ color: string }>[] = [];
-    for (const { id, color, past, trips = [], whole } of routes) {
-        if (!shown(id)) continue;
+    /** The road a driving van just drove, which fades out behind it. Not while a van is picked: that van has its whole route, the others nothing. */
+    const tails: Feature<{ type: 'LineString'; coordinates: Coordinate[] }, { id: string }>[] = [];
+    for (const { id, past, trips = [], driving, whole } of routes) {
         if (whole?.length) {
-            quiet.push(line({ color: mixColor(color, background, 0.6), id }, whole));
-            stops.push({ type: 'Feature', properties: { color }, geometry: { type: 'Point', coordinates: whole[0][0] } });
-            if (past.length) latest.push(line({ color, id }, past));
+            quiet.push(line({ color: mixColor(clear, background, 0.6), id }, whole));
+            stops.push({ type: 'Feature', properties: { color: clear }, geometry: { type: 'Point', coordinates: whole[0][0] } });
+            if (past.length) latest.push(line({ color: clear, id }, past));
             continue;
         }
+        const tail = !focused && driving ? pathEnd(past.at(-1) ?? [], TAIL_METRES) : [];
+        if (tail.length > 1) tails.push({ type: 'Feature', properties: { id }, geometry: { type: 'LineString', coordinates: tail } });
+        if (!shown(id)) continue;
         past.forEach((coordinates, index) => {
             const last = index === past.length - 1;
-            if (!last && !withEarlier(id)) return;
             const trip = trips[index];
             if (last) latest.push(line({ color, id, trip }, [coordinates]));
-            else quiet.push(line({ color: mixColor(color, background, 0.3), id, trip }, [coordinates]));
+            else quiet.push(line({ color: focused ? mixColor(color, background, 0.3) : color, id, trip }, [coordinates]));
             stops.push({ type: 'Feature', properties: { color }, geometry: { type: 'Point', coordinates: coordinates[0] } });
         });
     }
-    return { quiet, latest, stops };
+    return { quiet, latest, stops, tails };
 }

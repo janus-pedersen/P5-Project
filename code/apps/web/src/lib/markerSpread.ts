@@ -29,3 +29,22 @@ export function spreadOffsets(points: ScreenPoint[], gap = 18): [number, number]
     }
     return offsets;
 }
+
+/**
+ * How far down to move each label (a box hanging centred under its point) so none covers another, as when several vans
+ * are parked at the depot: taken from the top, a label that would cover one already placed drops to just under it.
+ */
+export function stackOffsets(labels: (ScreenPoint & { width: number })[], height: number, gap = 2): number[] {
+    const placed: { x: number; y: number; width: number }[] = [];
+    const offsets = labels.map(() => 0);
+    const order = labels.map((_, index) => index).sort((a, b) => labels[a].y - labels[b].y || a - b);
+    for (const index of order) {
+        const { x, width } = labels[index];
+        let y = labels[index].y;
+        // Each move is downwards, past a label it met, so this ends.
+        for (let hit; (hit = placed.find(other => Math.abs(other.x - x) < (other.width + width) / 2 + gap && Math.abs(other.y - y) < height + gap));) y = hit.y + height + gap;
+        placed.push({ x, y, width });
+        offsets[index] = Math.round(y - labels[index].y);
+    }
+    return offsets;
+}

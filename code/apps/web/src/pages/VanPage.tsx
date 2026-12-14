@@ -11,7 +11,6 @@ import { ToolStatusBadge } from '../components/ToolStatusBadge';
 import { Alert, Badge, Button, EmptyState, IconButton, Menu, MenuItem, Modal, ModalActions, SegmentedControl, TextLink, Tooltip } from '../components/ui';
 import { useFleetData } from '../data/FleetData';
 import { useNow } from '../hooks/useNow';
-import { deviceColors } from '../lib/deviceColors';
 import { fullWhen, shortWhen } from '../lib/format';
 import { toolStatus, type ToolStatus, type ToolStatusKind } from '../lib/toolStatus';
 import { setToolVan, type Tool } from '../lib/tools';
@@ -99,7 +98,7 @@ export function VanPage({ vanId, tab = 'tools' }: { vanId: string; tab?: 'tools'
     if (tab === 'trips') return <Page back={back} title={vanId} subtitle={subtitle} actions={actions}>
         {tabs}
         {catalog.error && <LoadError message={catalog.error} loading={catalog.loading} onRetry={() => void catalog.refresh()} />}
-        <VanTrips device={device} color={deviceColors(fleet.devices.map(item => item.id)).get(vanId) ?? ''} now={now} tools={catalog.tools} events={catalog.events} loading={firstLoad} />
+        <VanTrips device={device} now={now} tools={catalog.tools} events={catalog.events} loading={firstLoad} />
         {addTool}
     </Page>;
 
