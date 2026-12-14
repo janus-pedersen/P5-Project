@@ -4,7 +4,7 @@ import { distance } from './mapMatching.ts';
 type Coordinate = [number, number];
 const MAX_INTERPOLATION_GAP_MS = 5 * 60 * 1000;
 /** A van that stays within this many metres for this long has stopped, and the route splits into trips there. */
-const STOP_RADIUS_M = 30;
+export const STOP_RADIUS_M = 30;
 const STOP_MS = 10 * 60 * 1000;
 
 interface RouteAtTime {
@@ -14,7 +14,6 @@ interface RouteAtTime {
     past: Coordinate[][];
     /** For each trip in `past`, the fixes it was driven between (indices into the device's points) and when it set off. */
     trips: Trip[];
-    future: Coordinate[][];
     interpolated: boolean;
     /** Whether the position lies on a road-matched point or path. */
     snapped: boolean;
@@ -28,8 +27,8 @@ interface PlaybackPosition {
     heading?: number;
     interpolated: boolean;
     snapped: boolean;
-    /** Index of the leg being driven, and the path cut at the current position. */
-    leg?: { index: number; before: Coordinate[]; after: Coordinate[] };
+    /** The leg being driven, up to the current position. */
+    driven?: Coordinate[];
 }
 
 function bearing(from: Coordinate, to: Coordinate): number | undefined {
@@ -64,18 +63,18 @@ function finalHeading(path: Coordinate[]): number | undefined {
 }
 
 /** Cut a path at `ratio` of its length. */
-function cut(path: Coordinate[], ratio: number): { point: Coordinate; heading?: number; before: Coordinate[]; after: Coordinate[] } {
+function cut(path: Coordinate[], ratio: number): { point: Coordinate; heading?: number; before: Coordinate[] } {
     const lengths = path.slice(1).map((point, i) => Math.hypot((point[0] - path[i][0]) * Math.cos(point[1] * Math.PI / 180), point[1] - path[i][1]));
     const total = lengths.reduce((sum, length) => sum + length, 0);
     let remaining = total * ratio;
     for (let i = 0; i < lengths.length; i++) {
         if (remaining <= lengths[i] || i === lengths.length - 1) {
             const point = lerp(path[i], path[i + 1], lengths[i] ? Math.min(1, remaining / lengths[i]) : 1);
-            return { point, heading: bearing(path[i], path[i + 1]), before: [...path.slice(0, i + 1), point], after: [point, ...path.slice(i + 1)] };
+            return { point, heading: bearing(path[i], path[i + 1]), before: [...path.slice(0, i + 1), point] };
         }
         remaining -= lengths[i];
     }
-    return { point: path[0], before: [path[0]], after: path };
+    return { point: path[0], before: [path[0]] };
 }
 
 /** Find the current position without constructing route geometry. Points must be sorted. */
@@ -102,12 +101,12 @@ function playbackPosition(device: Device, time: number): PlaybackPosition {
         for (let index = count - 2; index >= 0 && heading === undefined; index--) heading = finalHeading(leg(device, index));
         return { count, position: displayPosition(device, count - 1), heading, interpolated: false, snapped };
     }
-    const { point, heading, before, after } = cut(path, (time - previous.timestamp) / gap);
-    return { count, position: point, heading, interpolated: true, snapped: snapped && Boolean(device.matched?.snapped[count]), leg: { index: count - 1, before, after } };
+    const { point, heading, before } = cut(path, (time - previous.timestamp) / gap);
+    return { count, position: point, heading, interpolated: true, snapped: snapped && Boolean(device.matched?.snapped[count]), driven: before };
 }
 
-/** The van's position at a time, on the road when it could be matched. */
-export function devicePositionAtTime(device: Device, time: number): Coordinate | undefined {
+/** The van's position at a time (default: its last fix), on the road when it could be matched. */
+export function devicePositionAtTime(device: Device, time = Infinity): Coordinate | undefined {
     return playbackPosition(device, time).position;
 }
 
@@ -115,6 +114,7 @@ export function devicePositionAtTime(device: Device, time: number): Coordinate |
 function stoppedLegs(device: Device): boolean[] {
     const { points } = device;
     const stopped = points.slice(1).map(() => false);
+    if (device.oneTrip) return stopped;
     let start = 0;
     for (let index = 1; index <= points.length; index++) {
         if (index < points.length && distance(points[start].position, points[index].position) <= STOP_RADIUS_M) continue;
@@ -156,17 +156,19 @@ function tripLegs(device: Device): (Coordinate[] | null)[] {
     return points.slice(1).map((point, index) => stopped[index] || point.timestamp - points[index].timestamp > MAX_INTERPOLATION_GAP_MS ? null : leg(device, index));
 }
 
-/** Never extrapolate, interpolate long gaps, or expose future points in the past route. */
-export function routeAtTime(device: Device, time: number): RouteAtTime {
-    const { count, position, heading, interpolated, snapped, leg: current } = playbackPosition(device, time);
+/** The first and last fix of every trip in the van's whole history, oldest first. Judged on the recorded positions, so the road match changes nothing. */
+export function tripSpans(device: Device): [number, number][] {
+    return join(tripLegs({ ...device, matched: undefined })).spans;
+}
+
+/** The trips driven up to a time (default: all of them) and where the van is then. Never extrapolates, or interpolates long gaps. */
+export function routeAtTime(device: Device, time = Infinity): RouteAtTime {
+    const { count, position, heading, interpolated, snapped, driven } = playbackPosition(device, time);
     const paths = tripLegs(device);
-    if (!count) return { interpolated, snapped, past: [], trips: [], future: join(paths).lines };
+    if (!count) return { interpolated, snapped, past: [], trips: [] };
     const finished = paths.slice(0, count - 1);
-    const pending = paths.slice(count - 1);
-    const moving = current && pending[0] ? current : undefined;
-    const { lines: past, spans } = join(moving ? [...finished, moving.before] : finished);
-    const future = moving ? join([moving.after, ...pending.slice(1)]).lines : join(pending).lines;
+    const { lines: past, spans } = join(driven && paths[count - 1] ? [...finished, driven] : finished);
     // A trip being driven ends at the last fix so far.
     const trips = spans.map(([start, end]) => ({ start, end: Math.min(end, count - 1), startTime: device.points[start].timestamp }));
-    return { position, heading, interpolated, snapped, past, trips, future };
+    return { position, heading, interpolated, snapped, past, trips };
 }

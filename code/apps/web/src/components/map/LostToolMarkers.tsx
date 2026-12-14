@@ -42,7 +42,7 @@ interface Props { tools: LostTool[]; openId: string | null; onOpen: (id: string 
 export function LostToolMarkers({ tools, openId, onOpen, focusedId }: Props) {
     const [hovered, setHovered] = useState<string | null>(null);
     const size = useZoomedOut() ? 24 : 30;
-    // Pins drop in when a tool goes missing (or the timeline reaches it) and fade out when it is found again.
+    // Pins drop in when a tool goes missing and fade out when it is found again.
     const shown = usePresence(tools, tool => tool.id, useAppearMs());
     // Only pins that would cover each other are pulled apart, so each stays clickable.
     const offsets = useSpreadOffsets(shown.map(({ item }) => item.position), size + 2);
@@ -64,7 +64,7 @@ export function LostToolMarkers({ tools, openId, onOpen, focusedId }: Props) {
                             {open && <CloseButton size="sm" onClick={() => onOpen(null)} className="-mr-1" />}
                         </div>
                         {/* The red pin already says it is missing: the van it was taken out of and when, as in the missing tools list. */}
-                        <span className="text-xs leading-[1.3] text-dimmed" title={`Taken out of ${tool.vanId} · ${fullWhen(tool.at)}`}>{tool.vanId} · {shortWhen(tool.at)}</span>
+                        <span className="text-xs leading-[1.3] text-dimmed" title={`Taken out of ${tool.vanId} · ${fullWhen(tool.at)}${tool.approximate ? ' · The reading had no position, so this is where the van was' : ''}`}>{tool.vanId} · {shortWhen(tool.at)}{tool.approximate && ' · about here'}</span>
                         <div className="mt-1.5 flex flex-wrap gap-1">
                             <Button size="tiny" variant="light" leftSection={<Truck size={13} />} onClick={() => navigate({ page: 'van', vanId: tool.vanId })}>Inventory</Button>
                             {focusedId !== tool.id && <Button size="tiny" variant="subtle" tone="gray" leftSection={<History size={13} />}

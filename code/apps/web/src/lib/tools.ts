@@ -114,7 +114,7 @@ function toolReports(events: ToolEvent[], time: number): ToolEvent[] {
 }
 
 /** Prefer a reported van's location, then a location attached to a past event. */
-export function toolMapPosition(events: ToolEvent[], devices: Device[], time: number): [number, number] | undefined {
+export function toolMapPosition(events: ToolEvent[], devices: Device[], time = Infinity): [number, number] | undefined {
     const reports = toolReports(events, time);
     for (const report of reports) {
         if (report.kind === 'REMOVED') continue;

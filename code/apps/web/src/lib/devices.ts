@@ -7,7 +7,10 @@ type DeviceStatus = ReturnType<typeof DeviceStatusPacketSchema.parse>;
 /** What the server knows about a device besides its GPS history. */
 export interface DeviceInfo { id: string; lastSeen?: number; status?: DeviceStatus }
 /** `received` is when the server received the newest GPS packet loaded, so a refresh can ask only for later ones. */
-export interface Device extends DeviceInfo { points: GpsPoint[]; received?: number; matched?: MatchedRoute; matching?: boolean; matchError?: string }
+export interface Device extends DeviceInfo { points: GpsPoint[]; received?: number; matched?: MatchedRoute; matching?: boolean; matchError?: string;
+    /** The points are one trip already (tripDevice), so they are not split into trips again. */
+    oneTrip?: boolean;
+}
 
 /** The devices from GET /device, with when the server last heard from each and its last status. */
 export async function fetchDeviceInfos(signal?: AbortSignal): Promise<DeviceInfo[]> {

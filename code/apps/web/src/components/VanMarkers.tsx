@@ -46,7 +46,11 @@ export const VanMarkers = memo(function VanMarkers({ vans, appearMs, onHover, on
         map.addControl(control);
         return () => {
             overlay.current = null;
+            const canvas = control.getCanvas();
             map.removeControl(control);
+            // deck.gl leaves its drawing context open. A browser allows only about 16 and then closes the oldest, which is
+            // the map itself, so without this the site went blank after opening the map that many times.
+            canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
         };
     }, [map]);
     useEffect(() => {

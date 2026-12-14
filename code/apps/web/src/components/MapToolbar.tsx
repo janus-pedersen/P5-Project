@@ -4,7 +4,11 @@ import type { MapRef } from 'react-map-gl/maplibre';
 import { MapCompass } from './MapCompass';
 import { Card, IconButton, SegmentedControl, Tooltip, type Tone } from './ui';
 
-interface ViewProps { loading: boolean; error: string; is3D: boolean; aerial: boolean; rawGps: boolean; allTrips: boolean; onToggleAerial: () => void; onToggleRawGps: () => void; onToggleAllTrips: () => void; onRefresh: () => void; onToggleView: () => void }
+interface ViewProps {
+    loading: boolean; error: string; is3D: boolean; aerial: boolean; rawGps: boolean; onToggleAerial: () => void; onToggleRawGps: () => void; onRefresh: () => void; onToggleView: () => void;
+    /** Left out when the map shows a single trip. */
+    allTrips?: boolean; onToggleAllTrips?: () => void;
+}
 interface ZoomProps { onZoomIn: () => void; onZoomOut: () => void; map: RefObject<MapRef | null>; mapReady: boolean }
 
 interface MapButtonProps {
@@ -37,7 +41,7 @@ export function MapToolbar({ loading, error, is3D, aerial, rawGps, allTrips, onT
             <MapCompass map={map} mapReady={mapReady} tooltipPosition="top" />
             <MapButton label={aerial ? 'Show street map' : 'Show aerial photo'} pressed={aerial} onClick={onToggleAerial}>{aerial ? <MapIcon size={19} /> : <Satellite size={19} />}</MapButton>
             <MapButton label={is3D ? 'Switch to 2D view' : 'Switch to 3D view'} onClick={onToggleView}><span className="text-xs font-bold">{is3D ? '2D' : '3D'}</span></MapButton>
-            <MapButton label={allTrips ? 'Hide all trips' : 'Show all trips'} pressed={allTrips} onClick={onToggleAllTrips}><Route size={19} /></MapButton>
+            {onToggleAllTrips && <MapButton label={allTrips ? 'Hide all trips' : 'Show all trips'} pressed={allTrips} onClick={onToggleAllTrips}><Route size={19} /></MapButton>}
             <MapButton label={rawGps ? 'Hide raw GPS points' : 'Show raw GPS points'} pressed={rawGps} onClick={onToggleRawGps}><Crosshair size={19} /></MapButton>
         </div>
     </Card>;
@@ -66,10 +70,10 @@ export function MapViewSettings({ loading, error, is3D, aerial, rawGps, allTrips
                 </IconButton>
             </Tooltip>
         </div>
-        <label className="mt-2 flex cursor-pointer select-none items-center gap-2 px-0.5 text-xs text-dimmed hover:text-fg">
+        {onToggleAllTrips && <label className="mt-2 flex cursor-pointer select-none items-center gap-2 px-0.5 text-xs text-dimmed hover:text-fg">
             <input type="checkbox" checked={allTrips} onChange={onToggleAllTrips} className="size-3.5 accent-primary" />
             Show all trips
-        </label>
+        </label>}
         <label className="mt-1.5 flex cursor-pointer select-none items-center gap-2 px-0.5 text-xs text-dimmed hover:text-fg">
             <input type="checkbox" checked={rawGps} onChange={onToggleRawGps} className="size-3.5 accent-primary" />
             Show raw GPS points

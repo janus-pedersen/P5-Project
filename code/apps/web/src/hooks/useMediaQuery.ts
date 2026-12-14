@@ -17,6 +17,9 @@ export const usePhone = () => useMediaQuery(PHONE_QUERY);
 /** True when the system asks for less motion. Animations should then be skipped. */
 export const useReducedMotion = () => useMediaQuery('(prefers-reduced-motion: reduce)');
 
+/** Whether the main pointer can hover (a mouse or trackpad, not a finger). For event handlers, so it is read when asked. */
+export const canHover = () => window.matchMedia('(hover: hover)').matches;
+
 /** 'dark' or 'light', following the system setting. */
 export function useColorScheme(): 'light' | 'dark' {
     return useMediaQuery('(prefers-color-scheme: dark)') ? 'dark' : 'light';
