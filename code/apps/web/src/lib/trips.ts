@@ -4,7 +4,6 @@
 import type { Device, GpsPoint } from './devices';
 import { distance } from './mapMatching.ts';
 import { STOP_RADIUS_M, tripSpans } from './routePlayback.ts';
-import { sliceDevice } from './timeRange.ts';
 import type { ToolEvent } from './tools';
 import { latestReport } from './vanInventory.ts';
 
@@ -55,9 +54,14 @@ export function tripAt(trips: VanTrip[], time: number): VanTrip | undefined {
     return trips.find(trip => trip.startTime <= time && time <= trip.endTime);
 }
 
-/** The van with only this trip's fixes, for the map. */
+/** The van with only this trip's fixes, for the map. The road match is indexed by fix, so it is cut the same way. */
 export function tripDevice(device: Device, trip: VanTrip): Device {
-    return { ...sliceDevice(device, trip.start, trip.end + 1), oneTrip: true };
+    const cut = <T>(list: T[]) => list.slice(trip.start, trip.end + 1);
+    const { points, matched } = device;
+    return {
+        ...device, points: cut(points), oneTrip: true,
+        matched: matched && { positions: cut(matched.positions), snapped: cut(matched.snapped), paths: cut(matched.paths), streets: cut(matched.streets) }
+    };
 }
 
 /** Says whether something that happened at a time belongs to this trip: after the trip before it ended, up to this one's end. */

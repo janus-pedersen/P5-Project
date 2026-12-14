@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 const { duringTrip, toolsLeftBehind, tripAt, tripDevice, vanTrips } = await import('../src/lib/trips.ts');
 const { routeAtTime } = await import('../src/lib/routePlayback.ts');
-const { deviceSince } = await import('../src/lib/timeRange.ts');
 const { matchRoute } = await import('../src/lib/mapMatching.ts');
 const { lostTools } = await import('../src/components/map/lostTools.ts');
 
@@ -48,14 +47,6 @@ test('the list and the map agree on the trips', () => {
     const list = vanTrips(van(day));
     const map = routeAtTime(van(day), Infinity).trips;
     assert.deepEqual(map.map(({ start, end, startTime }) => [start, end, startTime]), list.map(({ start, end, startTime }) => [start, end, startTime]));
-});
-
-test('a trip cut short by the map\'s 24-hour window is still found', () => {
-    const trips = vanTrips(van(day));
-    const cut = deviceSince(van(day), 9 * HOUR + 30 * SECOND);
-    const { startTime } = routeAtTime(cut, Infinity).trips[0];
-    assert.notEqual(startTime, trips[0].startTime, 'the cut trip seems to start later');
-    assert.equal(tripAt(trips, startTime), trips[0]);
 });
 
 test('an old address still works after late fixes join two trips', () => {

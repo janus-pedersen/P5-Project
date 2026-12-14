@@ -6,15 +6,15 @@ import { FleetMap } from '../components/FleetMap';
 import { LostToolMarkers } from '../components/map/LostToolMarkers';
 import { lostTools } from '../components/map/lostTools';
 import { RawGpsKey } from '../components/map/RawGpsOverlay';
+import { ReplayBar } from '../components/map/ReplayBar';
 import { MapToolbar, MapViewSettings, MapZoomControls } from '../components/MapToolbar';
 import { NavSlot, NavSlotContext } from '../components/NavSlot';
 import { Page } from '../components/Page';
 import { SelectionCard } from '../components/SelectionCard';
-import { TimelineControl } from '../components/TimelineControl';
 import { Alert, cn, IconButton, Spinner, TextLink, Tooltip } from '../components/ui';
 import { useFleetData } from '../data/FleetData';
 import { useMapView } from '../hooks/useMapView';
-import { useTimelinePlayback } from '../hooks/useTimelinePlayback';
+import { useReplay } from '../hooks/useReplay';
 import type { Device } from '../lib/devices';
 import { deviceColors } from '../lib/deviceColors';
 import { dayName } from '../lib/format';
@@ -60,10 +60,10 @@ function TripMap({ address, device, trips, trip, onClose }: Props) {
     const shownVans = useMemo(() => [van], [van]);
     const timestamps = useMemo(() => [...new Set(van.points.map(point => point.timestamp))], [van]);
 
-    const playback = useTimelinePlayback(timestamps, { startLive: false, startSpeed: 60 });
-    const time = Math.min(playback.time, trip.endTime);
+    const replay = useReplay(timestamps);
+    const { time } = replay;
     // Another trip opens at its end, like the first one did.
-    useLayoutEffect(() => playback.select(Infinity), [address]);
+    useLayoutEffect(() => replay.select(Infinity), [address]);
 
     // Only the tools this van left on this trip. The van's whole history is used, as an old reading without a position is placed where the van was.
     const leftAt = (moment: number) => {
@@ -91,13 +91,12 @@ function TripMap({ address, device, trips, trip, onClose }: Props) {
     </Tooltip>;
 
     return <div className={cn('map-page @container relative size-full overflow-hidden', docked && 'map-page-docked')}>
-        <FleetMap ref={map} {...view.mapProps} devices={shownVans} colors={colors} time={time} alwaysMarkStart toolEvents={[]}
+        <FleetMap ref={map} {...view.mapProps} devices={shownVans} colors={colors} time={time} toolEvents={[]}
             selectedVanId={vanOpen ? device.id : null} onVanClick={openVan} onVanDoubleClick={openVan} onVanClose={() => setVanOpen(false)}>
             <LostToolMarkers tools={leftAt(time)} openId={openTool} onOpen={setOpenTool} />
         </FleetMap>
         <div ref={top} className="pointer-events-none absolute inset-x-3 top-3 z-10 flex justify-center *:pointer-events-auto">
-            <TimelineControl time={time} live={false} timestamps={timestamps} playing={playback.playing} speed={playback.speed}
-                onSelect={playback.select} onTogglePlayback={playback.togglePlayback} onSpeed={playback.setSpeed} />
+            <ReplayBar timestamps={timestamps} replay={replay} />
         </div>
         <div ref={bottom} className={cn('pointer-events-none absolute inset-x-3 z-10 flex flex-col items-center gap-2 *:pointer-events-auto', docked ? 'bottom-6' : 'bottom-3')}>
             <SelectionCard mounted className="w-[440px] max-md:px-1" title={<TripTitle trip={trip} />} description={`${dayName(trip.startTime, Date.now(), true)} · ${tripFacts(trip)}`}

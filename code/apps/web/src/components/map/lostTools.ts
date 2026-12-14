@@ -10,8 +10,8 @@ export interface LostTool {
     approximate: boolean;
 }
 
-/** Missing tools at `time`, newest first. Tools taken out where nobody knows the spot can't be drawn, so they are left out. */
-export function lostTools(tools: Tool[], events: Record<string, ToolEvent[]>, failedIds: string[], devices: Device[], time: number): LostTool[] {
+/** Missing tools (at `time`, when replaying), newest first. Tools taken out where nobody knows the spot can't be drawn, so they are left out. */
+export function lostTools(tools: Tool[], events: Record<string, ToolEvent[]>, failedIds: string[], devices: Device[], time = Infinity): LostTool[] {
     return tools.flatMap(tool => {
         const status = toolStatus(tool, events[tool.id], failedIds.includes(tool.id), devices, time);
         if (status.kind !== 'lost' || !status.lostAt || !status.vanId || !status.last) return [];
