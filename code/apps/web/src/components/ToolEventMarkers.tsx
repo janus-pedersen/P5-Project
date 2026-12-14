@@ -9,14 +9,14 @@ import { AccuracyOverlay } from './AccuracyOverlay';
 import { useSpreadOffsets } from './map/useSpreadOffsets';
 import { cn } from './ui';
 
-interface Props { events: ToolEvent[]; time: number; toolName?: string }
+interface Props { events: ToolEvent[]; toolName?: string }
 
-export function ToolEventMarkers({ events, time, toolName }: Props) {
+export function ToolEventMarkers({ events, toolName }: Props) {
     const [openEvent, setOpenEvent] = useState<string | null>(null);
     const [hoveredEvent, setHoveredEvent] = useState<string | null>(null);
     const [focusedEvent, setFocusedEvent] = useState<string | null>(null);
-    const visible = events.flatMap(event => event.position && event.timestamp <= time ? [{ ...event, position: event.position }] : []);
-    // Dots pop in as the timeline reaches them and fade out when it moves back past them.
+    const visible = events.flatMap(event => event.position ? [{ ...event, position: event.position }] : []);
+    // A new reading's dot pops in.
     const shown = usePresence(visible, event => event.id, useAppearMs());
     const offsets = useSpreadOffsets(shown.map(({ item }) => item.position));
     const accuracy = visible.flatMap(event => {

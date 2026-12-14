@@ -16,6 +16,7 @@ import { useMapStyle } from '../hooks/useMapStyle';
 import { useAppearMs, usePresence } from '../hooks/usePresence';
 import { registerPoiIcons } from '../lib/mapIcons';
 import { readStored, store } from '../lib/storage';
+import { tapsGpsPoint } from './map/GpsPointCard';
 import { RawGpsOverlay } from './map/RawGpsOverlay';
 import { RouteLines, TRIP_HIT_LAYERS } from './map/RouteLines';
 import { shownTrip, type RouteInput, type TripRef } from '../lib/routeLines';
@@ -56,7 +57,7 @@ function mapDrawn(map: MaplibreMap) {
 const FIX_THE_MAP = '<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Fix the map</a>';
 
 interface Props {
-    devices: Device[]; time: number; dark: boolean; aerial: boolean;
+    devices: Device[]; dark: boolean; aerial: boolean;
     /** Also draw every GPS fix where the receiver put it. */
     rawGps?: boolean;
     /** Draw every van's earlier trips too, not only the one it is on. A picked van always shows its own. */
@@ -74,7 +75,7 @@ interface Props {
     children?: ReactNode;
 }
 
-export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, time, dark, aerial, rawGps = false, earlierTrips = false, highlightedTrip = null, onTripClick, toolId, toolName, toolEvents, selectedVanId, onVanClick, onVanDoubleClick, onVanClose, onOpenVan, onPitchEnd, onReady, children }, ref) {
+export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, dark, aerial, rawGps = false, earlierTrips = false, highlightedTrip = null, onTripClick, toolId, toolName, toolEvents, selectedVanId, onVanClick, onVanDoubleClick, onVanClose, onOpenVan, onPitchEnd, onReady, children }, ref) {
     const mapStyle = useMapStyle(dark, aerial);
     const [hoveredVan, setHoveredVan] = useState<string | null>(null);
     // Until the first tiles are in, the map is a blank box, so say it is loading.
@@ -82,24 +83,20 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
     const checkDrawn = (map: MaplibreMap) => { if (!drawn && mapDrawn(map)) setDrawn(true); };
     const colors = useMemo(() => deviceColors(devices.map(device => device.id)), [devices]);
     const deviceColor = (id: string) => colors.get(id) ?? '#2f9e44';
-    const routes = devices.map(device => {
-        const view = routeAtTime(device, time);
-        const points = device.points.filter(point => point.timestamp <= time);
-        return { device, view, points };
-    });
+    const routes = useMemo(() => devices.map(device => ({ device, view: routeAtTime(device) })), [devices]);
     const appearMs = useAppearMs();
-    const vans = routes.flatMap(({ device, view, points }) => view.position ? [{ id: device.id, position: view.position, heading: view.heading ?? lastHeading(points) }] : []);
-    // Vans that just appeared grow in, and vans that are gone (out of the time window, say) fade out.
+    const vans = routes.flatMap(({ device, view }) => view.position ? [{ id: device.id, position: view.position, heading: view.heading ?? lastHeading(device.points) }] : []);
+    // Vans that just appeared grow in, and vans that are gone fade out.
     const vanPresence = usePresence(vans, van => van.id, appearMs);
     const accuracyFeatures: AccuracyFeature[] = [];
-    for (const { device, points } of routes) {
-        const point = points.at(-1);
+    for (const { device } of routes) {
+        const point = device.points.at(-1);
         if (!point || point.accuracy == null || (hoveredVan !== device.id && selectedVanId !== device.id)) continue;
         const feature = accuracyCircle(point.position, point.accuracy, deviceColor(device.id));
         if (feature) accuracyFeatures.push(feature);
     }
-    const routeInputs: RouteInput[] = routes.map(({ device, view }) => ({ id: device.id, color: deviceColor(device.id), past: view.past, future: view.future, trips: view.trips.map(trip => trip.startTime) }));
-    // Only a trip that is on the map counts as highlighted, so scrolling back past it or hiding it fades nothing.
+    const routeInputs: RouteInput[] = routes.map(({ device, view }) => ({ id: device.id, color: deviceColor(device.id), past: view.past, trips: view.trips.map(trip => trip.startTime) }));
+    // Only a trip that is on the map counts as highlighted, so hiding it fades nothing.
     const highlight = shownTrip(routeInputs, { selectedId: selectedVanId, showEarlier: earlierTrips, highlight: highlightedTrip });
     const [overTrip, setOverTrip] = useState(false);
     const [initialView] = useState(readStoredView);
@@ -113,6 +110,7 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
         onClick={event => {
             // Clicks on a van or other marker are theirs, not the map's.
             if (event.originalEvent.target !== event.target.getCanvas()) return;
+            if (rawGps && tapsGpsPoint(event.target as unknown as MapRef, event.point)) return;
             const properties = event.features?.[0]?.properties;
             onTripClick?.(properties && typeof properties.trip === 'number' ? { id: String(properties.id), trip: properties.trip } : null);
         }}
@@ -123,22 +121,22 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, t
         </div>}
         <TrackpadControls />
         <AccuracyOverlay id="vehicle-gps-accuracy" features={accuracyFeatures} />
-        <ToolEventMarkers key={toolId ?? 'no-tool'} events={toolEvents} time={time} toolName={toolName} />
+        <ToolEventMarkers key={toolId ?? 'no-tool'} events={toolEvents} toolName={toolName} />
         <RouteLines routes={routeInputs} selectedId={selectedVanId} showEarlier={earlierTrips} highlight={highlight} dark={dark} />
-        {rawGps && <RawGpsOverlay devices={devices} time={time} dark={dark} showEarlier={earlierTrips} selectedId={selectedVanId} highlight={highlight} />}
+        {rawGps && <RawGpsOverlay devices={devices} dark={dark} showEarlier={earlierTrips} selectedId={selectedVanId} highlight={highlight} vans={vans.map(van => van.position)} overVan={hoveredVan !== null} />}
         {/* A soft glow in the van's colour under each van, so vans are easy to find when zoomed out and the model is tiny. */}
         {vanPresence.map(({ id, item: van, leaving }) => <Marker key={`glow-${id}`} longitude={van.position[0]} latitude={van.position[1]} pitchAlignment="map" rotationAlignment="map" style={{ pointerEvents: 'none' }}>
             <div className={`van-glow ${leaving ? 'map-leave' : 'map-appear'}`} style={{ '--van-color': deviceColor(id) } as CSSProperties} />
         </Marker>)}
         <VanMarkers vans={vanPresence} appearMs={appearMs} onHover={setHoveredVan} onSelect={onVanClick} onDoubleClick={onVanDoubleClick} />
-        {routes.map(({ device, view, points }) => {
+        {routes.map(({ device, view }) => {
             const { position } = view;
-            const point = points.at(-1);
+            const point = device.points.at(-1);
             if (!position || !point) return null;
             const selected = selectedVanId === device.id;
             return <Marker key={`info-${device.id}`} longitude={position[0]} latitude={position[1]} anchor="bottom" offset={[0, -42]} style={{ zIndex: selected ? 7 : 3 }}>
                 <Transition mounted={selected || hoveredVan === device.id} transition="fade-up" duration={160}>{style => <div style={style}>
-                    <VanInfoCard id={device.id} point={point} interpolated={view.interpolated} matched={view.snapped}
+                    <VanInfoCard id={device.id} point={point} matched={view.snapped}
                         onOpen={selected ? () => onOpenVan(device.id) : undefined} onClose={selected ? onVanClose : undefined} />
                 </div>}</Transition>
             </Marker>;
