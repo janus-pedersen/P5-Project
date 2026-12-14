@@ -1,19 +1,23 @@
 \clearpage
 \subsection{Requirements}
 
-Functional requirements (F) describe what the system should do. Non-functional requirements (N) specify operating conditions and performance targets. A dash indicates that no priority has been assigned.
+A missing tool and a missed tag reply can look identical to a reader. A useful inventory must distinguish the two and tell the worker when and where the tool was last seen.
+
+We propose F17--F19 and N13--N17 based on the prototype evaluation. Parentheses mark provisional priorities. A dash indicates an unassigned priority.
 
 \begin{table}[H]
     \reporttable
     \caption{Functional requirements for the asset tracking system.}
     \label{tab:Functional_requirement_table}
+    \setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{1.13}
     \begin{tabularx}{\linewidth}{llYl}
         \toprule
         \reportheading
         \reporthead{ID} & \reporthead{Function} & \reporthead{Required behaviour} & \reporthead{Priority} \\
         F1 & Capacity & Track at least 200 assets simultaneously. & Must have \\
         \tableband
-        F2 & Transmission & Send updates to the server at regular intervals. & Must have \\
+        F2 & Transmission & Send queued updates to the server periodically. & Must have \\
         F3 & Motion detection & Use an accelerometer to detect van movement and start a scan. & Should have \\
         \tableband
         F4 & Positioning & Determine the device position using GPS. & --- \\
@@ -22,53 +26,64 @@ Functional requirements (F) describe what the system should do. Non-functional r
         F6 & Automatic scanning & Register assets without manual input. & Must have \\
         F7 & Timestamps & Record the time of each asset registration. & Must have \\
         \tableband
-        F8 & Local storage & Store data on the device while the server is unreachable. & --- \\
-        F9 & Synchronisation & Upload stored data automatically when the connection returns. & --- \\
+        F8 & Local storage & Store data locally while the server is unreachable. & --- \\
+        F9 & Synchronisation & Resume uploads automatically when connectivity returns, including after a network change. & --- \\
         \tableband
-        F10 & Asset details & Let users link asset identifiers to names and descriptions in the web application. & --- \\
-        F11 & Device registration & Support registration of multiple devices and vehicles. & --- \\
+        F10 & Asset details & Link asset identifiers to names and descriptions in the web application. & --- \\
+        F11 & Device registration & Register multiple devices and vehicles. & --- \\
         \tableband
-        F12 & Duplicate detection & Prevent duplicate registrations of the same asset within a scan. & --- \\
-        F13 & Asset search & Let users search and filter registered assets in the web application. & --- \\
+        F12 & Duplicate detection & Register each asset only once per scan. & --- \\
+        F13 & Asset search & Search and filter assets in the web application. & --- \\
         \tableband
-        F14 & Last known location & Show the last known location and registration time of each asset in the web application. & Should have \\
-        F15 & Movement history & Keep a history of asset movements between vehicles. & --- \\
+        F14 & Last known location & Show each asset's last known location and registration time in the web application. & Should have \\
+        F15 & Movement history & Record asset transfers between vehicles. & --- \\
         \tableband
-        F16 & Recovery & Resume operation automatically after a restart or power interruption. & --- \\
+        F16 & Recovery & Resume automatically after a restart or power loss. & --- \\
+        F17 & Removal & Automatically remove a tool from the inventory when the vehicle leaves it behind. & (Must have) \\
+        \tableband
+        F18 & Last detection & Retain the time and available position of the last tag reply separately from the removal time. & (Must have) \\
+        F19 & Sensor status & Report a disconnected reader and distinguish a lost GPS fix from a silent receiver. & (Should have) \\
         \bottomrule
     \end{tabularx}
-    \reportnote{F6 follows from the problem statement. F3 records the original accelerometer requirement. The prototype uses GPS and continuous scanning instead (page~\pageref{sec:edge-design-movement}).}
+    \reportnote{F3 retains the original motion trigger. The prototype scans continuously (page~\pageref{sec:edge-design-movement}).}
 \end{table}
 
 \begin{table}[H]
     \reporttable
     \caption{Non-functional requirements for the asset tracking system.}
     \label{tab:Nonfunctional_requirement_table}
+    \setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{1.17}
     \begin{tabularx}{\linewidth}{llYl}
         \toprule
         \reportheading
         \reporthead{ID} & \reporthead{Area} & \reporthead{Required performance or condition} & \reporthead{Priority} \\
-        N1 & Asset detection & Detect and register assets present in the van. & Must have \\
+        N1 & Asset detection & Register every tagged tool on board by departure. & Must have \\
         \tableband
-        N2 & Synchronisation & Synchronise changes in the asset inventory with the server. & (Must have) \\
+        N2 & Synchronisation & Synchronise inventory changes with the server. & (Must have) \\
         N3 & User interface & Display available assets in a graphical interface in the web application. & (Must have) \\
         \tableband
         N4 & Live updates & Show asset updates in real time in the web application. & (Should have) \\
-        N5 & Device location & Show the location of connected devices in the web application. & (Must have) \\
+        N5 & Device location & Show device locations in the web application. & (Must have) \\
         \tableband
         N6 & Cargo coverage & Track assets throughout the van's cargo area. & --- \\
         N7 & Power & Keep total device power below 120~W. & Must have \\
         \tableband
-        N8 & GPS accuracy & Determine the device position to within 10~m under open sky. & --- \\
-        N9 & Compatibility & Support desktop and mobile access to the web application. & Should have \\
+        N8 & GPS accuracy & Locate the device to within 10~m under open sky. & --- \\
+        N9 & Compatibility & Support the web application on desktop and mobile. & Should have \\
         \tableband
-        N10 & Update latency & Under normal network conditions, display inventory changes within 10~s of scan completion in the web application. & Could have \\
+        N10 & Update latency & Under normal network conditions, display inventory changes in the web application within 10~s of scan completion. & Could have \\
         N11 & Data retention & Preserve all collected asset data during network outages of up to 24~hours. & Must have \\
         \tableband
         N12 & Temperature & Keep the device operational from $-30$ to $60\,^\circ$C. & Should have \\
+        N13 & False additions & Exclude tools carried past the open door without being loaded. & (Should have) \\
+        \tableband
+        N14 & False removals & Retain a loaded tool in the inventory during a two-minute gap in replies while driving. & (Must have) \\
+        N15 & Outdoor use & Tool tags must remain attached and readable after exposure to rain and dust on site. & (Should have) \\
+        \tableband
+        N16 & Secure uploads & Authenticate the device and preserve confidentiality and integrity during uploads. & (Must have) \\
+        N17 & Installation & Power the complete device from an existing vehicle USB-C port without modifying the wiring. & (Should have) \\
         \bottomrule
     \end{tabularx}
-    \reportnote{Parentheses mark provisional priorities. N7 sets a power budget for the complete device. The available output of the van's USB-C port still needs to be verified.}
+    \reportnote{The departure check (N1) and network change (F9) are proposed clarifications. The two-minute gap (N14) comes from a simulation (p.~\pageref{sec:test-automated}). Its frequency in a loaded van is unknown.}
 \end{table}
-
-% TODO: Define the weather resistance required for outdoor tool tags and confirm an ingress protection rating.

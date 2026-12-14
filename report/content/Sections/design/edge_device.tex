@@ -8,7 +8,7 @@
 
 \subsubsection{Locating a tool from its last detection}
 \label{sec:edge-design-context}
-A worker unloads a drill at a work site and drives away without it. By the time the system detects that the drill is missing, the van may be several streets away. To help the worker find the drill, the system must preserve the location of the last detection.
+A worker unloads a drill at a work site and drives away without it. By the time the system detects that the drill is missing, the van may be several streets away. The worker needs the time and place of the last reply to decide where to look (F18).
 
 The device in the van combines two observations. An \acrshort{rfid} reader identifies nearby tags, while a \acrshort{gps} receiver estimates the position of the van. Associating each tag read with the latest vehicle position gives an estimate of where the tool was last seen (F14). Once the drill leaves the reader's range, the device has no way to follow it.
 
@@ -23,17 +23,17 @@ The two antennas in \autoref{fig:edge-system-overview} serve different areas. Th
 
 \subsubsection{Deciding which tools are on board}
 \label{sec:edge-design-presence}
-A worker should be able to load tools without presenting each one to a scanner (F6). A printed code can be hidden behind another tool. A battery-powered beacon would require maintenance on each asset \cite{barcodeFormats,toolproTag}. We chose passive UHF RFID tags because they draw power from the reader and can be read without a visible label \cite{gs1TagTypes,identification-to-sensing}. The choice of tag still depends on the tool. A tag fitted to a metal casing must work on that surface and withstand outdoor use.
+A worker should be able to load tools without presenting each one to a scanner (F6). A printed code can be hidden behind another tool. A battery-powered beacon would require maintenance on each asset \cite{barcodeFormats,toolproTag}. We chose passive UHF RFID tags because they draw power from the reader and can be read without a visible label \cite{gs1TagTypes,identification-to-sensing}. The choice of tag still depends on the tool. A tag fitted to a metal casing must work on that surface and withstand rain and dust (N15).
 
 A reply tells the reader that a tag is within radio range. A worker carrying a drill past the open door could therefore register it by accident. Conversely, a drill on a shelf may stop responding if another object obstructs the signal. The mounting surface and surrounding materials affect read range \cite{identification-to-sensing}.
 
-To exclude a tool that merely passes the door, the device requires replies separated in time. Later replies update the same inventory entry (F12). For a tool already on board, we favour retaining the entry during a gap in reception. A removal normally requires both a prolonged silence and evidence that the van has left the vicinity of the last read. A worker who leaves the drill at the site may therefore learn of the omission only after driving away.
+Requiring replies separated in time reduces accidental additions at the door (N13), but a worker who lingers outside may still trigger one. Later replies update the same entry (F12). To tolerate gaps in reception (N14), the device normally removes a tool only after prolonged silence and evidence that the van has moved away (F17). The worker may therefore learn of a missing drill only after departure.
 
 \subsubsection{Scanning during a visit and after a restart}
 \label{sec:edge-design-movement}
 Loading and unloading usually take place while the van is parked. Starting a scan only when the van moves would miss the opportunity to observe these changes at the site. We therefore scan continuously while the device has power and use GPS speed and displacement to recognise stops and departures. This choice leaves the accelerometer requirement (F3) unmet.
 
-Power comes from the vehicle's built-in USB-C port. When the port switches off, the reader can no longer observe changes. A drill may be taken out overnight, so waiting until the van leaves would delay detection until the driver was already on the road. On restart the device therefore checks the previous inventory against fresh readings, even while parked (F16). A tag that is difficult to read can still appear to be missing during this check.
+The vehicle's USB-C port supplies power without changes to the wiring (N17). When the port switches off, the reader can no longer observe changes. A drill may be taken out overnight, so waiting until the van leaves would delay detection until the driver was already on the road. On restart the device therefore checks the previous inventory against fresh readings, even while parked (F16). A tag that is difficult to read can still appear to be missing during this check.
 
 \subsubsection{Processing observations in the van}
 \label{sec:edge-design-software}
