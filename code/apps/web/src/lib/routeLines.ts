@@ -4,7 +4,7 @@ interface Feature<G, P> { type: 'Feature'; properties: P; geometry: G }
 type LineFeature<P> = Feature<{ type: 'MultiLineString'; coordinates: Coordinate[][] }, P>;
 type PointFeature<P> = Feature<{ type: 'Point'; coordinates: Coordinate }, P>;
 export interface RouteInput {
-    id: string; color: string; past: Coordinate[][]; future: Coordinate[][];
+    id: string; color: string; past: Coordinate[][];
     /** When each trip in `past` set off, which names it on the map. */
     trips?: number[];
 }
@@ -28,7 +28,7 @@ const visible = (routes: RouteInput[], { selectedId, showEarlier = false }: Opti
     return { shown: (id: string) => !focused || id === focused, withEarlier: (id: string) => id === focused || showEarlier };
 };
 
-/** The highlighted trip, if it is drawn: a trip that is scrolled past, hidden with the earlier trips or another van's while one is picked highlights nothing. */
+/** The highlighted trip, if it is drawn: a trip that is gone, hidden with the earlier trips or another van's while one is picked highlights nothing. */
 export function shownTrip(routes: RouteInput[], options: Options): TripRef | null {
     const { highlight } = options;
     if (!highlight) return null;
@@ -42,7 +42,6 @@ export function shownTrip(routes: RouteInput[], options: Options): TripRef | nul
  * The route lines to draw. The map shows one trip per van: the one it is on, or last finished. Its earlier trips are left
  * out, so repeat drives on the same roads don't pile up, until you pick the van (or ask for every van's with
  * `showEarlier`): then they are drawn thinner, with a dot at each stop. A picked van is shown alone: the other vans keep their marker but lose their line.
- * Ahead of a van (when replaying) only the rest of its trip, or its next one, is drawn.
  * A `highlight`ed trip is drawn bold on top of the rest, which fade back.
  */
 export function routeLines(routes: RouteInput[], options: Options & { dark: boolean }) {
@@ -54,12 +53,11 @@ export function routeLines(routes: RouteInput[], options: Options & { dark: bool
     /** Earlier trips: thin lines under the bold ones. */
     const quiet: LineFeature<Properties>[] = [];
     const latest: LineFeature<Properties>[] = [];
-    const ahead: LineFeature<Properties>[] = [];
     /** The highlighted trip, over everything else. */
     const picked: LineFeature<Properties>[] = [];
     /** Where a drawn trip set off: the places the van stood still. */
     const stops: PointFeature<{ color: string }>[] = [];
-    for (const { id, color, past, future, trips = [] } of routes) {
+    for (const { id, color, past, trips = [] } of routes) {
         if (!shown(id)) continue;
         past.forEach((coordinates, index) => {
             const last = index === past.length - 1;
@@ -71,7 +69,6 @@ export function routeLines(routes: RouteInput[], options: Options & { dark: bool
             else quiet.push(line({ color: fade(mixColor(color, background, 0.3)), id, trip }, [coordinates]));
             stops.push({ type: 'Feature', properties: { color: isPicked ? color : fade(color) }, geometry: { type: 'Point', coordinates: coordinates[0] } });
         });
-        if (future.length) ahead.push(line({ color: fade(color), id }, future.slice(0, 1)));
     }
-    return { quiet, latest, ahead, picked, stops };
+    return { quiet, latest, picked, stops };
 }

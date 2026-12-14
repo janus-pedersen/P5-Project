@@ -13,7 +13,6 @@ export { Progress } from './Progress';
 export { SegmentedControl } from './SegmentedControl';
 export { Select } from './Select';
 export { Skeleton } from './Skeleton';
-export { Slider } from './Slider';
 export { Spinner } from './Spinner';
 export { LinkButton, TextLink } from './TextLink';
 export { SOFT, toneColor, toneSoftColor, type Tone } from './tones';
