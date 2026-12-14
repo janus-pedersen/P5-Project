@@ -1,7 +1,6 @@
 import type { Device } from './devices';
 import { distance } from './mapMatching.ts';
 import { routeAtTime } from './routePlayback.ts';
-import type { TripRef } from './routeLines.ts';
 
 type Coordinate = [number, number];
 
@@ -25,21 +24,15 @@ export function rawGpsOffset(raw: Coordinate, shown: Coordinate | null | undefin
 /**
  * The recorded fixes, each where the GPS put it with the heading the receiver reported (never worked out from other fixes), coloured by how far it is from the road-matched position,
  * with a line to that position when it is more than 5 m away. Like the route lines, a van's fixes from before the trip it is on are left out
- * unless `withEarlier` says to show them for that van. While a trip is highlighted only that trip's fixes are shown.
+ * unless `withEarlier` says to show them for that van.
  */
-export function rawGpsFeatures(devices: Device[], withEarlier: (id: string) => boolean = () => true, highlight?: TripRef | null): { points: RawGpsPoint[]; lines: LineFeature[] } {
+export function rawGpsFeatures(devices: Device[], withEarlier: (id: string) => boolean = () => true): { points: RawGpsPoint[]; lines: LineFeature[] } {
     const points: RawGpsPoint[] = [];
     const lines: LineFeature[] = [];
     for (const device of devices) {
-        let first = 0, last = Infinity;
-        if (highlight) {
-            if (device.id !== highlight.id) continue;
-            const picked = routeAtTime(device).trips.find(trip => trip.startTime === highlight.trip);
-            if (!picked) continue;
-            ({ start: first, end: last } = picked);
-        } else if (!withEarlier(device.id)) first = routeAtTime(device).trips.at(-1)?.start ?? 0;
+        const first = withEarlier(device.id) ? 0 : routeAtTime(device).trips.at(-1)?.start ?? 0;
         device.points.forEach((point, index) => {
-            if (index < first || index > last) return;
+            if (index < first) return;
             const shown = device.matched?.positions[index];
             const { offset, metres } = rawGpsOffset(point.position, shown, Boolean(device.matched?.snapped[index]));
             const { heading, timestamp } = point;

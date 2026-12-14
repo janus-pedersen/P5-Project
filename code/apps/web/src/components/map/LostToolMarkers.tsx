@@ -64,7 +64,7 @@ export function LostToolMarkers({ tools, openId, onOpen, focusedId }: Props) {
                             {open && <CloseButton size="sm" onClick={() => onOpen(null)} className="-mr-1" />}
                         </div>
                         {/* The red pin already says it is missing: the van it was taken out of and when, as in the missing tools list. */}
-                        <span className="text-xs leading-[1.3] text-dimmed" title={`Taken out of ${tool.vanId} · ${fullWhen(tool.at)}`}>{tool.vanId} · {shortWhen(tool.at)}</span>
+                        <span className="text-xs leading-[1.3] text-dimmed" title={`Taken out of ${tool.vanId} · ${fullWhen(tool.at)}${tool.approximate ? ' · The reading had no position, so this is where the van was' : ''}`}>{tool.vanId} · {shortWhen(tool.at)}{tool.approximate && ' · about here'}</span>
                         <div className="mt-1.5 flex flex-wrap gap-1">
                             <Button size="tiny" variant="light" leftSection={<Truck size={13} />} onClick={() => navigate({ page: 'van', vanId: tool.vanId })}>Inventory</Button>
                             {focusedId !== tool.id && <Button size="tiny" variant="subtle" tone="gray" leftSection={<History size={13} />}

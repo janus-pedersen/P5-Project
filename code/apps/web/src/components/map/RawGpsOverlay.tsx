@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { Layer, Source } from 'react-map-gl/maplibre';
 import type { ExpressionSpecification } from 'maplibre-gl';
 import type { Device } from '../../lib/devices';
-import type { TripRef } from '../../lib/routeLines';
 import { RAW_GPS_COLORS, RAW_GPS_LABELS, rawGpsFeatures, type RawGpsOffset } from '../../lib/rawGps';
 import { RAW_GPS_ARROW } from '../../lib/mapIcons';
 import { Card, cn } from '../ui';
@@ -12,9 +11,9 @@ const OFFSETS = Object.keys(RAW_GPS_COLORS) as RawGpsOffset[];
 const COLOR: ExpressionSpecification = ['match', ['get', 'offset'], 'near', RAW_GPS_COLORS.near, 'mid', RAW_GPS_COLORS.mid, 'far', RAW_GPS_COLORS.far, RAW_GPS_COLORS.off];
 
 /** Every GPS fix where the receiver put it, with an arrow for the heading it reported, coloured by how far it is from the road-matched route, with a line to where it was matched. Pointing at one shows its card. */
-export function RawGpsOverlay({ devices, dark, showEarlier, selectedId, highlight, vans, overVan }: { devices: Device[]; dark: boolean; showEarlier: boolean; selectedId?: string | null; highlight?: TripRef | null; vans: [number, number][]; overVan: boolean }) {
+export function RawGpsOverlay({ devices, dark, showEarlier, selectedId, vans, overVan }: { devices: Device[]; dark: boolean; showEarlier: boolean; selectedId?: string | null; vans: [number, number][]; overVan: boolean }) {
     // Earlier trips' fixes follow the route lines: shown for every van when asked for, and always for a picked van.
-    const { points, lines } = useMemo(() => rawGpsFeatures(devices, id => showEarlier || id === selectedId, highlight), [devices, showEarlier, selectedId, highlight]);
+    const { points, lines } = useMemo(() => rawGpsFeatures(devices, id => showEarlier || id === selectedId), [devices, showEarlier, selectedId]);
     return <>
         <GpsPointCard devices={devices} dark={dark} points={points} vans={vans} overVan={overVan} />
         <Source id="raw-gps-lines" type="geojson" data={{ type: 'FeatureCollection', features: lines }}>

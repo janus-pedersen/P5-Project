@@ -11,6 +11,7 @@ import { FleetPage } from './pages/FleetPage';
 import { MapPage } from './pages/MapPage';
 import { TagsPage } from './pages/TagsPage';
 import { ToolsPage } from './pages/ToolsPage';
+import { TripPage } from './pages/TripPage';
 import { VanPage } from './pages/VanPage';
 
 /** `short` is the label in the phone's tab bar, where there is room for one word. */
@@ -30,8 +31,8 @@ export function App() {
     const phone = usePhone();
     const { catalog, fleet } = useFleetData();
     const [navSlot, setNavSlot] = useState<HTMLDivElement | null>(null);
-    // A van's inventory is opened from Fleet, so Fleet stays highlighted there.
-    const activePage: Page = route.page === 'van' ? 'fleet' : route.page;
+    // A van's page is opened from Fleet, so Fleet stays highlighted there; a trip is shown on the map.
+    const activePage: Page = route.page === 'van' ? 'fleet' : route.page === 'trip' ? 'map' : route.page;
     const attention = catalog.tools.filter(tool => NEEDS_ATTENTION.includes(toolStatus(tool, catalog.events[tool.id], catalog.failedIds.includes(tool.id)).kind)).length;
     // Counted the same way as on the Fleet page. Only problems get a number, so a red badge always means "go look".
     const vansMissing = useMemo(() => fleet.devices.filter(device =>
@@ -89,12 +90,13 @@ export function App() {
         <NavSlotContext.Provider value={phone ? null : navSlot}>
         {/* On phones the padding keeps content clear of the top bar and the tab bar. The map fills exactly the space between them,
             so its floating controls sit above the tab bar. */}
-        <main className={cn('bg-canvas md:pl-[232px] max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:pt-12', route.page === 'map' ? 'h-dvh' : 'min-h-dvh')}>
+        <main className={cn('bg-canvas md:pl-[232px] max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:pt-12', activePage === 'map' ? 'h-dvh' : 'min-h-dvh')}>
             {route.page === 'tools' && <ToolsPage />}
             {route.page === 'fleet' && <FleetPage />}
-            {route.page === 'van' && <VanPage key={route.vanId} vanId={route.vanId} />}
+            {route.page === 'van' && <VanPage key={route.vanId} vanId={route.vanId} tab={route.tab} />}
             {route.page === 'tags' && <TagsPage />}
             {route.page === 'map' && <MapPage focus={route.focus} />}
+            {route.page === 'trip' && <TripPage vanId={route.vanId} time={route.time} />}
         </main>
         </NavSlotContext.Provider>
     </>;

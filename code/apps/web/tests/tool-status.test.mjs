@@ -37,7 +37,7 @@ test('tools that cannot be tracked say why', () => {
 });
 
 test('page addresses round-trip, including van names with odd characters', () => {
-    for (const route of [{ page: 'tools' }, { page: 'fleet' }, { page: 'tags' }, { page: 'map' }, { page: 'van', vanId: 'Van 3/ø' }, { page: 'map', focus: { kind: 'vehicle', id: 'Van 3' } }, { page: 'map', focus: { kind: 'tool', id: 'abc' } }])
+    for (const route of [{ page: 'tools' }, { page: 'fleet' }, { page: 'tags' }, { page: 'map' }, { page: 'van', vanId: 'Van 3/ø' }, { page: 'van', vanId: 'Van 3/ø', tab: 'trips' }, { page: 'trip', vanId: 'Van 3/ø', time: 1765700100000 }, { page: 'map', focus: { kind: 'vehicle', id: 'Van 3' } }, { page: 'map', focus: { kind: 'tool', id: 'abc' } }])
         assert.deepEqual(parseRoute(routeHref(route)), route);
     assert.deepEqual(parseRoute(''), { page: 'tools' });
     assert.deepEqual(parseRoute('#/nonsense'), { page: 'tools' });

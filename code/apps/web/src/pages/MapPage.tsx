@@ -1,6 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Wrench } from 'lucide-react';
-import type { MapRef } from 'react-map-gl/maplibre';
 import { FleetMap } from '../components/FleetMap';
 import type { Van } from '../components/VanMarkers';
 import { MapToolbar, MapViewSettings, MapZoomControls } from '../components/MapToolbar';
@@ -13,33 +12,24 @@ import { LostToolMarkers } from '../components/map/LostToolMarkers';
 import { MissingToolsCard, MissingToolsPanel } from '../components/map/MissingToolsCard';
 import { lostTools, type LostTool } from '../components/map/lostTools';
 import { useFleetData } from '../data/FleetData';
-import { useColorScheme } from '../hooks/useMediaQuery';
+import { useMapView, type Padding } from '../hooks/useMapView';
 import { useNow } from '../hooks/useNow';
+import { deviceColors } from '../lib/deviceColors';
 import type { Device } from '../lib/devices';
 import { shortWhen } from '../lib/format';
-import { boundsForPositions } from '../lib/mapBounds';
 import { devicePositionAtTime } from '../lib/routePlayback';
 import type { TripRef } from '../lib/routeLines';
 import { readStored, store } from '../lib/storage';
 import { toolMapPosition, type Tool, type ToolEvent } from '../lib/tools';
 import { toolStatus } from '../lib/toolStatus';
+import { tripAt, vanTrips } from '../lib/trips';
 import { navigate, type MapFocus } from '../router';
 
-const AERIAL_KEY = 'map-aerial';
-const RAW_GPS_KEY = 'map-raw-gps';
 const EARLIER_TRIPS_KEY = 'map-earlier-trips';
 
-/** How far the map tilts in 3D. */
-const TILT = 60;
-
 /** Room around framed vans, so the toolbar and missing-tools card don't cover them. With the list in the menu, only the zoom stack and the GPS key sit on the map. */
-function fitPadding(container: HTMLElement, docked: boolean) {
-    const { clientWidth: width, clientHeight: height } = container;
-    const padding = docked ? { top: 60, bottom: 50, left: 50, right: 80 } : { top: 80, bottom: 90, left: width >= 700 ? 340 : 50 /* the open missing-tools card is about 300px wide */, right: 50 };
-    // MapLibre refuses to fit when the padding leaves no room, which happens on small phones.
-    if (padding.top + padding.bottom > height - 80) padding.top = padding.bottom = 30;
-    if (padding.left + padding.right > width - 80) padding.left = padding.right = 30;
-    return padding;
+function fitPadding(width: number, docked: boolean): Padding {
+    return docked ? { top: 60, bottom: 50, left: 50, right: 80 } : { top: 80, bottom: 90, left: width >= 700 ? 340 : 50 /* the open missing-tools card is about 300px wide */, right: 50 };
 }
 
 /** Where to go for a focus: a van where it is; a tool in the van that has it, where it was taken out, or where it was last read. */
@@ -59,24 +49,20 @@ function focusPosition(focus: MapFocus, devices: Device[], tools: Tool[], events
 
 /** Map: where the vans are and where tools were lost. */
 export function MapPage({ focus }: { focus?: MapFocus }) {
-    const map = useRef<MapRef>(null);
-    const dark = useColorScheme() === 'dark';
+    const view = useMapView();
+    const { map, mapReady, rawGps, pickedView, flyToSpot, zoomProps } = view;
     const { fleet, catalog } = useFleetData();
     const { devices } = fleet;
     // On wide screens the missing tools and view settings sit in the left menu, leaving the map clear.
     const docked = useContext(NavSlotContext) !== null;
-    const [mapReady, setMapReady] = useState(false);
-    // The map opens flat, framing the vans from straight above; it tilts when it flies to a van or tool, or when you pick 3D.
-    const [is3D, setIs3D] = useState(false);
-    // What you last picked with the 2D/3D switch, if anything. Picking 2D keeps the map flat when it flies somewhere too.
-    const pickedView = useRef<'2d' | '3d' | null>(null);
-    const [aerial, setAerial] = useState(() => readStored(AERIAL_KEY) === '1');
-    const [rawGps, setRawGps] = useState(() => readStored(RAW_GPS_KEY) === '1');
     // Off unless asked for: every earlier trip of every van at once is a tangle of lines over the same roads.
     const [earlierTrips, setEarlierTrips] = useState(() => readStored(EARLIER_TRIPS_KEY) === '1');
-    // A trip clicked on the map stands out; clicking it again, or the empty map, lets it go.
-    const [highlightedTrip, setHighlightedTrip] = useState<TripRef | null>(null);
-    const clickTrip = useCallback((trip: TripRef | null) => setHighlightedTrip(current => trip && (current?.id !== trip.id || current.trip !== trip.trip) ? trip : null), []);
+    const colors = useMemo(() => deviceColors(devices.map(device => device.id)), [devices]);
+    // A trip clicked on the map opens on its own. One too short for the van's trip list doesn't open.
+    const openTrip = useCallback(({ id, trip: start }: TripRef) => {
+        const van = devices.find(device => device.id === id);
+        if (van && tripAt(vanTrips(van), start)) navigate({ page: 'trip', vanId: id, time: start });
+    }, [devices]);
     // Moved on once a minute, so "12 min ago" stays right.
     const now = useNow(60_000);
 
@@ -103,38 +89,8 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
         return focusedLost ? events.filter(event => event.id !== focusedLost.eventId) : events;
     }, [focusedTool, focusedLost, catalog.events]);
 
-    // The first camera move puts the map in place; later ones fly so you can follow where it went.
-    const firstMove = useRef(true);
-    const moveDuration = () => {
-        const duration = firstMove.current ? 0 : 800;
-        firstMove.current = false;
-        return duration;
-    };
-    /** The camera move of "Show on map": fly over to the spot, zooming in to street level if further out, and tilt to 3D unless you picked 2D. */
-    const flyToSpot = (position: [number, number], zoom = 15) => {
-        const current = map.current;
-        if (!current) return;
-        const tilt = pickedView.current !== '2d';
-        if (tilt) setIs3D(true);
-        current.flyTo({ center: position, zoom: Math.max(zoom, current.getZoom()), pitch: tilt ? TILT : current.getPitch(), duration: moveDuration() });
-    };
-    /** Frame these spots. `flat` looks straight down with north up, as the map opens; otherwise the current tilt and turn are kept. */
-    const fitPositions = (positions: [number, number][], { flat = false, maxZoom = 16 } = {}) => {
-        const bounds = boundsForPositions(positions);
-        const current = map.current;
-        if (!bounds || !current) return;
-        const bearing = flat ? 0 : current.getBearing();
-        const camera = current.cameraForBounds(bounds, { padding: fitPadding(current.getContainer(), docked), maxZoom, bearing });
-        if (!camera?.center || camera.zoom == null) return;
-        if (flat) {
-            setIs3D(false);
-            current.easeTo({ center: camera.center, zoom: camera.zoom, pitch: 0, bearing, duration: moveDuration() });
-            return;
-        }
-        // The framing assumes a flat view; tilted, the near (bottom) part of the map spreads wider, so step back to keep it all in view.
-        const tilt = Math.min(current.getPitch(), 70) / 60;
-        current.easeTo({ center: camera.center, zoom: camera.zoom - tilt * 0.55, duration: moveDuration() });
-    };
+    const fitPositions = (positions: [number, number][], options?: { flat?: boolean; maxZoom?: number }) =>
+        view.fitPositions(positions, fitPadding(map.current?.getContainer().clientWidth ?? 0, docked), options);
     const vehiclePositions = devices.flatMap(device => {
         const position = devicePositionAtTime(device);
         return position ? [position] : [];
@@ -189,55 +145,35 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
         flyToSpot(van.position);
     }, []);
     const closeVan = useCallback(() => setSelectedVan(null), []);
-    const openVan = useCallback((id: string) => navigate({ page: 'van', vanId: id }), []);
     const openLostTool = useCallback((id: string | null) => { setOpenLost(id); if (id) setSelectedVan(null); }, []);
     function showLost(tool: LostTool) {
         openLostTool(tool.id);
         flyToSpot(tool.position, 16);
     }
     const refreshAll = () => {
-        void fleet.refresh();
-        void catalog.refresh();
+        view.viewProps.onRefresh();
         if (!focus) focusVehicles();
     };
 
     const missingProps = { tools: lost, loading: catalog.loading, now, openId: openLost, onShow: showLost };
     const viewProps = {
-        loading: fleet.loading || catalog.loading, error: [fleet.error, catalog.error].filter(Boolean).join(' '), is3D, aerial, rawGps, earlierTrips,
-        onToggleAerial: () => {
-            const next = !aerial;
-            setAerial(next);
-            store(AERIAL_KEY, next ? '1' : '0');
-        },
-        onToggleRawGps: () => {
-            const next = !rawGps;
-            setRawGps(next);
-            store(RAW_GPS_KEY, next ? '1' : '0');
-        },
+        ...view.viewProps, earlierTrips,
         onToggleEarlierTrips: () => {
             const next = !earlierTrips;
             setEarlierTrips(next);
             store(EARLIER_TRIPS_KEY, next ? '1' : '0');
         },
-        onRefresh: refreshAll,
-        onToggleView: () => {
-            const next = !is3D;
-            setIs3D(next);
-            pickedView.current = next ? '3d' : '2d';
-            map.current?.easeTo({ pitch: next ? TILT : 0, duration: 500 });
-        }
+        onRefresh: refreshAll
     };
-    const zoomProps = { onZoomIn: () => map.current?.zoomIn(), onZoomOut: () => map.current?.zoomOut(), map, mapReady };
 
     // The page is the positioning box for everything floating on the map, so it all centres on the map, not the window,
     // and a size container, so the layout follows the map's width (narrower than the window beside the menu).
     // `map-page` and `map-page-docked` place and restyle MapLibre's credits button in global.css.
     return <div className={cn('map-page @container relative size-full overflow-hidden', docked && 'map-page-docked')}>
         <FleetMap
-            ref={map} devices={devices} dark={dark} aerial={aerial} rawGps={rawGps} earlierTrips={earlierTrips} highlightedTrip={highlightedTrip} onTripClick={clickTrip}
+            ref={map} {...view.mapProps} devices={devices} colors={colors} earlierTrips={earlierTrips} onTripClick={openTrip}
             toolId={focusedTool?.id} toolName={focusedTool?.name} toolEvents={focusedEvents}
-            selectedVanId={selectedVan} onVanClick={selectVan} onVanDoubleClick={zoomToVan} onVanClose={closeVan} onOpenVan={openVan}
-            onPitchEnd={pitch => setIs3D(pitch > 1)} onReady={() => setMapReady(true)}>
+            selectedVanId={selectedVan} onVanClick={selectVan} onVanDoubleClick={zoomToVan} onVanClose={closeVan}>
             <LostToolMarkers tools={lost} openId={openLost} onOpen={openLostTool} focusedId={focusedTool?.id} />
         </FleetMap>
         {/* The box stops above the bottom controls so a long list scrolls instead of running under them. Empty parts let clicks through to the map. */}
