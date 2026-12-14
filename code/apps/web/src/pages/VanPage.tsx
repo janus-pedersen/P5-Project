@@ -2,13 +2,16 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, Ellipsis, MapPin, PackagePlus, Plus, Trash2 } from 'lucide-react';
 import { AddToolModal } from '../components/fleet/AddToolModal';
 import { Firmware, HealthBadge, vanMotion } from '../components/fleet/vanInfo';
+import { VanNotFound } from '../components/fleet/VanNotFound';
+import { VanTrips } from '../components/fleet/VanTrips';
 import { LoadError } from '../components/LoadError';
 import { Page } from '../components/Page';
 import { BelongsIn, LastSeen, mapHref, NoToolsMatch, ShowOnMap, StatCard, StatRow, ToolListLoading, ToolNameCell, ToolSearchRow, ToolTable, ToolTd, ToolTh, ToolTr, whereNowText, WIDE } from '../components/ToolList';
 import { ToolStatusBadge } from '../components/ToolStatusBadge';
-import { Alert, Badge, Button, EmptyState, IconButton, Menu, MenuItem, Modal, ModalActions, Spinner, TextLink, Tooltip } from '../components/ui';
+import { Alert, Badge, Button, EmptyState, IconButton, Menu, MenuItem, Modal, ModalActions, SegmentedControl, TextLink, Tooltip } from '../components/ui';
 import { useFleetData } from '../data/FleetData';
 import { useNow } from '../hooks/useNow';
+import { deviceColors } from '../lib/deviceColors';
 import { fullWhen, shortWhen } from '../lib/format';
 import { toolStatus, type ToolStatus, type ToolStatusKind } from '../lib/toolStatus';
 import { setToolVan, type Tool } from '../lib/tools';
@@ -23,8 +26,8 @@ const RANK: Partial<Record<ToolStatusKind, number>> = { lost: 0, wrongVan: 1 };
 
 interface Row { tool: Tool; status: ToolStatus }
 
-/** One van's inventory: the tools that belong in it and whether each is in it now. */
-export function VanPage({ vanId }: { vanId: string }) {
+/** One van: the tools that belong in it and whether each is in it now, or the trips it has driven. */
+export function VanPage({ vanId, tab = 'tools' }: { vanId: string; tab?: 'tools' | 'trips' }) {
     const { fleet, catalog } = useFleetData();
     const [adding, setAdding] = useState(false);
     const [removing, setRemoving] = useState<Tool | null>(null);
@@ -40,16 +43,7 @@ export function VanPage({ vanId }: { vanId: string }) {
     const device = fleet.devices.find(item => item.id === vanId);
     const back = <TextLink href={routeHref({ page: 'fleet' })} className="mb-2 inline-flex items-center gap-1 text-sm"><ArrowLeft size={15} aria-hidden />Fleet</TextLink>;
 
-    if (!device) {
-        if (fleet.loading) return <Page back={back} title={vanId}><div className="flex justify-center py-8 text-primary-text"><Spinner size={36} label="Loading the van" /></div></Page>;
-        return <Page back={back} title={vanId}>
-            {fleet.error
-                ? <LoadError title="Could not load the vans" message={fleet.error} loading={fleet.loading} onRetry={() => void fleet.refresh()} />
-                : <Alert tone="gray" title="This van wasn’t found">
-                    There’s no van called “{vanId}”. It may have been renamed or removed. <TextLink href={routeHref({ page: 'fleet' })}>Go back to the fleet</TextLink>
-                </Alert>}
-        </Page>;
-    }
+    if (!device) return <VanNotFound vanId={vanId} back={back} />;
 
     const belonging = rows.filter(row => row.tool.deviceCn === vanId);
     // Tools this van's reader has inside that are on another van's list, or on none.
@@ -91,13 +85,26 @@ export function VanPage({ vanId }: { vanId: string }) {
         <HealthBadge device={device} now={now} />
         {facts.map((fact, index) => <Fragment key={index}>{index > 0 && <span aria-hidden>·</span>}{fact}</Fragment>)}
     </span>;
+    const addTool = <AddToolModal opened={adding} onClose={() => setAdding(false)} vanId={vanId} tools={catalog.tools} onChanged={catalog.refresh} />;
     // Page gives these a row of their own on phones and shares its width between them.
     const actions = <>
         {lastPoint && <Button href={routeHref({ page: 'map', focus: { kind: 'vehicle', id: vanId } })} variant="outline" leftSection={<MapPin size={16} />}>Show on map</Button>}
         <Button leftSection={<Plus size={16} />} onClick={() => setAdding(true)}>Add tool</Button>
     </>;
 
+    const tabs = <SegmentedControl aria-label="Show" className="self-start max-md:flex max-md:w-full" value={tab}
+        onChange={next => navigate({ page: 'van', vanId, tab: next === 'trips' ? next : undefined })}
+        data={[{ value: 'tools', label: 'Tools' }, { value: 'trips', label: 'Trips' }]} />;
+
+    if (tab === 'trips') return <Page back={back} title={vanId} subtitle={subtitle} actions={actions}>
+        {tabs}
+        {catalog.error && <LoadError message={catalog.error} loading={catalog.loading} onRetry={() => void catalog.refresh()} />}
+        <VanTrips device={device} color={deviceColors(fleet.devices.map(item => item.id)).get(vanId) ?? ''} now={now} tools={catalog.tools} events={catalog.events} loading={firstLoad} />
+        {addTool}
+    </Page>;
+
     return <Page back={back} title={vanId} subtitle={subtitle} actions={actions}>
+        {tabs}
         {error && <Alert tone="red" role="alert" onClose={() => setError('')}>{error}</Alert>}
         {catalog.error && <LoadError message={catalog.error} loading={catalog.loading} onRetry={() => void catalog.refresh()} />}
 
@@ -168,7 +175,7 @@ export function VanPage({ vanId }: { vanId: string }) {
             </ToolTr>)}</tbody></ToolTable>
         </section>}
 
-        <AddToolModal opened={adding} onClose={() => setAdding(false)} vanId={vanId} tools={catalog.tools} onChanged={catalog.refresh} />
+        {addTool}
 
         <Modal opened={removing !== null} onClose={() => { if (!savingId) setRemoving(null); }} title="Remove from this van?" dismissible={!savingId}>
             <div className="flex flex-col gap-4 text-sm">

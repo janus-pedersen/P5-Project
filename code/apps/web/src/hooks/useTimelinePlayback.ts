@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** Owns the live clock and playback without coupling them to the map or panels. */
-export function useTimelinePlayback(timestamps: number[]) {
-    const [live, setLive] = useState(true);
-    const [time, setTime] = useState(() => Date.now());
+/**
+ * Owns the live clock and playback without coupling them to the map or panels. The map of the whole fleet starts live;
+ * with `startLive` off, the time starts at the end of the recording (Infinity: however far that reaches).
+ */
+export function useTimelinePlayback(timestamps: number[], { startLive = true, startSpeed = 1 } = {}) {
+    const [live, setLive] = useState(startLive);
+    const [time, setTime] = useState(() => startLive ? Date.now() : Infinity);
     const [playing, setPlaying] = useState(false);
-    const [speed, setSpeed] = useState(1);
+    const [speed, setSpeed] = useState(startSpeed);
     const timeRef = useRef(time);
     timeRef.current = time;
     const historyEnd = timestamps.filter(timestamp => timestamp <= Date.now()).at(-1);

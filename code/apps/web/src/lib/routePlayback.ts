@@ -4,7 +4,7 @@ import { distance } from './mapMatching.ts';
 type Coordinate = [number, number];
 const MAX_INTERPOLATION_GAP_MS = 5 * 60 * 1000;
 /** A van that stays within this many metres for this long has stopped, and the route splits into trips there. */
-const STOP_RADIUS_M = 30;
+export const STOP_RADIUS_M = 30;
 const STOP_MS = 10 * 60 * 1000;
 
 interface RouteAtTime {
@@ -115,6 +115,7 @@ export function devicePositionAtTime(device: Device, time: number): Coordinate |
 function stoppedLegs(device: Device): boolean[] {
     const { points } = device;
     const stopped = points.slice(1).map(() => false);
+    if (device.oneTrip) return stopped;
     let start = 0;
     for (let index = 1; index <= points.length; index++) {
         if (index < points.length && distance(points[start].position, points[index].position) <= STOP_RADIUS_M) continue;
@@ -154,6 +155,11 @@ function tripLegs(device: Device): (Coordinate[] | null)[] {
     const { points } = device;
     const stopped = stoppedLegs(device);
     return points.slice(1).map((point, index) => stopped[index] || point.timestamp - points[index].timestamp > MAX_INTERPOLATION_GAP_MS ? null : leg(device, index));
+}
+
+/** The first and last fix of every trip in the van's whole history, oldest first. Judged on the recorded positions, so the road match changes nothing. */
+export function tripSpans(device: Device): [number, number][] {
+    return join(tripLegs({ ...device, matched: undefined })).spans;
 }
 
 /** Never extrapolate, interpolate long gaps, or expose future points in the past route. */
