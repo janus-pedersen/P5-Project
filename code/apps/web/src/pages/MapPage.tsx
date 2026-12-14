@@ -26,20 +26,21 @@ import { readStored, store } from '../lib/storage';
 import { DAY_MS, deviceSince, eventsSince, type TimeRange } from '../lib/timeRange';
 import { toolMapPosition, type Tool, type ToolEvent } from '../lib/tools';
 import { toolStatus } from '../lib/toolStatus';
+import { missingByVan } from '../lib/vanState';
 import { navigate, type MapFocus } from '../router';
 
 const AERIAL_KEY = 'map-aerial';
 const RANGE_KEY = 'timeline-range';
 const RAW_GPS_KEY = 'map-raw-gps';
-const EARLIER_TRIPS_KEY = 'map-earlier-trips';
+const ALL_TRIPS_KEY = 'map-all-trips';
 
 /** How far the map tilts in 3D. */
 const TILT = 60;
 
-/** Room around framed vans, so the timeline, toolbar and missing-tools card don't cover them. With the list in the menu, only the timeline and zoom stack sit on the map. */
+/** Room around framed vans, so the timeline, toolbar and missing-tools card don't cover them or the name tags hanging under them. With the list in the menu, only the timeline and zoom stack sit on the map. */
 function fitPadding(container: HTMLElement, docked: boolean) {
     const { clientWidth: width, clientHeight: height } = container;
-    const padding = docked ? { top: 100, bottom: 50, left: 50, right: 80 } : { top: 110, bottom: 90, left: width >= 700 ? 340 : 50 /* the open missing-tools card is about 300px wide */, right: 50 };
+    const padding = docked ? { top: 100, bottom: 70, left: 60, right: 90 } : { top: 110, bottom: 125, left: width >= 700 ? 340 : 60 /* the open missing-tools card is about 300px wide */, right: 60 };
     // MapLibre refuses to fit when the padding leaves no room, which happens on small phones.
     if (padding.top + padding.bottom > height - 80) padding.top = padding.bottom = 30;
     if (padding.left + padding.right > width - 80) padding.left = padding.right = 30;
@@ -76,8 +77,8 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     const pickedView = useRef<'2d' | '3d' | null>(null);
     const [aerial, setAerial] = useState(() => readStored(AERIAL_KEY) === '1');
     const [rawGps, setRawGps] = useState(() => readStored(RAW_GPS_KEY) === '1');
-    // Off unless asked for: every earlier trip of every van at once is a tangle of lines over the same roads.
-    const [earlierTrips, setEarlierTrips] = useState(() => readStored(EARLIER_TRIPS_KEY) === '1');
+    // Off unless asked for: at rest the map shows no routes, only a short tail behind each driving van.
+    const [allTrips, setAllTrips] = useState(() => readStored(ALL_TRIPS_KEY) === '1');
     // A trip clicked on the map stands out; clicking it again, or the empty map, lets it go.
     const [highlightedTrip, setHighlightedTrip] = useState<TripRef | null>(null);
     const clickTrip = useCallback((trip: TripRef | null) => setHighlightedTrip(current => trip && (current?.id !== trip.id || current.trip !== trip.trip) ? trip : null), []);
@@ -114,6 +115,8 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     }
 
     const lost = useMemo(() => lostTools(catalog.tools, catalog.events, catalog.failedIds, devices, time), [catalog.tools, catalog.events, catalog.failedIds, devices, time]);
+    // Counted from the same list as the missing tools panel, so a van's tag always agrees with it.
+    const missing = useMemo(() => missingByVan(lost), [lost]);
     const focusedTool = focus?.kind === 'tool' ? catalog.tools.find(tool => tool.id === focus.id) : undefined;
     const focusedStatus = focusedTool && toolStatus(focusedTool, catalog.events[focusedTool.id], catalog.failedIds.includes(focusedTool.id), devices, time);
     const focusedLost = focusedTool && lost.find(tool => tool.id === focusedTool.id);
@@ -225,7 +228,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
 
     const missingProps = { tools: lost, loading: catalog.loading, live: playback.live, time, openId: openLost, onShow: showLost };
     const viewProps = {
-        loading: fleet.loading || catalog.loading, error: [fleet.error, catalog.error].filter(Boolean).join(' '), is3D, aerial, rawGps, earlierTrips,
+        loading: fleet.loading || catalog.loading, error: [fleet.error, catalog.error].filter(Boolean).join(' '), is3D, aerial, rawGps, allTrips,
         onToggleAerial: () => {
             const next = !aerial;
             setAerial(next);
@@ -236,10 +239,10 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
             setRawGps(next);
             store(RAW_GPS_KEY, next ? '1' : '0');
         },
-        onToggleEarlierTrips: () => {
-            const next = !earlierTrips;
-            setEarlierTrips(next);
-            store(EARLIER_TRIPS_KEY, next ? '1' : '0');
+        onToggleAllTrips: () => {
+            const next = !allTrips;
+            setAllTrips(next);
+            store(ALL_TRIPS_KEY, next ? '1' : '0');
         },
         onRefresh: refreshAll,
         onToggleView: () => {
@@ -256,7 +259,7 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     // `map-page` and `map-page-docked` place and restyle MapLibre's credits button in global.css.
     return <div className={cn('map-page @container relative size-full overflow-hidden', docked && 'map-page-docked')}>
         <FleetMap
-            ref={map} devices={mapDevices} time={time} dark={dark} aerial={aerial} rawGps={rawGps} earlierTrips={earlierTrips} highlightedTrip={highlightedTrip} onTripClick={clickTrip}
+            ref={map} devices={mapDevices} time={time} live={playback.live} missing={missing} dark={dark} aerial={aerial} rawGps={rawGps} allTrips={allTrips} highlightedTrip={highlightedTrip} onTripClick={clickTrip}
             toolId={focusedTool?.id} toolName={focusedTool?.name} toolEvents={focusedEvents}
             selectedVanId={selectedVan} onVanClick={selectVan} onVanDoubleClick={zoomToVan} onVanClose={closeVan} onOpenVan={openVan}
             onPitchEnd={pitch => setIs3D(pitch > 1)} onReady={() => setMapReady(true)}>

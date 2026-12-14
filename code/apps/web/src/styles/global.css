@@ -49,8 +49,8 @@
     .lost-tool-callout-wrap { position: absolute; bottom: 100%; left: 50%; padding-bottom: 8px; opacity: 0; visibility: hidden; transform: translate(-50%, 4px); transition: opacity 160ms ease, transform 160ms ease, visibility 160ms; }
     .lost-tool:hover .lost-tool-callout-wrap, .lost-tool:focus-within .lost-tool-callout-wrap, .lost-tool-open .lost-tool-callout-wrap { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
 
-    /* Lies flat on the map under a van: a soft glow with a ring that slowly spreads out from it. */
-    .van-glow { position: relative; width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--van-color) 55%, transparent) 0%, color-mix(in srgb, var(--van-color) 22%, transparent) 45%, transparent 70%); }
+    /* Lies flat on the map under a driving van: a soft green glow with a ring that slowly spreads out from it. */
+    .van-glow { --van-color: light-dark(#218443, #7fd699); position: relative; width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--van-color) 34%, transparent) 0%, color-mix(in srgb, var(--van-color) 12%, transparent) 45%, transparent 68%); }
     .van-glow::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--van-color); opacity: 0; animation: van-pulse 2.6s ease-out infinite; }
 
     /* Things on the map grow in when they appear and fade out when they go, instead of popping. Matches useAppearMs. */

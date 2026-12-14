@@ -9,6 +9,8 @@ export interface Van {
     id: string;
     position: [number, number];
     heading: number;
+    /** Not heard from for a while: drawn as a grey model. */
+    offline?: boolean;
 }
 
 interface Props { vans: Presence<Van>[]; appearMs: number; onHover: (id: string | null) => void; onSelect: (van: Van) => void; onDoubleClick: (van: Van) => void }
@@ -19,6 +21,9 @@ const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1
 const DOUBLE_CLICK_MS = 500;
 // deck.gl draws a globe map as a globe only up to this zoom, and flat (Web Mercator) above it (see GlobeView).
 const GLOBE_MAX_ZOOM = 12;
+// Every van is the same green model; an offline one is the same model with a grey box (its own texture, as tinting the green one looks muddy).
+const MODEL = '/models/delivery.glb';
+const OFFLINE_MODEL = '/models/delivery-offline.glb';
 
 export const VanMarkers = memo(function VanMarkers({ vans, appearMs, onHover, onSelect, onDoubleClick }: Props) {
     const { current: map } = useMap();
@@ -70,25 +75,27 @@ export const VanMarkers = memo(function VanMarkers({ vans, appearMs, onHover, on
             // turning it half way round, so zoomed out the van faced backwards. Turn it back.
             const globe = map.getMap().getProjection()?.type === 'globe' && map.getZoom() <= GLOBE_MAX_ZOOM;
             const turn = globe ? 180 : 0;
+            const layer = (id: string, scenegraph: string, data: Presence<Van>[]) => new ScenegraphLayer<Presence<Van>>({
+                id,
+                data,
+                scenegraph,
+                getPosition: d => d.item.position,
+                getOrientation: d => [0, 180 + turn - d.item.heading, 90],
+                // Even at its smallest a van is drawn a few pixels wide, so it also fades in and out.
+                getScale: scale,
+                getColor: d => [255, 255, 255, Math.round(255 * presenceAmount(d, now, appearMs))],
+                updateTriggers: { getScale: now, getColor: now, getOrientation: turn },
+                sizeMinPixels: 6,
+                sizeMaxPixels: Math.max(10, pixelsPerMetre),
+                pickable: true,
+                _lighting: 'pbr'
+            });
+            const offline = vans.filter(van => van.item.offline);
             overlay.current?.setProps({
-                layers: [
-                    new ScenegraphLayer<Presence<Van>>({
-                        id: 'vans',
-                        data: vans,
-                        scenegraph: '/models/delivery.glb',
-                        getPosition: d => d.item.position,
-                        getOrientation: d => [0, 180 + turn - d.item.heading, 90],
-                        // Even at its smallest a van is drawn a few pixels wide, so it also fades in and out.
-                        getScale: scale,
-                        getColor: d => [255, 255, 255, Math.round(255 * presenceAmount(d, now, appearMs))],
-                        updateTriggers: { getScale: now, getColor: now, getOrientation: turn },
-                        sizeMinPixels: 6,
-                        sizeMaxPixels: Math.max(10, pixelsPerMetre),
-                        pickable: true,
-                        onHover: info => onHover(info.object && !info.object.leaving ? info.object.id : null),
-                        _lighting: 'pbr'
-                    })
-                ]
+                // The grey model is only fetched once a van is offline.
+                layers: [layer('vans', MODEL, vans.filter(van => !van.item.offline)), ...(offline.length ? [layer('vans-offline', OFFLINE_MODEL, offline)] : [])],
+                // On the overlay rather than each layer, so moving straight from one model to the other can't clear the hover just set.
+                onHover: info => { const van = info.object as Presence<Van> | undefined; onHover(van && !van.leaving ? van.id : null); }
             });
         };
         update();
@@ -135,5 +142,5 @@ export const VanMarkers = memo(function VanMarkers({ vans, appearMs, onHover, on
 }, (previous, next) => previous.onHover === next.onHover && previous.onSelect === next.onSelect && previous.onDoubleClick === next.onDoubleClick && previous.appearMs === next.appearMs && previous.vans.length === next.vans.length && previous.vans.every((entry, index) => {
     const other = next.vans[index];
     const [van, otherVan] = [entry.item, other.item];
-    return entry.id === other.id && entry.leaving === other.leaving && entry.since === other.since && van.heading === otherVan.heading && van.position[0] === otherVan.position[0] && van.position[1] === otherVan.position[1];
+    return entry.id === other.id && entry.leaving === other.leaving && entry.since === other.since && van.heading === otherVan.heading && van.offline === otherVan.offline && van.position[0] === otherVan.position[0] && van.position[1] === otherVan.position[1];
 }));

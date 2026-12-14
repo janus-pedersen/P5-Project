@@ -23,7 +23,7 @@ export function rawGpsOffset(raw: Coordinate, shown: Coordinate | null | undefin
 
 /**
  * The fixes recorded up to `time`, each where the GPS put it with the heading the receiver reported (never worked out from other fixes), coloured by how far it is from the road-matched position,
- * with a line to that position when it is more than 5 m away. Like the route lines, a van's fixes from before the trip it is on are left out
+ * with a line to that position when it is more than 5 m away. A van's fixes from before the trip it is on are left out
  * unless `withEarlier` says to show them for that van. While a trip is highlighted only that trip's fixes are shown.
  */
 export function rawGpsFeatures(devices: Device[], time: number, withEarlier: (id: string) => boolean = () => true, highlight?: TripRef | null): { points: PointFeature[]; lines: LineFeature[] } {
