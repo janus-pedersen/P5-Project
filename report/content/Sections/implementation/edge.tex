@@ -97,9 +97,9 @@ The tracker counts a tag as present only after confirmation (\autoref{fig:edge-i
     \label{fig:edge-inventory}
 \end{figure}
 
-The three-minute interval allows for missed replies but delays the warning. The 100~m threshold uses straight-line displacement. Both values are design choices.
+The three-minute wait allows for a two-minute gap in replies (N14). The 100~m threshold measures straight-line displacement. Both delay removal (F17).
 
-For the drill in Section~\ref{sec:edge-design}, the removal event records the time of the decision and the position available at the last reply. This fix can predate the reply.
+The removal event records the decision time and the GPS fix available at the last reply. The fix can predate the reply. The tracker keeps the reply time only in memory, so the event cannot recover it (F18).
 
 A loss of reception leaves the latest fix in memory. If the last reply had no position, silence alone can trigger removal. The event then uses the current fix. With neither fix, the change remains in memory and can be lost before the next snapshot.
 
@@ -124,14 +124,14 @@ Whenever \texttt{sync} restarts, the first reading starts a two-minute check. A 
 
 \subsubsection{Delivering stored packets}
 \label{sec:edge-impl-upload}
-The uploader selects up to 100 unsent packets, oldest first (F2). It uses HTTPS with a client certificate and private key, rejects redirects and times out after 30~s. After a successful full batch it checks the queue immediately. Otherwise it waits ten seconds before checking again.
+The uploader selects up to 100 unsent packets, oldest first (F2). It uses HTTPS with a client certificate and private key (N16), rejects redirects and times out after 30~s. After a successful full batch it checks the queue immediately. Otherwise it waits ten seconds before checking again.
 
 The Pi marks packets as sent only after a successful response with \texttt{success} set to \texttt{true}. If the reply is lost after the write, the server can store a retry under a new identifier. The device identity and packet counter together allow the duplicate to be recognised. The Pi retains acknowledged rows for recovery, so storage use grows over time.
 
 \subsubsection{Monitoring and updating the device}
 \label{sec:edge-impl-status}
 \label{sec:edge-impl-cicd}
-The device reports whether the GPS receiver has supplied a recent position, sent messages without a fix or been silent for ten seconds. For the reader, it reports whether the serial port is open. An open port gives no indication of how many tags are within range. If \texttt{sync} receives no sensor status for 30~s, it marks the sensor service unavailable.
+For sensor monitoring (F19), the device reports whether the GPS receiver has supplied a recent position, sent messages without a fix or been silent for ten seconds. For the reader, it reports whether the serial port is open. An open port gives no indication of how many tags are within range. If \texttt{sync} receives no sensor status for 30~s, it marks the sensor service unavailable.
 
 Status reports include the backlog, uptime and software versions. The device reports changes at most once per minute and sends an update after 15 minutes of silence. Before the first GPS time reference, the reports use the Pi's clock and may have incorrect timestamps.
 
