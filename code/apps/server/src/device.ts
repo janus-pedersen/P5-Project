@@ -5,7 +5,7 @@ import { DeviceStatusPacketSchema, PacketSchemas, PayloadSchema } from '@rfidtoo
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import z from 'zod';
 import type { BatchItem } from 'drizzle-orm/batch';
-import { packets, packet_tags, tags } from '@rfidtool/database/schema';
+import { packets, packet_tags, tags, devices } from '@rfidtool/database/schema';
 import { cert } from './middleware/cert';
 import { secure } from './middleware/secure';
 
@@ -19,10 +19,21 @@ const PACKET_TYPES = PacketSchemas.options.map(schema => schema.shape.type.value
  * - Fetch raw packets from the database
  */
 export const deviceRouter = new Hono<{ Bindings: CloudflareBindings }>()
-    .post('/create', c => {
-        // Create new devices in the database
-        return c.text('TODO');
-    })
+    .post(
+        '/create',
+        zValidator('json', z.object({ cn: z.string(), fingerprint: z.string() })),
+        async c => {
+            const data = c.req.valid('json');
+            const result = await db(c)
+                .insert(devices)
+                .values({
+                    ...data
+                })
+                .returning();
+
+            return c.json(result);
+        }
+    )
     /**
      * The devices, with when the server last heard from each, and its last status (firmware and health).
      * Every lookup is one row of the device/type/received index, so this costs a few rows however many packets there are.
@@ -37,11 +48,15 @@ export const deviceRouter = new Hono<{ Bindings: CloudflareBindings }>()
                 .where(and(eq(packets.deviceCn, deviceCn), eq(packets.type, type)))
                 .orderBy(desc(packets.recieved), desc(packets.timestamp))
                 .limit(1);
-        const [first, ...rest] = devices.flatMap(device => PACKET_TYPES.map(type => newest(device.cn, type)));
+        const [first, ...rest] = devices.flatMap(device =>
+            PACKET_TYPES.map(type => newest(device.cn, type))
+        );
         const rows = await db(c).batch([first, ...rest]);
         return c.json(
             devices.map((device, index) => {
-                const latest = rows.slice(index * PACKET_TYPES.length, (index + 1) * PACKET_TYPES.length).map(found => found[0]);
+                const latest = rows
+                    .slice(index * PACKET_TYPES.length, (index + 1) * PACKET_TYPES.length)
+                    .map(found => found[0]);
                 const seen = Math.max(...latest.map(row => row?.recieved.getTime() ?? 0));
                 const status = latest[PACKET_TYPES.indexOf('DEVICE_STATUS')];
                 const parsed = DeviceStatusPacketSchema.safeParse(decodeJson(status?.payload));
@@ -68,11 +83,21 @@ export const deviceRouter = new Hono<{ Bindings: CloudflareBindings }>()
             queries.push(
                 db(c)
                     .insert(packets)
-                    .values({ id, deviceCn, payload: JSON.stringify(packet), type: packet.type, timestamp })
+                    .values({
+                        id,
+                        deviceCn,
+                        payload: JSON.stringify(packet),
+                        type: packet.type,
+                        timestamp
+                    })
             );
 
             const epcs =
-                packet.type === 'RFID_TAG_EVENT' ? [packet.tag.epc] : packet.type === 'RFID_TAG_SNAPSHOT' ? packet.tags.map(t => t.epc) : [];
+                packet.type === 'RFID_TAG_EVENT'
+                    ? [packet.tag.epc]
+                    : packet.type === 'RFID_TAG_SNAPSHOT'
+                      ? packet.tags.map(t => t.epc)
+                      : [];
             for (const epc of epcs) {
                 queries.push(
                     db(c)
@@ -80,7 +105,9 @@ export const deviceRouter = new Hono<{ Bindings: CloudflareBindings }>()
                         .values({ epc, lastReadAt: timestamp })
                         .onConflictDoUpdate({
                             target: tags.epc,
-                            set: { lastReadAt: sql`max(coalesce(${tags.lastReadAt}, 0), excluded.last_read_at)` }
+                            set: {
+                                lastReadAt: sql`max(coalesce(${tags.lastReadAt}, 0), excluded.last_read_at)`
+                            }
                         }),
                     db(c)
                         .insert(packet_tags)
@@ -100,7 +127,10 @@ export const deviceRouter = new Hono<{ Bindings: CloudflareBindings }>()
      */
     .get(
         '/:cn/packets',
-        zValidator('query', z.object({ type: z.string().optional(), after: z.coerce.number().optional() })),
+        zValidator(
+            'query',
+            z.object({ type: z.string().optional(), after: z.coerce.number().optional() })
+        ),
         async c => {
             const { type, after } = c.req.valid('query');
             const devicePackets = await db(c)
