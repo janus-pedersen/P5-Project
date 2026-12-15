@@ -99,8 +99,11 @@
   \end{sourceblock}
 }
 
+% Overleaf compiles from report/, GitHub from the repository root. Pass paths as
+% ../code/... and the prefix is dropped when the file is not found there.
 \NewDocumentCommand{\insertcodeblock}{ O{typescript} m m m m }{
- \StrBehind{#2}{/}[\filename]
+ \StrBehind{#2}{code/}[\filename]
+ \IfFileExists{#2}{\def\codepath{#2}}{\edef\codepath{code/\filename}}
 \begin{minipage}{\linewidth}
   \begin{codeblock}
     \captionof{code}{#5 (\textit{\filename} #3--#4)}
@@ -115,7 +118,7 @@
       linenos,
       breaklines,
       breakanywhere=true
-    ]{#1}{#2}
+    ]{#1}{\codepath}
   \end{codeblock}
   \end{minipage}
 }
@@ -138,6 +141,20 @@
 {%
   \end{minted}%
   \end{sourceblock}%
+}
+
+\NewDocumentCommand{\requirement}{m m}{
+    \expandafter\gdef\csname requirement@#1\endcsname{#2}%
+    \hypertarget{req:#1}{#1}%
+}
+
+\DeclareExpandableDocumentCommand{\reqdesc}{m}{%
+    \csname requirement@#1\endcsname
+}
+
+\DeclareDocumentCommand{\reqref}{m}{%
+    \hyperlink{req:#1}{#1}%
+    \pdftooltip{\textsuperscript{?}}{\reqdesc{#1}}%
 }
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

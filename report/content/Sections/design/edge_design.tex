@@ -1,0 +1,138 @@
+\clearpage
+\subsection{Edge device design}
+\label{sec:edge-design}
+\begingroup
+\widowpenalty=10000
+\clubpenalty=10000
+\captionsetup{width=0.93\linewidth}
+
+\subsubsection{Locating a tool from its last detection}
+\label{sec:edge-design-context}
+
+A worker unloads a drill at a work site and drives away without it. By the time the system detects that the drill is missing, the van may be several streets away. The worker needs the time and place of the last reply to decide where to look (\reqref{F18}).
+
+The device in the van combines two observations. An \glsxtrshort{rfid} reader identifies nearby tags, while a \glsxtrshort{gps} receiver estimates the position of the van. Associating each tag read with the latest vehicle position gives an estimate of where the tool was last seen (\reqref{F14}). Once the drill leaves the reader's range, the device has no way to follow it.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=.90\linewidth]{report/figures/system-overview.png}
+    \caption{Proposed installation. The RFID antenna faces the tool shelves. The GPS antenna sits near the windscreen. Components are enlarged for clarity.}
+    \label{fig:edge-system-overview}
+\end{figure}
+
+The two antennas in \autoref{fig:edge-system-overview} serve different areas. The reader needs to reach tools throughout the cargo area (\reqref{N6}), whereas the receiver needs a view of satellites across the sky \cite[Sec.~2.3]{ubloxgnssantennas}. Separate mounting positions allow the reader to face the shelves while keeping the GPS antenna clear of as much of the metal roof as possible.
+
+\subsubsection{Deciding which tools are on board}
+\label{sec:edge-design-presence}
+
+A worker should be able to load tools without presenting each one to a scanner (\reqref{F6}). A printed code can be hidden behind another tool. A battery-powered beacon would require maintenance on each asset \cite{barcodeFormats,toolproTag}. We chose passive UHF RFID tags because they draw power from the reader and can be read without a visible label \cite{gs1TagTypes,identification-to-sensing}. The choice of tag still depends on the tool. A tag fitted to a metal casing must work on that surface and withstand rain and dust (\reqref{N15}).
+
+A reply tells the reader that a tag is within radio range. A worker carrying a drill past the open door could therefore register it by accident. Conversely, a drill on a shelf may stop responding if another object obstructs the signal. The mounting surface and surrounding materials affect read range \cite{identification-to-sensing}.
+
+Requiring replies separated in time reduces accidental additions at the door (\reqref{N13}), but a worker who lingers outside may still trigger one. Later replies update the same entry (\reqref{F12}).
+
+To tolerate gaps in reception (\reqref{N14}), the device normally removes a tool only after prolonged silence and evidence that the van has moved away (\reqref{F17}). The worker may therefore learn of a missing drill only after departure.
+
+\subsubsection{Scanning and movement detection}
+\label{sec:edge-design-movement}
+
+Loading and unloading usually take place while the van is parked. Starting a scan only when the van moves would miss the opportunity to observe these changes at the site. We therefore scan continuously while the device has power and use GPS speed and displacement to recognise stops and departures. This choice leaves the accelerometer requirement (\reqref{F3}) unmet.
+
+Continuous scanning also allows the device to observe changes to the inventory while the vehicle remains stationary, rather than delaying registration until the vehicle begins moving.
+
+\subsubsection{Local inventory and data storage}
+\label{sec:edge-design-software}
+\label{sec:edge-design-upload}
+
+To support the offline-first architecture described in \autoref{sec:system-overview}, each edge device maintains its own inventory independently of the backend.
+
+The reader can report the same tag many times while a tool remains on a shelf. Storing and transmitting every reply would make the volume of collected data depend on the polling rate of the reader, even when no changes to the inventory occur.
+
+Instead, the device processes repeated replies locally and records changes to the inventory. Periodic copies of the inventory, referred to as snapshots, are also recorded. This allows the device to discard repeated replies once the relevant inventory entry has been updated.
+
+Each inventory change, snapshot or selected GPS position forms a packet for later delivery. These packets are stored locally (\reqref{F8}), independently of whether a connection to the backend is available.
+
+The local store (D01 in \autoref{fig:system_architecture}) holds packets awaiting upload and retains their history after delivery. The communication strategy used to deliver these packets is described in \autoref{sec:backend-design-communication}.
+
+\subsubsection{Recovery after a restart}
+\label{sec:edge-design-recovery}
+
+The vehicle's USB-C port supplies power without changes to the wiring (\reqref{N17}). When the port switches off, the reader can no longer observe changes to the inventory.
+
+The local storage therefore also serves a purpose beyond retaining data during periods without internet access. It allows the device to recover its previous inventory after a restart or power interruption (\reqref{F16}).
+
+The arrow from D01 to process~1 in \autoref{fig:system_architecture} illustrates this recovery process. The device loads the latest snapshot, applies subsequent inventory changes and retrieves the last saved vehicle position.
+
+However, the recovered inventory may no longer correspond to the tools physically present in the vehicle. A drill may, for example, have been taken out overnight. Waiting until the van leaves would delay detection until the driver was already on the road.
+
+On restart, the device therefore checks the previous inventory against fresh readings, even while parked. A tag that is difficult to read can still appear to be missing during this check.
+
+\subsubsection{Position and route processing}
+\label{sec:edge-design-gps-saving}
+
+The local processing of sensor observations requires the device to associate each tag reply with a time and, where possible, a position. We use the GPS clock to date the reply when it is recorded (\reqref{F7}), even if delivery occurs much later.
+
+The position of the vehicle serves two different purposes within the system. It is used to associate tool registrations with a geographical location, while also providing a history of the movements of the vehicle itself.
+
+A tag read needs the latest position, even during a slow manoeuvre. A route history needs enough points to distinguish turns, stops and departures (\reqref{F4}, \reqref{F5}). Recording every fluctuation could make a parked van appear to move.
+
+The device therefore keeps the latest fix available for tool registration independently of the points selected for the route.
+
+\subsubsection{Hardware selection}
+\label{sec:edge-design-hardware}
+
+In selecting the hardware for the edge device, consideration was given to both microcontroller-based and \glsxtrshort{sbc}-based approaches. We considered an ESP32-S3 and a Raspberry Pi Pico for the two serial interfaces.
+
+However, a Linux \glsxtrfull{sbc} also allows the device to maintain a local database, share TypeScript data definitions with the backend and deploy separate services in containers. These features support the local processing and storage requirements of the device while allowing the individual services to be developed independently.
+
+We chose the Raspberry Pi~5 because we already had one available and had previous experience with the platform.
+
+The Pi's rated range of $0$ to $70\,^\circ$C \cite{rpi5productbrief} falls short of the $-30\,^\circ$C minimum in \reqref{N12}. We accepted this limitation for the prototype, assuming that heating and insulation in the vehicle would raise the temperature near the board above $2\,^\circ$C early in a journey. This assumption leaves cold starts unresolved (Section~\ref{sec:test-temperature}).
+
+\subsubsection{Geometry of the GPS antenna}
+\label{sec:edge-design-antenna}
+
+We designed a replacement for the intermittent patch antenna to obtain reliable GPS fixes (\reqref{F4}). The first helix, marked 1550L, was left-handed and designed for 1550~MHz. GPS L1 uses \glsxtrfull{rhcp} at 1575.42~MHz \cite[Secs.~3.3.1.1 and 3.3.1.9]{isgps200n}. We therefore reversed the winding and used the L1 frequency for the second frame. In axial mode, a right-handed helix favours this polarisation along its axis \cite{kraus2002antennas}.
+
+\newpage
+At the L1 frequency, the free-space wavelength is $\lambda=c/f\approx190.3$~mm. The revised scaffold in \autoref{fig:helix-dimensions} uses a winding diameter of $D=73.9$~mm and a rise of $S=0.23\lambda\approx43.8$~mm per turn. The diameter sets the circumference at approximately $1.22\lambda$. These are the dimensions used to construct the prototype. We did not optimise them experimentally.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=.96\linewidth]{report/figures/gps-antenna/helix-dimensions.png}
+    \caption[Geometry of the GPS L1 helix]{The three supports locate the wire at intervals of $120^\circ$. Diameter and spacing refer to the wire centerline. The frame is based on the parametric scaffold in \cite{helixscaffold}.}
+    \label{fig:helix-dimensions}
+\end{figure}
+
+Each successive support must hold the wire $S/3\approx14.6$~mm higher than the preceding one. Four turns give an axial height of approximately 175~mm. Unrolling a turn gives a right triangle with base $C=\pi D$ and height $S$. The pitch angle is therefore $\arctan(S/C)\approx10.7^\circ$, and the winding requires
+\[
+  L=4\sqrt{C^2+S^2}\approx945~\mathrm{mm}
+\]
+of copper wire, excluding the feed.
+
+\newpage
+\subsubsection{Directional response of the helix}
+
+To assess whether the helix could limit the spread of satellites available for positioning (\reqref{N8}), we estimated its response using the axial-mode approximation of Kraus \cite[Sec.~7-7, Eqs.~3--4]{kraus1988helix}. GPS positioning benefits from satellites spread across the sky \cite[Sec.~2.3]{ubloxgnssantennas}.
+
+For $n$ turns and an angle $\theta$ measured from the axis, the normalised electric field is
+\[
+  E(\theta)=\cos\theta\,\sin\!\left(\frac{\pi}{2n}\right)
+              \frac{\sin(nu)}{\sin u},\qquad
+  u=\pi\left[\frac{S}{\lambda}(1-\cos\theta)+\frac{1}{2n}\right].
+\]
+The curve in \autoref{fig:helix-pattern} gives the gain relative to the axis as $20\log_{10}|E(\theta)|$ in dB for $n=4$ and $S/\lambda=0.23$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=.61\linewidth,trim=0bp 0bp 228bp 0bp,clip]{report/figures/gps-antenna/helix-pattern.pdf}
+    \caption[Calculated relative gain of the upright helix]{Vertical section through the modelled beam. The dashed lines mark half power. The plot clips values below $-30$~dB.}
+    \label{fig:helix-pattern}
+\end{figure}
+
+The model predicts half power at $27.3^\circ$ from the axis. For an upright antenna this places satellites below about $63^\circ$ elevation outside the half-power beam. At $45^\circ$ elevation the predicted gain is already about 10~dB below its value directly overhead.
+
+The calculated pitch of $10.7^\circ$ falls below the usual $12$--$14^\circ$ range \cite{kraus2002antennas}. The model assumes axial-mode operation and omits the vehicle and reflector geometry. We did not measure the prototype's radiation pattern. Section~\ref{sec:test-gps-antenna} examines the signals received from individual satellites.
+
+\endgroup
+\clearpage

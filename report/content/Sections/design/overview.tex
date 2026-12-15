@@ -1,0 +1,48 @@
+\subsection{System overview}
+\label{sec:system-overview}
+\begingroup
+\captionsetup{width=.95\linewidth}
+
+Consider a scenario in which a worker places a tagged drill in a van parked in an area without internet access. Although the device is unable to communicate with the server, it must still be able to detect the drill automatically and store the registration locally (\reqref{F6}, \reqref{F8}). During this period, a colleague accessing the web application remotely will only have access to the information from the last successful synchronization and may therefore be unaware that the drill has been placed in the van. Once the internet connection is restored, the locally stored data is automatically synchronized with the server (\reqref{F9}), making the updated information available to other users.
+
+By separating asset registration from data transmission, the system can continue to perform its primary function independently of network availability. This separation forms the basis of the system architecture and influences many of the design decisions presented in the following sections.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\linewidth]{report//content//Sections//design/System Overview.pdf}
+    \caption{System deployment architecture showing the
+distribution of components across the individual vehicles,
+cloud infrastructure and web application.}
+    \label{fig:system_overview}
+\end{figure}
+
+\newpage
+\subsubsection{System architecture and data flow}
+\label{sec:conciderations}
+
+Before implementation began, an architectural diagram was created based on the requirements. This established the responsibilities of the individual components and allowed the project to be divided into smaller parts that could be developed in parallel.
+
+The system was divided into three primary components: the edge device, the backend server and the frontend web application. Each edge device is responsible for maintaining the inventory of its respective vehicle, while the backend combines the information received from multiple devices. The frontend provides an interface through which users can access this information.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=.75\linewidth]{report/figures/architecture/data-flow.pdf}
+    \caption[System data flow from the vehicle to the web client]{Data flow diagram for inventory and route records. Processes 1 and 2 run in the vehicle. Processes 3 and 4 run on the server.}
+    \label{fig:system_architecture}
+\end{figure}
+
+As illustrated in \autoref{fig:system_architecture}, the processing of sensor observations takes place on the edge device. The resulting data is stored locally before being transmitted to the backend, where it is stored centrally and made available to the web application.
+
+This architecture allows the individual edge devices to operate independently of the backend, while the backend provides a common point of access to the information collected across multiple vehicles.
+
+\endgroup
+
+\subsubsection{Software architecture}
+
+Rather than maintaining the three software components in separate repositories, a monorepo structure was chosen. Given the relatively small project group of four members, this reduced the overhead associated with coordinating changes across the different components, while still allowing them to be developed independently.
+
+The structure also allows common data models and communication contracts to be shared between components. This is particularly relevant to the communication between the edge device and the backend, as both components must agree on the structure and interpretation of the transmitted data.
+
+The development of a complete frontend application was considered outside the scope of the project, as the time required to develop and evaluate a usable interface was deemed better spent on other parts of the system. Instead, generative AI was used to develop a web-based frontend for inspecting and presenting the data collected by the prototype.
+
+The design of the backend and edge device is covered in more detail in \autoref{sec:backend-design} and \autoref{sec:edge-design}, respectively.
