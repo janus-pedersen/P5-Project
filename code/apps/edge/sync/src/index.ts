@@ -13,7 +13,11 @@ import { type SensorStatus, StatusReporter } from './status';
 import { type Fix, type Reading, Tracker } from './tracker';
 import { upload } from './upload';
 
-const { DB_PATH, SERVER_URL, CERTS_DIR } = process.env;
+const { DB_PATH, CERTS_DIR } = process.env;
+// rfidtool.app/api is behind Cloudflare Access, which only lets people log in, so uploads go to the
+// server's own /device route, which checks the Pi's certificate instead. Pis set up with the /api
+// address are moved here too, as Watchtower updates their image but not their compose file.
+const SERVER_URL = process.env.SERVER_URL?.replace('/api/device/', '/device/');
 
 const db = drizzle(DB_PATH!);
 migrate(db, { migrationsFolder: 'drizzle' });
