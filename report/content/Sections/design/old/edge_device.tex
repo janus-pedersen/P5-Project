@@ -10,7 +10,7 @@
 \label{sec:edge-design-context}
 A worker unloads a drill at a work site and drives away without it. By the time the system detects that the drill is missing, the van may be several streets away. The worker needs the time and place of the last reply to decide where to look (F18).
 
-The device in the van combines two observations. An \acrshort{rfid} reader identifies nearby tags, while a \acrshort{gps} receiver estimates the position of the van. Associating each tag read with the latest vehicle position gives an estimate of where the tool was last seen (F14). Once the drill leaves the reader's range, the device has no way to follow it.
+The device in the van combines two observations. An \glsxtrshort{rfid} reader identifies nearby tags, while a \glsxtrshort{gps} receiver estimates the position of the van. Associating each tag read with the latest vehicle position gives an estimate of where the tool was last seen (\reqref{F14}). Once the drill leaves the reader's range, the device has no way to follow it.
 
 \begin{figure}[H]
     \centering
@@ -19,7 +19,7 @@ The device in the van combines two observations. An \acrshort{rfid} reader ident
     \label{fig:edge-system-overview}
 \end{figure}
 
-The two antennas in \autoref{fig:edge-system-overview} serve different areas. The reader needs to reach tools throughout the cargo area (N6), whereas the receiver needs a view of satellites across the sky \cite[Sec.~2.3]{ubloxgnssantennas}. Separate mounting positions allow the reader to face the shelves while keeping the GPS antenna clear of as much of the metal roof as possible.
+The two antennas in \autoref{fig:edge-system-overview} serve different areas. The reader needs to reach tools throughout the cargo area (\reqref{N6}), whereas the receiver needs a view of satellites across the sky \cite[Sec.~2.3]{ubloxgnssantennas}. Separate mounting positions allow the reader to face the shelves while keeping the GPS antenna clear of as much of the metal roof as possible.
 
 \subsubsection{Deciding which tools are on board}
 \label{sec:edge-design-presence}
@@ -31,7 +31,7 @@ Requiring replies separated in time reduces accidental additions at the door (N1
 
 \subsubsection{Scanning during a visit and after a restart}
 \label{sec:edge-design-movement}
-Loading and unloading usually take place while the van is parked. Starting a scan only when the van moves would miss the opportunity to observe these changes at the site. We therefore scan continuously while the device has power and use GPS speed and displacement to recognise stops and departures. This choice leaves the accelerometer requirement (F3) unmet.
+Loading and unloading usually take place while the van is parked. Starting a scan only when the van moves would miss the opportunity to observe these changes at the site. We therefore scan continuously while the device has power and use GPS speed and displacement to recognise stops and departures. This choice leaves the accelerometer requirement (\reqref{F3}) unmet.
 
 The vehicle's USB-C port supplies power without changes to the wiring (N17). When the port switches off, the reader can no longer observe changes. A drill may be taken out overnight, so waiting until the van leaves would delay detection until the driver was already on the road. On restart the device therefore checks the previous inventory against fresh readings, even while parked (F16). A tag that is difficult to read can still appear to be missing during this check.
 
@@ -39,20 +39,20 @@ The vehicle's USB-C port supplies power without changes to the wiring (N17). Whe
 \label{sec:edge-design-software}
 \label{sec:edge-design-hardware}
 \label{sec:edge-design-upload}
-The local processing described in Section~\ref{sec:system-overview} requires the device to associate each tag reply with a time and, where possible, a position. We use the GPS clock to date the reply when it is recorded (F7), even if delivery occurs much later.
+The local processing described in Section~\ref{sec:system-overview} requires the device to associate each tag reply with a time and, where possible, a position. We use the GPS clock to date the reply when it is recorded (\reqref{F7}), even if delivery occurs much later.
 
 \label{sec:edge-design-gps-saving}
-A tag read needs the latest position, even during a slow manoeuvre. A route history needs enough points to distinguish turns, stops and departures (F4, F5). Recording every fluctuation could make a parked van appear to move. The device therefore keeps the latest fix available for tool registration independently of the points selected for the route.
+A tag read needs the latest position, even during a slow manoeuvre. A route history needs enough points to distinguish turns, stops and departures (\reqref{F4}, \reqref{F5}). Recording every fluctuation could make a parked van appear to move. The device therefore keeps the latest fix available for tool registration independently of the points selected for the route.
 
 
 
-We considered an ESP32-S3 and a Raspberry Pi Pico for the two serial interfaces. A Linux \acrfull{sbc} also lets us share TypeScript data definitions and deploy separate services in containers. We chose the Raspberry Pi~5 because we already had one and knew how to use it.
+We considered an ESP32-S3 and a Raspberry Pi Pico for the two serial interfaces. A Linux \glsxtrfull{sbc} also lets us share TypeScript data definitions and deploy separate services in containers. We chose the Raspberry Pi~5 because we already had one and knew how to use it.
 
-The Pi's rated range of $0$ to $70\,^\circ$C \cite{rpi5productbrief} falls short of the $-30\,^\circ$C minimum in N12. We accepted this limitation for the prototype, assuming that heating would raise the temperature near the board above $2\,^\circ$C early in a journey. This assumption leaves cold starts unresolved (Section~\ref{sec:test-temperature}).
+The Pi's rated range of $0$ to $70\,^\circ$C \cite{rpi5productbrief} falls short of the $-30\,^\circ$C minimum in \reqref{N12}. We accepted this limitation for the prototype, assuming that heating and insulation in the vehicle would raise the temperature near the board above $2\,^\circ$C early in a journey. This assumption leaves cold starts unresolved (Section~\ref{sec:test-temperature}).
 
 \subsubsection{Geometry of the GPS antenna}
 \label{sec:edge-design-antenna}
-We designed a replacement for the intermittent patch antenna to obtain reliable GPS fixes (F4). The first helix, marked 1550L, was left-handed and designed for 1550~MHz. GPS L1 uses \acrfull{rhcp} at 1575.42~MHz \cite[Secs.~3.3.1.1 and 3.3.1.9]{isgps200n}. We therefore reversed the winding and used the L1 frequency for the second frame. In axial mode, a right-handed helix favours this polarisation along its axis \cite{kraus2002antennas}.
+We designed a replacement for the intermittent patch antenna to obtain reliable GPS fixes (\reqref{F4}). The first helix, marked 1550L, was left-handed and designed for 1550~MHz. GPS L1 uses \glsxtrfull{rhcp} at 1575.42~MHz \cite[Secs.~3.3.1.1 and 3.3.1.9]{isgps200n}. We therefore reversed the winding and used the L1 frequency for the second frame. In axial mode, a right-handed helix favours this polarisation along its axis \cite{kraus2002antennas}.
 
 \newpage
 At the L1 frequency, the free-space wavelength is $\lambda=c/f\approx190.3$~mm. The revised scaffold in \autoref{fig:helix-dimensions} uses a winding diameter of $D=73.9$~mm and a rise of $S=0.23\lambda\approx43.8$~mm per turn. The diameter sets the circumference at approximately $1.22\lambda$. These are the dimensions used to construct the prototype. We did not optimise them experimentally.
@@ -60,7 +60,7 @@ At the L1 frequency, the free-space wavelength is $\lambda=c/f\approx190.3$~mm. 
 \begin{figure}[H]
     \centering
     \includegraphics[width=.96\linewidth]{report/figures/gps-antenna/helix-dimensions.png}
-    \caption[Geometry of the GPS L1 helix]{The three supports locate the wire at intervals of $120^\circ$. Diameter and spacing refer to the wire centreline. The frame is based on the parametric scaffold in \cite{helixscaffold}.}
+    \caption[Geometry of the GPS L1 helix]{The three supports locate the wire at intervals of $120^\circ$. Diameter and spacing refer to the wire centerline. The frame is based on the parametric scaffold in \cite{helixscaffold}.}
     \label{fig:helix-dimensions}
 \end{figure}
 
@@ -72,7 +72,7 @@ of copper wire, excluding the feed.
 
 \newpage
 \subsubsection{Directional response of the helix}
-To assess whether the helix could limit the spread of satellites available for positioning (N8), we estimated its response using the axial-mode approximation of Kraus \cite[Sec.~7-7, Eqs.~3--4]{kraus1988helix}. GPS positioning benefits from satellites spread across the sky \cite[Sec.~2.3]{ubloxgnssantennas}.
+To assess whether the helix could limit the spread of satellites available for positioning (\reqref{N8}), we estimated its response using the axial-mode approximation of Kraus \cite[Sec.~7-7, Eqs.~3--4]{kraus1988helix}. GPS positioning benefits from satellites spread across the sky \cite[Sec.~2.3]{ubloxgnssantennas}.
 
 For $n$ turns and an angle $\theta$ measured from the axis, the normalised electric field is
 \[

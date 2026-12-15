@@ -10,7 +10,7 @@
 \linespread{1.35}  
 
 \usepackage{parskip}
-\usepackage[default,osf]{sourcesanspro}
+\usepackage[default,osf]{sourcesans}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Graphics and Tables
@@ -229,6 +229,7 @@
 % Enable hyperlinks and insert info into the pdf
 % file. Hypperref should be loaded as one of the 
 % last packages
+\usepackage{pdfcomment}
 \usepackage{hyperref}
 \hypersetup{%
   hidelinks,
@@ -275,5 +276,4 @@
 \renewcommand{\thesource}{\arabic{source}}
 \newenvironment{codeblock}{\captionsetup{type=code}}{}
 \SetupFloatingEnvironment{code}{name=Code Block}
-
 

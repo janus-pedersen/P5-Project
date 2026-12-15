@@ -140,6 +140,20 @@
   \end{sourceblock}%
 }
 
+\NewDocumentCommand{\requirement}{m m}{
+    \expandafter\gdef\csname requirement@#1\endcsname{#2}%
+    \hypertarget{req:#1}{#1}%
+}
+
+\DeclareExpandableDocumentCommand{\reqdesc}{m}{%
+    \csname requirement@#1\endcsname
+}
+
+\DeclareDocumentCommand{\reqref}{m}{%
+    \hyperlink{req:#1}{#1}%
+    \pdftooltip{\textsuperscript{?}}{\reqdesc{#1}}%
+}
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % An example environment
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
