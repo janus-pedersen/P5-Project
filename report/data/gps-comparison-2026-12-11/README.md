@@ -4,6 +4,8 @@ The driver confirmed on 13 December that the same Tesla Model 3 carried the seco
 
 The two drives in `positions.csv` took place on 11 December. The Pi's transmit pin had failed before the night drive. The evening drive followed the move to UART4. Both drives preceded the new parking algorithm.
 
+The report numbers the southbound passes in recording order. Passes 1 and 2 correspond to `night` and `evening` in `positions.csv`. Passes 3 and 4 correspond to `12S` and `13S` in `followup.csv`. Only pass 1 preceded the UART repair.
+
 ## Reading the data
 
 - `positions.csv` contains 159 night and 612 evening GPS updates from the project's D1 database, retrieved on 12 December. The Pi recorded each fix at `recorded`. The server stored it at `received`. Times use UTC+01:00. Counters include gaps for other packet types.
@@ -31,7 +33,7 @@ Each repeat pass crosses the same section from one endpoint to the other. The fi
 | 13 December southbound | 03:30:07–03:31:27 | 3270–3286 | 17 |
 | 13 December northbound | 03:39:51–03:41:06 | 3369–3385 | 16 |
 
-The figure uses the minute of the fix nearest 450 m for each southbound pass. Those fixes occurred at 447, 451, 435 and 447 m along the section, respectively. Their distances to the line are sampled values. We did not interpolate a position at exactly 450 m.
+For each southbound pass, the text compares the sampled fix nearest 450 m. Those fixes occurred at 447, 451, 435 and 447 m along the section, respectively. Their distances to the line are sampled values. We did not interpolate a position at exactly 450 m.
 
 ## Earlier comparison passes
 

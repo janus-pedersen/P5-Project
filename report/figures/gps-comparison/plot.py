@@ -48,10 +48,10 @@ ax.set(xlim=(-15, 1055), ylim=(-.45, 20.25), xticks=range(0, 1001, 200),
 ax.grid(axis='y', color='#dce2e7', lw=.8)
 ax.set_axisbelow(True)
 styles = {
-    'night': ('#a54813', 'o', '--'),
-    'evening': ('#00658f', 's', '-'),
-    '12S': ('#008269', '^', '-.'),
-    '13S': ('#674492', 'D', ':'),
+    'night': ('#a54813', 'o', '--', 'Pass 1, before repair'),
+    'evening': ('#00658f', 's', '-', 'Pass 2, after repair'),
+    '12S': ('#008269', '^', '-.', 'Pass 3, after repair'),
+    '13S': ('#674492', 'D', ':', 'Pass 4, after repair'),
 }
 for period in (*styles, '12N', '13N'):
     sample = [r for r in base + later if r['along_m'] and (r.get('period') or r.get('pass')) == period]
@@ -64,8 +64,7 @@ for period in (*styles, '12N', '13N'):
           'over 10 m', sum(d > 10 for d in y), 'near 450 m', round(y[nearest], 1))
     if period not in styles:
         continue
-    colour, marker, style = styles[period]
-    label = datetime.fromisoformat(sample[nearest]['recorded']).strftime('%d Dec %H:%M')
+    colour, marker, style, label = styles[period]
     ax.plot(x, y, marker=marker, markersize=5, markeredgecolor='white', markeredgewidth=.65,
             color=colour, lw=1.5, linestyle=style, label=f'{label}  (n = {len(y)})')
     if period in ('night', 'evening'):
