@@ -43,9 +43,6 @@
     .map-callout-below::after { bottom: auto; top: -6px; transform: translateX(-50%) rotate(225deg); }
 
     /* A tool reading's dot; its callout shows while the dot is hovered, focused or clicked open. */
-    .tool-event-marker { position: absolute; bottom: calc(100% + 9px); left: 50%; transform: translate(-50%, 4px); opacity: 0; visibility: hidden; transition: opacity 160ms ease, transform 160ms ease, visibility 160ms; }
-    .tool-event-point:hover .tool-event-marker, .tool-event-point:focus-within .tool-event-marker, .tool-event-point-open .tool-event-marker { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
-    .tool-event-point:hover, .tool-event-point:focus-within, .tool-event-point-open { z-index: 1; }
 
     /* A missing tool's pin, the same way. The padding bridges the gap to the pin, so the pointer can move onto the buttons without the callout closing. */
     .lost-tool-callout-wrap { position: absolute; bottom: 100%; left: 50%; padding-bottom: 8px; opacity: 0; visibility: hidden; transform: translate(-50%, 4px); transition: opacity 160ms ease, transform 160ms ease, visibility 160ms; }
@@ -63,7 +60,7 @@
     .map-loading { animation: map-loading 200ms ease 400ms both; }
 
     @media (prefers-reduced-motion: reduce) {
-        .tool-event-marker, .lost-tool-callout-wrap { transition: none; }
+        .lost-tool-callout-wrap { transition: none; }
         .van-glow::after { animation: none; opacity: 0.45; transform: scale(0.75); }
         .map-appear, .map-leave { animation: none; }
         /* Still waits before showing, but without the fade. */

@@ -5,11 +5,9 @@ import { TrackpadControls } from './TrackpadControls';
 import { VanMarkers, type Van } from './VanMarkers';
 import { routeAtTime } from '../lib/routePlayback';
 import { VanInfoCard } from './VanInfoCard';
-import type { ToolEvent } from '../lib/tools';
 import { Spinner, Transition } from './ui';
 import { accuracyCircle, type AccuracyFeature } from '../lib/accuracyCircle';
 import { AccuracyOverlay } from './AccuracyOverlay';
-import { ToolEventMarkers } from './ToolEventMarkers';
 import type { Map as MaplibreMap, StyleSpecification } from 'maplibre-gl';
 import { useMapStyle } from '../hooks/useMapStyle';
 import { useAppearMs, usePresence } from '../hooks/usePresence';
@@ -72,8 +70,6 @@ interface Props {
     allTrips?: boolean;
     /** Called when a route is clicked. Without it, routes can't be clicked. */
     onTripClick?: (trip: TripRef) => void;
-    /** The tool whose readings are drawn as dots. */
-    toolId?: string; toolName?: string; toolEvents: ToolEvent[];
     /** The clicked van: its card stays open with buttons. */
     selectedVanId: string | null; onVanClick: (van: Van) => void; onVanDoubleClick: (van: Van) => void; onVanClose: () => void;
     onPitchEnd: (pitch: number) => void;
@@ -83,7 +79,7 @@ interface Props {
     children?: ReactNode;
 }
 
-export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, missing, time, dark, aerial, rawGps = false, allTrips = false, onTripClick, toolId, toolName, toolEvents, selectedVanId, onVanClick, onVanDoubleClick, onVanClose, onPitchEnd, onReady, children }, ref) {
+export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, missing, time, dark, aerial, rawGps = false, allTrips = false, onTripClick, selectedVanId, onVanClick, onVanDoubleClick, onVanClose, onPitchEnd, onReady, children }, ref) {
     const mapStyle = useMapStyle(dark, aerial);
     const [hoveredVan, setHoveredVan] = useState<string | null>(null);
     // Until the first tiles are in, the map is a blank box, so say it is loading.
@@ -134,7 +130,6 @@ export const FleetMap = forwardRef<MapRef, Props>(function FleetMap({ devices, m
         </div>}
         <TrackpadControls />
         <AccuracyOverlay id="vehicle-gps-accuracy" features={accuracyFeatures} />
-        <ToolEventMarkers key={toolId ?? 'no-tool'} events={toolEvents} toolName={toolName} />
         <RouteLines routes={routeInputs} selectedId={selectedVanId} showAll={allTrips} dark={dark} aerial={aerial} />
         {rawGps && <RawGpsOverlay devices={devices} dark={dark} showEarlier={allTrips} selectedId={selectedVanId} vans={vans.map(van => van.position)} overVan={hoveredVan !== null} />}
         {/* A soft pulsing glow under each van that is driving, so the eye goes to what moves; parked and offline vans lie still. */}

@@ -83,12 +83,6 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     const missing = useMemo(() => missingByVan(lost), [lost]);
     const focusedTool = focus?.kind === 'tool' ? catalog.tools.find(tool => tool.id === focus.id) : undefined;
     const focusedStatus = focusedTool && toolStatus(focusedTool, catalog.events[focusedTool.id], catalog.failedIds.includes(focusedTool.id), devices);
-    const focusedLost = focusedTool && lost.find(tool => tool.id === focusedTool.id);
-    // The red pin already marks where it was taken out, so leave out the reading's dot underneath it.
-    const focusedEvents = useMemo(() => {
-        const events = focusedTool ? catalog.events[focusedTool.id] ?? [] : [];
-        return focusedLost ? events.filter(event => event.id !== focusedLost.eventId) : events;
-    }, [focusedTool, focusedLost, catalog.events]);
 
     const fitPositions = (positions: [number, number][], options?: { flat?: boolean; maxZoom?: number }) =>
         view.fitPositions(positions, fitPadding(map.current?.getContainer().clientWidth ?? 0, docked), options);
@@ -173,7 +167,6 @@ export function MapPage({ focus }: { focus?: MapFocus }) {
     return <div className={cn('map-page @container relative size-full overflow-hidden', docked && 'map-page-docked')}>
         <FleetMap
             ref={map} {...view.mapProps} devices={devices} missing={missing} allTrips={allTrips} onTripClick={openTrip}
-            toolId={focusedTool?.id} toolName={focusedTool?.name} toolEvents={focusedEvents}
             selectedVanId={selectedVan} onVanClick={selectVan} onVanDoubleClick={zoomToVan} onVanClose={closeVan}>
             <LostToolMarkers tools={lost} openId={openLost} onOpen={openLostTool} focusedId={focusedTool?.id} />
         </FleetMap>

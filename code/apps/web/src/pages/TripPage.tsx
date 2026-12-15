@@ -91,7 +91,7 @@ function TripMap({ address, device, trips, trip, onClose }: Props) {
     </Tooltip>;
 
     return <div className={cn('map-page @container relative size-full overflow-hidden', docked && 'map-page-docked')}>
-        <FleetMap ref={map} {...view.mapProps} devices={shownVans} missing={missingByVan(left)} time={time} toolEvents={[]}
+        <FleetMap ref={map} {...view.mapProps} devices={shownVans} missing={missingByVan(left)} time={time}
             selectedVanId={vanOpen ? device.id : null} onVanClick={openVan} onVanDoubleClick={openVan} onVanClose={() => setVanOpen(false)}>
             <LostToolMarkers tools={left} openId={openTool} onOpen={setOpenTool} />
         </FleetMap>
