@@ -8,8 +8,6 @@
 
 \subsubsection{Connecting the reader and the receiver}
 \label{sec:edge-impl-sensors}
-This section describes the prototype at commit \texttt{1d04064}.
-
 The vehicle's USB-C port powers the Raspberry Pi~5 directly. The Pi supplies the R200 reader over USB through a CH340 serial converter and the GY-NEO6MV2 GPS board through its 40-pin header. The reader has its own ceramic patch antenna.
 
 The boot setting \texttt{dtoverlay=uart4-pi5} enables UART4 \cite{rpioverlays}. In \autoref{fig:edge-impl-wiring}, the yellow wire carries positions from the NEO-6M to the Pi. The white wire carries commands back to the receiver.
