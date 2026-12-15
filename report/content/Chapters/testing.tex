@@ -9,7 +9,7 @@
 A tool can be absent from the inventory for several reasons. The tag may fail to reply, the tracker may have too few observations to confirm it, or the latest inventory may still be waiting for a network connection. We examined these stages separately so that a failure at one stage would not be attributed to another.
 
 \subsection{Detection of a stationary tag}\label{sec:test-rfid-range}
-On 6 December 2026 we measured how distance and antenna orientation affected detection (N1). We attached one passive tag to a cardboard box containing a Raspberry Pi, a power supply and cables. The R200 used its supplied patch at 26~dBm in the 865--868~MHz band \cite{etsiRFID}.
+On 6 December 2026 we measured how distance and antenna orientation affected detection (\reqref{N1}). We attached one passive tag to a cardboard box containing a Raspberry Pi, a power supply and cables. The R200 used its supplied patch at 26~dBm in the 865--868~MHz band \cite{etsiRFID}.
 
 \autoref{fig:test-rfid-setup} shows the two arrangements on a wooden floor. In both, we measured from the antenna to the nearer edge of the box. In the first series the patch faced the box at a slight upward angle. We moved the box from 10 to 150~cm in 10~cm steps, with an estimated placement uncertainty of $\pm2$~cm. In the second series the patch faced the ceiling and the box lay to one side. We tested distances from 5 to 100~cm, reducing the step to 0.5--1~cm near the drop in reception. The estimated uncertainty was $\pm1$~cm.
 
@@ -55,22 +55,22 @@ The reader can report signal strength only for a successful reply. Each point in
 
 At 15~cm with the patch facing upwards, the two runs with a person in the room gave 17 and 32 replies per 50 polls. In four consecutive runs with the room empty and the equipment undisturbed, the counts were 23, 26, 22 and 21. Mean signal strength varied by only 1.4~dB across all six runs. The occupied and empty runs took place in separate blocks, so we cannot attribute the difference to the person's presence.
 
-The experiment shows why the tracker needs repeated opportunities to read a tool. It also shows why the furthest successful detection gives a poor estimate of useful coverage. The single tag, the electronics inside the box and the room were common to both series. These measurements cannot establish coverage of shelves and cases in a loaded van (N6) or simultaneous registration of 200 tools (F1).
+The experiment shows why the tracker needs repeated opportunities to read a tool. It also shows why the furthest successful detection gives a poor estimate of useful coverage. The single tag, the electronics inside the box and the room were common to both series. These measurements cannot establish coverage of shelves and cases in a loaded van (\reqref{N6}) or simultaneous registration of 200 tools (\reqref{F1}).
 
 \newpage
 \subsection{From replies to inventory changes}\label{sec:test-automated}
 \label{sec:edge-impl-tests}
-We supplied the tracker with time-stamped tag replies and vehicle positions to test registration and duplicate suppression (F6, F12). In one test a tag replied at 1~s. A GPS reading at 70~s triggered the 60~s expiry check in \autoref{fig:edge-inventory}. The next reply at 71~s created a new candidate and the tracker recorded no addition.
+We supplied the tracker with time-stamped tag replies and vehicle positions to test registration and duplicate suppression (\reqref{F6}, \reqref{F12}). In one test a tag replied at 1~s. A GPS reading at 70~s triggered the 60~s expiry check in \autoref{fig:edge-inventory}. The next reply at 71~s created a new candidate and the tracker recorded no addition.
 
 In a simulated drive, a tag replied at 1, 5 and 11~s. The tracker added it once, at 11~s. The van then travelled beyond 100~m, with positions supplied every ten seconds from 20~s onwards. At 190~s the tag had been silent for 179~s. The next position at 200~s triggered removal.
 
-A separate simulation left one tag at the starting point while another travelled with the van. Only the first tag was removed. Its event retained the starting coordinates. This verifies the device's contribution to last known location (F14) for those inputs. The experiment did not involve leaving a physical tool at a site.
+A separate simulation left one tag at the starting point while another travelled with the van. Only the first tag was removed. Its event retained the starting coordinates. This verifies the device's contribution to last known location (\reqref{F14}) for those inputs. The experiment did not involve leaving a physical tool at a site.
 
 In the parked case, the same tag replied at 1 and 11~s. The position then remained unchanged for an hour. The inventory retained the tool throughout. In the restart case, three tags were restored. One replied immediately, one after 100~s and one never replied. The tracker removed only the silent tag, at 120~s, while the van was still parked.
 
-At commit \texttt{1d04064}, we ran both suites locally with the Node.js~24.21.0 test runner \cite{test-nodejs-test-runner}. The major version matches the production containers and continuous integration. All 17 sensor tests and 23 synchronisation tests passed. The suite also checked serial reconnection, timestamps (F7), route selection, status reports and upload retries with simulated inputs and an in-memory database.
+At commit \texttt{1d04064}, we ran both suites locally with the Node.js~24.21.0 test runner \cite{test-nodejs-test-runner}. The major version matches the production containers and continuous integration. All 17 sensor tests and 23 synchronisation tests passed. The suite also checked serial reconnection, timestamps (\reqref{F7}), route selection, status reports and upload retries with simulated inputs and an in-memory database.
 
-In a separate simulation we supplied only GPS readings after restoring two tags. The tracker removed both after 120~s with the vehicle stationary. It cannot distinguish an unavailable reader from two absent tools. These simulations check a supplied inventory. Recovery from the database after a physical power cut (F16) remains unverified.
+In a separate simulation we supplied only GPS readings after restoring two tags. The tracker removed both after 120~s with the vehicle stationary. It cannot distinguish an unavailable reader from two absent tools. These simulations check a supplied inventory. Recovery from the database after a physical power cut (\reqref{F16}) remains unverified.
 
 \newpage
 \subsection{Comparison of GPS antenna configurations}\label{sec:test-gps-antenna}
@@ -120,7 +120,7 @@ The observations do not show the predicted advantage overhead. Each satellite ha
 \label{sec:test-gps-drift}
 \noindent
 \begin{minipage}[c]{.625\linewidth}
-On 11 December we checked whether commands reached the GPS receiver after a wiring repair. We also compared the recorded positions with the road on two drives, one before and one after the repair (F4, F5).
+On 11 December we checked whether commands reached the GPS receiver after a wiring repair. We also compared the recorded positions with the road on two drives, one before and one after the repair (\reqref{F4}, \reqref{F5}).
 
 \medskip
 We used a Tesla Model~3 for both drives, with the second helix upright in the same cupholder (\autoref{fig:edge-helix-in-car}). Reception in this car may differ from reception in the proposed van installation shown in \autoref{fig:edge-system-overview}.
@@ -155,7 +155,7 @@ We projected each fix onto the nearest point on the line. We excluded projection
 
 In the evening, 13 of 16 fixes lay within 5~m of the centre line, compared with 11 of 17 at night. Both medians were 1.8~m. Three consecutive night fixes exceeded 10~m, peaking at 17.2~m. One evening fix exceeded 10~m, reaching 10.7~m.
 
-Both peaks occurred about 450~m into the section. The distances describe agreement with the estimated centre line. A vehicle following its lane will normally travel to one side of that line, so the counts cannot verify the 10~m open-sky accuracy requirement (N8) \cite{gpsAccuracy}.
+Both peaks occurred about 450~m into the section. The distances describe agreement with the estimated centre line. A vehicle following its lane will normally travel to one side of that line, so the counts cannot verify the 10~m open-sky accuracy requirement (\reqref{N8}) \cite{gpsAccuracy}.
 
 \newpage
 \subsubsection{Variation between passes}
@@ -169,7 +169,7 @@ Status reports identified build \texttt{8522f3e} at night and \texttt{2b8eb17} w
 \subsection{Delivery after a network interruption}
 \label{sec:test-field}
 \label{sec:test-field-offline}
-On 8 December the Pi stored packets while offline (F8). When Wi-Fi returned, the server initially rejected uploads. The Pi retained the packets in SQLite and retried automatically after a server correction (F9).
+On 8 December the Pi stored packets while offline (\reqref{F8}). When Wi-Fi returned, the server initially rejected uploads. The Pi retained the packets in SQLite and retried automatically after a server correction (\reqref{F9}).
 
 \label{sec:test-field-login}
 A later redirect to a login page returned HTTP~200, causing the client to mark undelivered rows as sent. The revised client checks the response body (p.~\pageref{sec:edge-impl-upload}). In a simulation, a response without confirmation left the batch queued.
@@ -177,13 +177,13 @@ A later redirect to a login page returned HTTP~200, causing the client to mark u
 \label{sec:test-field-hotspot}
 On 11 December a switch to a hotspot left the container using an unreachable DNS server. We configured fixed name servers to prevent a recurrence. At 20:32:22 the server received 358 positions dating back to 20:03:04. We therefore used recording times to reconstruct the drive.
 
-The evening records show delayed delivery. Verifying N11 requires comparing packet counters on the Pi and server after 24 hours offline.
+The evening records show delayed delivery. Verifying \reqref{N11} requires comparing packet counters on the Pi and server after 24 hours offline.
 
 \newpage
 \subsection{Power drawn by the Raspberry Pi}
 \label{sec:test-power}
 \label{sec:edge-design-power}
-The 120~W budget (N7) applies to the complete device. To estimate the Pi's contribution, we queried its power management circuit with \texttt{vcgencmd pmic\_read\_adc} \cite{piHardware}. For each rail reporting both voltage and current, we multiplied the two readings and summed the resulting powers.
+The 120~W budget (\reqref{N7}) applies to the complete device. To estimate the Pi's contribution, we queried its power management circuit with \texttt{vcgencmd pmic\_read\_adc} \cite{piHardware}. For each rail reporting both voltage and current, we multiplied the two readings and summed the resulting powers.
 
 After six seconds of settling time per phase, the script waited 0.5~s between queries. We varied the delay after each reader poll and applied processor load with four busy loops. During GPS operation the receiver sent messages without a position fix. \autoref{tab:test-power} gives the measurements in test order.
 
@@ -211,18 +211,18 @@ After six seconds of settling time per phase, the script waited 0.5~s between qu
     \end{tabularx}
 \end{table}
 
-Mean rail power differed by at most 0.03~W across polling schedules. Each ran once and only the phase summaries were retained. The monitor excludes the 5~V loads supplying the USB reader and GPS board \cite{piHardware}. Any energy saved by polling less often could go unobserved. Checking the total against N7 requires measuring at the USB-C input.
+Mean rail power differed by at most 0.03~W across polling schedules. Each ran once and only the phase summaries were retained. The monitor excludes the 5~V loads supplying the USB reader and GPS board \cite{piHardware}. Any energy saved by polling less often could go unobserved. Checking the total against \reqref{N7} requires measuring at the USB-C input.
 
 \newpage
 \subsection{Assessment of the operating temperature range}
 \label{sec:test-temperature}
-N12 requires operation from $-30$ to $60\,^\circ$C. We assessed component ratings and the proposed installation. The prototype has not undergone a temperature test.
+\reqref{N12} requires operation from $-30$ to $60\,^\circ$C. We assessed component ratings and the proposed installation. The prototype has not undergone a temperature test.
 
 As discussed in Section~\ref{sec:edge-design}, the Pi's rated minimum of $0\,^\circ$C \cite{rpi5productbrief} leaves a $30\,^\circ$C gap at the cold end. The NEO-6M is rated for $-40$ to $85\,^\circ$C \cite{ubloxneo6datasheet}. We could not verify the R200 rating. Operation at $60\,^\circ$C also remains unverified because we lack both the reader rating and measurements of heat build-up inside the enclosure.
 
 On 7 February 2012 the Danish Meteorological Institute recorded $-20.2\,^\circ$C at Esbjerg Airport \cite{dmiEsbjergFrost}. This outdoor reading illustrates the conditions a parked vehicle may encounter. The temperature beside the Pi after an overnight stop is unknown. The cargo area may warm more slowly than the cab, and the USB-C port may supply power before either has warmed up.
 
-If the initial boot fails, warming the vehicle above $2\,^\circ$C gives no assurance that scanning resumes automatically. A field test should record the temperature beside the Pi from power-on to the first successful inventory after an overnight stop and document whether a restart was necessary. Even a successful start after warming would leave the full N12 range unmet.
+If the initial boot fails, warming the vehicle above $2\,^\circ$C gives no assurance that scanning resumes automatically. A field test should record the temperature beside the Pi from power-on to the first successful inventory after an overnight stop and document whether a restart was necessary. Even a successful start after warming would leave the full \reqref{N12} range unmet.
 \newpage
 \subsection{Verification of edge device requirements}
 \label{sec:test-edge-verification}
@@ -238,25 +238,25 @@ For shared requirements, \autoref{tab:edge-verification} assesses the device's c
         \toprule
         \reportheading
         \reporthead{Requirement} & \reporthead{Assessment} & \reporthead{Evidence and limits} \\
-        Capacity and coverage \newline F1, N6 & Unverified & One tag on a bench cannot establish capacity for 200 tools or coverage throughout a van (p.~\pageref{sec:test-rfid-range}). \\
+        Capacity and coverage \newline \reqref{F1}, \reqref{N6} & Unverified & One tag on a bench cannot establish capacity for 200 tools or coverage throughout a van (p.~\pageref{sec:test-rfid-range}). \\
         \tableband
-        Upload interval \newline F2 & Partial & The retry logic was tested. The interval between upload attempts was not measured (pp.~\pageref{sec:edge-impl-upload}, \pageref{sec:test-field}). \\
-        Motion sensing \newline F3 & Unmet & The device scans continuously and uses GPS for movement. It has no accelerometer (p.~\pageref{sec:edge-design-movement}). \\
+        Upload interval \newline \reqref{F2} & Partial & The retry logic was tested. The interval between upload attempts was not measured (pp.~\pageref{sec:edge-impl-upload}, \pageref{sec:test-field}). \\
+        Motion sensing \newline \reqref{F3} & Unmet & The device scans continuously and uses GPS for movement. It has no accelerometer (p.~\pageref{sec:edge-design-movement}). \\
         \tableband
-        GPS position \newline F4 & Verified & Builds \texttt{8522f3e} and \texttt{2b8eb17} both produced GPS positions (p.~\pageref{sec:test-gps-drift}). \\
-        Route display \newline F5 & Partial & Both drives predate stop averaging. The route comparison did not test the display (p.~\pageref{sec:test-gps-drift}). \\
+        GPS position \newline \reqref{F4} & Verified & Builds \texttt{8522f3e} and \texttt{2b8eb17} both produced GPS positions (p.~\pageref{sec:test-gps-drift}). \\
+        Route display \newline \reqref{F5} & Partial & Both drives predate stop averaging. The route comparison did not test the display (p.~\pageref{sec:test-gps-drift}). \\
         \tableband
-        Registration \newline F6, F12, N1 & Partial & Bench tests detected one tag. Simulations suppressed duplicates. Registration in a loaded van remains untested (pp.~\pageref{sec:test-rfid-range}, \pageref{sec:test-automated}). \\
-        Time and location \newline F7, F14 & Partial & Simulations checked timestamps and the last position. No field test tracked a tool left at a site (p.~\pageref{sec:test-automated}). \\
+        Registration \newline \reqref{F6}, \reqref{F12}, \reqref{N1} & Partial & Bench tests detected one tag. Simulations suppressed duplicates. Registration in a loaded van remains untested (pp.~\pageref{sec:test-rfid-range}, \pageref{sec:test-automated}). \\
+        Time and location \newline \reqref{F7}, \reqref{F14} & Partial & Simulations checked timestamps and the last position. No field test tracked a tool left at a site (p.~\pageref{sec:test-automated}). \\
         \tableband
-        Offline storage and delivery \newline F8, F9, N2 & Partial & We observed storage and automatic retry. We did not compare all inventory changes against the device log (p.~\pageref{sec:test-field}). \\
-        Restart recovery \newline F16 & Partial & The tracker handled a supplied inventory. Recovery after a power cut remains untested (p.~\pageref{sec:test-automated}). \\
+        Offline storage and delivery \newline \reqref{F8}, \reqref{F9}, \reqref{N2} & Partial & We observed storage and automatic retry. We did not compare all inventory changes against the device log (p.~\pageref{sec:test-field}). \\
+        Restart recovery \newline \reqref{F16} & Partial & The tracker handled a supplied inventory. Recovery after a power cut remains untested (p.~\pageref{sec:test-automated}). \\
         \tableband
-        Power \newline N7 & Unverified & The measured supply rails exclude peripheral loads. The 120~W limit applies to the whole device (p.~\pageref{sec:test-power}). \\
-        GPS accuracy \newline N8 & Unverified & The mapped road gives no independent measure of the vehicle's position to within 10~m (p.~\pageref{sec:test-gps-drift}). \\
+        Power \newline \reqref{N7} & Unverified & The measured supply rails exclude peripheral loads. The 120~W limit applies to the whole device (p.~\pageref{sec:test-power}). \\
+        GPS accuracy \newline \reqref{N8} & Unverified & The mapped road gives no independent measure of the vehicle's position to within 10~m (p.~\pageref{sec:test-gps-drift}). \\
         \tableband
-        Data retention \newline N11 & Unverified & No test covered 24 hours offline (p.~\pageref{sec:test-field}). \\
-        Temperature \newline N12 & Unmet & The Pi's rated minimum is $0\,^\circ$C. The requirement extends to $-30\,^\circ$C (p.~\pageref{sec:test-temperature}). \\
+        Data retention \newline \reqref{N11} & Unverified & No test covered 24 hours offline (p.~\pageref{sec:test-field}). \\
+        Temperature \newline \reqref{N12} & Unmet & The Pi's rated minimum is $0\,^\circ$C. The requirement extends to $-30\,^\circ$C (p.~\pageref{sec:test-temperature}). \\
         \bottomrule
     \end{tabularx}
 \end{table}

@@ -1,0 +1,47 @@
+\subsection{Backend design}
+\label{sec:backend-design}
+
+The backend serves as a central point for collecting and storing data from multiple edge devices, while making the collected data accessible through a common interface. In designing the backend, consideration was given to the choice of cloud infrastructure, the organization of the collected data, and the communication between the edge devices and the server.
+
+\subsubsection{Cloud infrastructure}
+
+Cloudflare Workers was chosen as the cloud computing platform due to existing experience within the project group \cite{projectWorkers}. Alternative platforms, such as Amazon Web Services (AWS), Microsoft Azure and Google Cloud Platform (GCP), were considered. However, based on previous experience, these platforms were expected to require more initial configuration to achieve a comparable starting point.
+
+As the purpose of the project was to develop a functional prototype rather than a production-ready system, prioritizing familiar technologies allowed more development time to be allocated to the functionality of the system itself. Cloudflare D1 was similarly chosen as the central database due to its integration with the selected computing platform \cite{projectD1}.
+
+\subsubsection{Centralized data management}
+\label{sec:backend-design-data}
+
+While each edge device maintains its own inventory, the backend combines the records received from multiple vehicles. This allows users to access information about assets across vehicles without communicating directly with the individual edge devices.
+
+A tag identifier links observations of a physical tag to a named tool. By maintaining this association centrally, the information associated with a tool can remain independent of the vehicle in which it was last registered.
+
+As a result of the offline-first architecture described in \autoref{sec:system-overview}, the time at which data is recorded by an edge device may differ considerably from the time at which it is received by the backend.
+
+For example, if a drill is left at a work site, the worker needs the position at which the tag was last detected (\reqref{F14}). The time at which the server receives the corresponding removal record may be much later. The device timestamp is therefore preserved separately from the time of receipt (\reqref{F7}).
+
+This allows the collected data to represent when observations were made rather than when the edge device was able to deliver them to the backend.
+
+\subsubsection{Communication between the vehicle and the server}
+\label{sec:backend-design-communication}
+
+To support the offline-first architecture, communication between the edge devices and the backend was designed around periodic, device-initiated uploads (\reqref{F2}), rather than persistent connections.
+
+This allows a vehicle to leave one network and resume delivery on another without maintaining a continuous connection to the backend (\reqref{F9}).
+
+Real-time communication, for example through WebSockets, was considered but ultimately excluded from the prototype. Maintaining persistent connections would introduce additional complexity to both the edge device and the cloud infrastructure, without being necessary for the primary functionality of the system.
+
+Instead, the backend receives data whenever an edge device is able to establish a connection. The web application retrieves the most recently received information from the backend and may therefore present an older inventory while a vehicle is offline.
+
+\subsubsection{Device authentication}
+\label{sec:backend-design-authentication}
+
+Two approaches were considered for securing communication between the edge devices and the backend: Cloudflare Tunnels and \acrfull{mtls}.
+
+Cloudflare Tunnels would allow secure remote access to the edge devices without exposing them directly to the internet. This could facilitate remote maintenance and configuration of individual devices. However, as the system only requires the devices to initiate uploads, this additional functionality was deemed unnecessary for the prototype. Furthermore, the approach would introduce a dependency on vendor-specific infrastructure.
+
+\acrshort{mtls} was instead chosen as it provides a standardized mechanism for authenticating both parties involved in a connection \cite{projectMutualTLS}. By assigning a unique client certificate to each edge device, the backend can authenticate the device and associate incoming requests with the corresponding device or vehicle.
+
+Furthermore, the use of \acrshort{mtls} reduces the dependency on a specific cloud provider and allows the authentication mechanism to be retained if the underlying infrastructure or a compatible communication protocol changes in the future.
+
+One consideration associated with certificate-based authentication is the management of the certificate lifecycle. A production system would need mechanisms for certificate renewal, rotation and revocation to limit the consequences of compromised credentials. For the purposes of the prototype, automated certificate management was considered outside the scope of the project, and each edge device was instead assigned an individual certificate.

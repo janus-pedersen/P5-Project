@@ -11,33 +11,50 @@ Functional requirements (F) describe what the system should do. Non-functional r
         \toprule
         \reportheading
         \reporthead{ID} & \reporthead{Function} & \reporthead{Required behaviour} & \reporthead{Priority} \\
-        F1 & Capacity & Track at least 200 assets simultaneously. & Must have \\
+
+        \requirement{F1}{Track at least 200 assets simultaneously}
+            & Capacity & \reqdesc{F1}. & Must have \\
         \tableband
-        F2 & Transmission & Send updates to the server at regular intervals. & Must have \\
-        F3 & Motion detection & Use an accelerometer to detect van movement and start a scan. & Should have \\
+        \requirement{F2}{Send updates to the server at regular intervals}
+            & Transmission & \reqdesc{F2}. & Must have \\
+        \requirement{F3}{Use an accelerometer to detect van movement and start a scan}
+            & Motion detection & \reqdesc{F3}. & Should have \\
         \tableband
-        F4 & Positioning & Determine the device position using GPS. & --- \\
-        F5 & Route tracking & Display the vehicle route using GPS positions. & Should have \\
+        \requirement{F4}{Determine the device position using GPS}
+            & Positioning & \reqdesc{F4}. & --- \\
+        \requirement{F5}{Display the vehicle route using GPS positions}
+            & Route tracking & \reqdesc{F5}. & Should have \\
         \tableband
-        F6 & Automatic scanning & Register assets without manual input. & Must have \\
-        F7 & Timestamps & Record the time of each asset registration. & Must have \\
+        \requirement{F6}{Register assets without manual input}
+            & Automatic scanning & \reqdesc{F6}. & Must have \\
+        \requirement{F7}{Record the time of each asset registration}
+            & Timestamps & \reqdesc{F7}. & Must have \\
         \tableband
-        F8 & Local storage & Store data on the device while the server is unreachable. & --- \\
-        F9 & Synchronisation & Upload stored data automatically when the connection returns. & --- \\
+        \requirement{F8}{Store data on the device while the server is unreachable}
+            & Local storage & \reqdesc{F8}. & --- \\
+        \requirement{F9}{Upload stored data automatically when the connection returns}
+            & Synchronisation & \reqdesc{F9}. & --- \\
         \tableband
-        F10 & Asset details & Let users link asset identifiers to names and descriptions in the web application. & --- \\
-        F11 & Device registration & Support registration of multiple devices and vehicles. & --- \\
+        \requirement{F10}{Let users link asset identifiers to names and descriptions in the web application}
+            & Asset details & \reqdesc{F10}. & --- \\
+        \requirement{F11}{Support registration of multiple devices and vehicles}
+            & Device registration & \reqdesc{F11}. & --- \\
         \tableband
-        F12 & Duplicate detection & Prevent duplicate registrations of the same asset within a scan. & --- \\
-        F13 & Asset search & Let users search and filter registered assets in the web application. & --- \\
+        \requirement{F12}{Prevent duplicate registrations of the same asset within a scan}
+            & Duplicate detection & \reqdesc{F12}. & --- \\
+        \requirement{F13}{Let users search and filter registered assets in the web application}
+            & Asset search & \reqdesc{F13}. & --- \\
         \tableband
-        F14 & Last known location & Show the last known location and registration time of each asset in the web application. & Should have \\
-        F15 & Movement history & Keep a history of asset movements between vehicles. & --- \\
+        \requirement{F14}{Show the last known location and registration time of each asset in the web application}
+            & Last known location & \reqdesc{F14}. & Should have \\
+        \requirement{F15}{Keep a history of asset movements between vehicles}
+            & Movement history & \reqdesc{F15}. & --- \\
         \tableband
-        F16 & Recovery & Resume operation automatically after a restart or power interruption. & --- \\
+        \requirement{F16}{Resume operation automatically after a restart or power interruption}
+            & Recovery & \reqdesc{F16}. & --- \\
         \bottomrule
     \end{tabularx}
-    \reportnote{F6 follows from the problem statement. F3 records the original accelerometer requirement. The prototype uses GPS and continuous scanning instead (page~\pageref{sec:edge-design-movement}).}
+    \reportnote{\reqref{F6} follows from the problem statement. \reqref{F3} records the original accelerometer requirement. The prototype uses GPS and continuous scanning instead (page~\pageref{sec:edge-design-movement}).}
 \end{table}
 
 \begin{table}[H]
@@ -48,27 +65,43 @@ Functional requirements (F) describe what the system should do. Non-functional r
         \toprule
         \reportheading
         \reporthead{ID} & \reporthead{Area} & \reporthead{Required performance or condition} & \reporthead{Priority} \\
-        N1 & Asset detection & Detect and register assets present in the van. & Must have \\
+
+        \requirement{N1}{Detect and register assets present in the van}
+            & Asset detection & \reqdesc{N1}. & Must have \\
         \tableband
-        N2 & Synchronisation & Synchronise changes in the asset inventory with the server. & (Must have) \\
-        N3 & User interface & Display available assets in a graphical interface in the web application. & (Must have) \\
+        \requirement{N2}{Synchronise changes in the asset inventory with the server}
+            & Synchronisation & \reqdesc{N2}. & (Must have) \\
+        \requirement{N3}{Display available assets in a graphical interface in the web application}
+            & User interface & \reqdesc{N3}. & (Must have) \\
         \tableband
-        N4 & Live updates & Show asset updates in real time in the web application. & (Should have) \\
-        N5 & Device location & Show the location of connected devices in the web application. & (Must have) \\
+        \requirement{N4}{Show asset updates in real time in the web application}
+            & Live updates & \reqdesc{N4}. & (Should have) \\
+        \requirement{N5}{Show the location of connected devices in the web application}
+            & Device location & \reqdesc{N5}. & (Must have) \\
         \tableband
-        N6 & Cargo coverage & Track assets throughout the van's cargo area. & --- \\
-        N7 & Power & Keep total device power below 120~W. & Must have \\
+        \requirement{N6}{Track assets throughout the van's cargo area}
+            & Cargo coverage & \reqdesc{N6}. & --- \\
+        \requirement{N7}{Keep total device power below 120~W}
+            & Power & \reqdesc{N7}. & Must have \\
         \tableband
-        N8 & GPS accuracy & Determine the device position to within 10~m under open sky. & --- \\
-        N9 & Compatibility & Support desktop and mobile access to the web application. & Should have \\
+        \requirement{N8}{Determine the device position to within 10~m under open sky}
+            & GPS accuracy & \reqdesc{N8}. & --- \\
+        \requirement{N9}{Support desktop and mobile access to the web application}
+            & Compatibility & \reqdesc{N9}. & Should have \\
         \tableband
-        N10 & Update latency & Under normal network conditions, display inventory changes within 10~s of scan completion in the web application. & Could have \\
-        N11 & Data retention & Preserve all collected asset data during network outages of up to 24~hours. & Must have \\
+        \requirement{N10}{Under normal network conditions, display inventory changes within 10~s of scan completion in the web application}
+            & Update latency & \reqdesc{N10}. & Could have \\
+        \requirement{N11}{Preserve all collected asset data during network outages of up to 24~hours}
+            & Data retention & \reqdesc{N11}. & Must have \\
         \tableband
-        N12 & Temperature & Keep the device operational from $-30$ to $60\,^\circ$C. & Should have \\
+        \requirement{N12}{Keep the device operational from $-30$ to $60\,^\circ$C}
+            & Temperature & \reqdesc{N12}. & Should have \\
         \bottomrule
     \end{tabularx}
-    \reportnote{Parentheses mark provisional priorities. N7 sets a power budget for the complete device. The available output of the van's USB-C port still needs to be verified.}
+    \reportnote{Parentheses mark provisional priorities. \reqref{N7} sets a power budget for the complete device. The available output of the van's USB-C port still needs to be verified.}
 \end{table}
+
+\paragraph{Note to the reader}
+Throughout this report, requirement references are accompanied by a superscript question mark (?). Hovering over this symbol displays the corresponding requirement description, while clicking the requirement identifier navigates to its definition in the requirements table. This functionality may depend on the PDF viewer used.
 
 % TODO: Define the weather resistance required for outdoor tool tags and confirm an ingress protection rating.
