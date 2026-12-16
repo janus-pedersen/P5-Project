@@ -1,0 +1,81 @@
+\clearpage
+\subsection{Settings of the edge device}
+\label{app:edge-settings}
+\autoref{tab:edge-settings} lists the settings behind the description in Section~\ref{sec:edge-impl}.
+
+\begin{table}[H]
+    \reporttable
+    \caption{Settings used by the software and sensors on the edge device.}
+    \label{tab:edge-settings}
+    \renewcommand{\arraystretch}{1.0}
+    \begin{tabularx}{\linewidth}{L{.14\linewidth}L{.29\linewidth}Y}
+        \toprule
+        \reportheading
+        \reporthead{Part} & \reporthead{Setting} & \reporthead{Value} \\
+        RFID reader & Output power and band & 26~dBm, 865--868~MHz \\
+        \tableband
+        RFID reader & Serial speed & 115\,200 baud \\
+        RFID reader & Time between scans & 200~ms \\
+        \tableband
+        RFID reader & Reply check & Frame structure only, without the checksum \\
+        GPS receiver & Serial port and speed & UART4 (\texttt{dtoverlay=uart4-pi5}), 9\,600 baud \\
+        \tableband
+        GPS receiver & Movement model & Car \\
+        GPS receiver & Lowest satellite elevation & $10^\circ$ above the horizon \\
+        \tableband
+        GPS receiver & Accepted positions & Three-dimensional, estimated error up to 50~m, \glsxtrshort{pdop} up to 10 \\
+        GPS receiver & Settings sent again & After ten seconds without an uncertainty estimate \\
+        \tableband
+        Both sensors & Connection attempts & Every five seconds \\
+        \texttt{sensors} & Delivery to \texttt{sync} & Every second, with a time limit of five seconds \\
+        \tableband
+        \texttt{sensors} & Readings kept in memory & Up to 100\,000 \\
+        Tracker & Registration & Second reply at least 10~s after the first \\
+        \tableband
+        Tracker & Candidate forgotten & 60~s without a reply \\
+        Tracker & Removal & 3~min without a reply and at least 100~m from the last one \\
+        \tableband
+        Tracker & Check after a restart & 2~min \\
+        Tracker & Snapshots & After 1~min, then every hour \\
+        \tableband
+        Route & New position while driving & At least 5~s and 20~m, or a turn of at least $20^\circ$ after 10~m \\
+        Route & Stop & Speed below 1~m/s, adjusted when the average moves at least 1~m \\
+        \tableband
+        Route & Departure & At least 40~m from the stop \\
+        Route & Distance between positions & Short-range approximation \cite{venessDistance} \\
+        \tableband
+        Uploader & Batch size and interval & Up to 100 packets every 10~s \\
+        Uploader & Time limit & 30~s, redirects rejected \\
+        \tableband
+        Status report & Interval & On change, at most once per minute, otherwise every 15~min \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Power on the supply rails of the Raspberry Pi}
+\label{app:power-rails}
+The power management circuit of the Raspberry Pi~5 measures the voltage and current on its internal supply rails \cite{piHardware}. We read it with \texttt{vcgencmd pmic\_read\_adc} and added up the power of every rail that reports both values. The script waited six seconds after each change of operating state and 0.5~s between readings. The GPS receiver sent messages without a position during the test. \autoref{tab:test-power} shows the results, which Section~\ref{sec:test-power} discusses.
+
+\begin{table}[H]
+    \reporttable
+    \caption{Power on the monitored Raspberry Pi supply rails. The range gives the lowest and highest samples in each phase.}
+    \label{tab:test-power}
+    \begin{tabularx}{\linewidth}{Yrrr}
+        \toprule
+        \reportheading
+        \reporthead{Operating state} & \reporthead{Samples} & \reporthead{Mean (W)} & \reporthead{Range (W)} \\
+        Idle at start & 115 & 1.49 & 1.34--1.93 \\
+        \tableband
+        GPS only & 115 & 1.48 & 1.33--1.73 \\
+        RFID, continuous & 115 & 1.66 & 1.41--2.04 \\
+        \tableband
+        RFID, 1~s delay & 115 & 1.69 & 1.40--2.58 \\
+        RFID, 10~s delay & 115 & 1.66 & 1.40--2.04 \\
+        \tableband
+        GPS and continuous RFID & 115 & 1.66 & 1.41--2.06 \\
+        Four cores under load & 58 & 4.22 & 4.01--4.54 \\
+        \tableband
+        Idle at end & 77 & 1.50 & 1.37--1.93 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
