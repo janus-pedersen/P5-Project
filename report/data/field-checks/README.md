@@ -22,6 +22,6 @@ Route recognition, poorer agreement in the city and the apparent alignment of so
 
 ## Equipment checks
 
-The driver reported that a tag on a water bottle could be read before handwashing and gave no response afterwards. This was a single observation. No standardised water or dust test was performed.
+The driver washed one tagged water bottle by hand to simulate rain exposure for N15. The reader detected the tag before washing. The tag remained attached afterwards, but the reader could no longer detect it. The cause of the failure is unknown. This was a single, non-standardised wet-exposure test. Dust exposure was not tested.
 
 For the upload check, we posted the same schema-valid empty batch (`{"packets":[]}`) to the configured HTTPS upload endpoint with curl, first without a client credential and then with the device credential. Server certificate verification remained enabled and redirects were not followed. The first request returned HTTP 302 to Cloudflare Access. The second returned HTTP 200 and `{"success":true}`. No application records were submitted. This comparison checks the handling of an absent certificate. It does not test revoked certificates or establish exclusive control of the private key.

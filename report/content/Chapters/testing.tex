@@ -284,7 +284,7 @@ The Danish Meteorological Institute recorded $-20.2\,^\circ$C at Esbjerg Airport
 If the initial boot fails, warming the vehicle above $2\,^\circ$C gives no assurance that scanning resumes automatically. A field test should record the temperature beside the Pi from power-on to the first successful inventory after an overnight stop and document whether a restart was necessary. Even a successful start after warming would leave the full \reqref{N12} range unmet.
 
 \subsubsection{Water exposure of a mounted tag}\label{sec:test-water}
-The reader detected the tag on a water bottle before handwashing. After washing, the tag no longer responded. This single failure gives us reason to avoid the tested tag for wet outdoor use. The test did not isolate the cause of failure or reproduce exposure to rain and dust on site (\reqref{N15}).
+To simulate exposure to rain, we washed a tagged water bottle by hand. The reader detected the tag before washing. Afterwards, the tag remained attached to the bottle, but the reader could no longer detect it. The tag therefore failed the readability criterion of \reqref{N15} under these conditions. We did not test dust exposure or establish the cause of the failure.
 
 For outdoor tools, we would select tags with a documented ingress protection (IP) rating appropriate to the expected dust and water exposure \cite{iec60529}. We would then check that the tags remain attached and readable on the intended tools after exposure.
 \newpage
@@ -324,7 +324,7 @@ For outdoor tools, we would select tags with a documented ingress protection (IP
         Data retention \newline \reqref{N11} & Verified & All 711 stored packets arrived. Six inventory records were over 24~hours old (p.~\pageref{sec:test-field}). \\
         \tableband
         Temperature \newline \reqref{N12} & Unmet & The Pi's rated minimum is $0\,^\circ$C. The requirement extends to $-30\,^\circ$C (p.~\pageref{sec:test-temperature}). \\
-        Outdoor tags \newline \reqref{N15} & Unverified & One tag failed after handwashing. Rain, dust and attachment remain untested (p.~\pageref{sec:test-water}). \\
+        Outdoor tags \newline \reqref{N15} & Unmet & The tag remained attached but was unreadable after handwashing to simulate rain. Dust exposure was untested (p.~\pageref{sec:test-water}). \\
         \tableband
         Secure uploads \newline \reqref{N16} & Partial & Only the request with a certificate succeeded. The key was in version control (p.~\pageref{sec:test-auth}). \\
         \bottomrule

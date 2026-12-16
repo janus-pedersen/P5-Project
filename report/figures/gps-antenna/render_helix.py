@@ -29,10 +29,6 @@ cam.location = target.location + Vector((1, -0.29, 0.42)).normalized() * 200
 cam.data.ortho_scale = 26
 model['render'](str(here / 'assembly.png'), False)
 
-cam.location = target.location + Vector((0, -0.0001, 200))
-cam.data.ortho_scale = 18
-model['render'](str(here / 'plan.png'), False)
-
 # Start and finish on the right silhouette of the dimensioned view.
 wire = scene.objects['gps_helix_wire']
 wire.matrix_world = (Matrix.Translation(centre) @ Matrix.Rotation(-model['HELIX_PHASE'], 4, 'Z')
