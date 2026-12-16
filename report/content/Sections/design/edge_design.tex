@@ -89,50 +89,33 @@ We chose the Raspberry Pi~5 because we already had one available and had previou
 
 The Pi's rated range of $0$ to $70\,^\circ$C \cite{rpi5productbrief} falls short of the $-30\,^\circ$C minimum in \reqref{N12}. We accepted this limitation for the prototype, assuming that heating and insulation in the vehicle would raise the temperature near the board above $2\,^\circ$C early in a journey. This assumption leaves cold starts unresolved (Section~\ref{sec:test-temperature}).
 
-\subsubsection{Geometry of the GPS antenna}
+\subsubsection{GPS antenna}
 \label{sec:edge-design-antenna}
 
-We designed a replacement for the intermittent patch antenna to obtain reliable GPS fixes (\reqref{F4}). The first helix, marked 1550L, was left-handed and designed for 1550~MHz. GPS L1 uses \glsxtrfull{rhcp} at 1575.42~MHz \cite[Secs.~3.3.1.1 and 3.3.1.9]{isgps200n}. We therefore reversed the winding and used the L1 frequency for the second frame. In axial mode, a right-handed helix favours this polarisation along its axis \cite{kraus2002antennas}.
+We built a helical antenna to replace the GPS receiver's intermittent patch antenna (\reqref{F4}). Our first helix (1550L) had a left-handed winding for 1550~MHz. For the second (\autoref{fig:helix-dimensions}), we reversed the winding and adjusted its dimensions to match the \glsxtrfull{rhcp} and frequency of GPS L1 (1575.42~MHz) \cite[Secs.~3.3.1.1 and 3.3.1.9]{isgps200n}.
 
-\newpage
-At the L1 frequency, the free-space wavelength is $\lambda=c/f\approx190.3$~mm. The revised scaffold in \autoref{fig:helix-dimensions} uses a winding diameter of $D=73.9$~mm and a rise of $S=0.23\lambda\approx43.8$~mm per turn. The diameter sets the circumference at approximately $1.22\lambda$. These are the dimensions used to construct the prototype. We did not optimise them experimentally.
-
+\setlength{\intextsep}{8pt}
 \begin{figure}[H]
     \centering
-    \includegraphics[width=.96\linewidth]{report/figures/gps-antenna/helix-dimensions.png}
-    \caption[Geometry of the GPS L1 helix]{The three supports locate the wire at intervals of $120^\circ$. Diameter and spacing refer to the wire centerline. The frame is based on the parametric scaffold in \cite{helixscaffold}.}
+    \includegraphics[width=.60\linewidth]{report/figures/gps-antenna/helix-dimensions.png}
+    \caption[GPS L1 antenna and winding]{The printed frame, adapted from \cite{helixscaffold}, holds four turns of copper wire above an aluminium reflector.}
     \label{fig:helix-dimensions}
 \end{figure}
 
-Each successive support must hold the wire $S/3\approx14.6$~mm higher than the preceding one. Four turns give an axial height of approximately 175~mm. Unrolling a turn gives a right triangle with base $C=\pi D$ and height $S$. The pitch angle is therefore $\arctan(S/C)\approx10.7^\circ$, and the winding requires
-\[
-  L=4\sqrt{C^2+S^2}\approx945~\mathrm{mm}
-\]
-of copper wire, excluding the feed.
+\noindent
+\begin{minipage}[c]{.46\linewidth}
+GPS positioning benefits from satellites spread across the sky \cite[Sec.~2.3]{ubloxgnssantennas}. An upright helix in axial mode favours signals from overhead \cite{kraus2002antennas}.
 
-\newpage
-\subsubsection{Directional response of the helix}
-
-To assess whether the helix could limit the spread of satellites available for positioning (\reqref{N8}), we estimated its response using the axial-mode approximation of Kraus \cite[Sec.~7-7, Eqs.~3--4]{kraus1988helix}. GPS positioning benefits from satellites spread across the sky \cite[Sec.~2.3]{ubloxgnssantennas}.
-
-For $n$ turns and an angle $\theta$ measured from the axis, the normalised electric field is
-\[
-  E(\theta)=\cos\theta\,\sin\!\left(\frac{\pi}{2n}\right)
-              \frac{\sin(nu)}{\sin u},\qquad
-  u=\pi\left[\frac{S}{\lambda}(1-\cos\theta)+\frac{1}{2n}\right].
-\]
-The curve in \autoref{fig:helix-pattern} gives the gain relative to the axis as $20\log_{10}|E(\theta)|$ in dB for $n=4$ and $S/\lambda=0.23$.
-
-\begin{figure}[H]
+\medskip
+For four turns spaced 43.8~mm apart at GPS L1, the model of Kraus \cite[Sec.~7-7]{kraus1988helix} predicts half power at $27.34^\circ$ on either side of vertical (\autoref{fig:helix-pattern}). Section~\ref{sec:test-gps-antenna} compares this prediction with the signals we received.
+\end{minipage}\hfill
+\begin{minipage}[c]{.51\linewidth}
     \centering
-    \includegraphics[width=.61\linewidth,trim=0bp 0bp 228bp 0bp,clip]{report/figures/gps-antenna/helix-pattern.pdf}
-    \caption[Calculated relative gain of the upright helix]{Vertical section through the modelled beam. The dashed lines mark half power. The plot clips values below $-30$~dB.}
+    \includegraphics[width=\linewidth,trim=0bp 0bp 228bp 0bp,clip]{report/figures/gps-antenna/helix-pattern.pdf}
+    \captionsetup{width=\linewidth}
+    \captionof{figure}[Modelled relative gain of the upright helix]{The dashed lines mark half power ($-3$~dB). The angle between them gives the predicted beamwidth of about $55^\circ$.}
     \label{fig:helix-pattern}
-\end{figure}
-
-The model predicts half power at $27.3^\circ$ from the axis. For an upright antenna this places satellites below about $63^\circ$ elevation outside the half-power beam. At $45^\circ$ elevation the predicted gain is already about 10~dB below its value directly overhead.
-
-The calculated pitch of $10.7^\circ$ falls below the usual $12$--$14^\circ$ range \cite{kraus2002antennas}. The model assumes axial-mode operation and omits the vehicle and reflector geometry. We did not measure the prototype's radiation pattern. Section~\ref{sec:test-gps-antenna} examines the signals received from individual satellites.
+\end{minipage}
 
 \endgroup
 \clearpage

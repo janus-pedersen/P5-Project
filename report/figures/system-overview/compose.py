@@ -12,7 +12,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib import patheffects
-from matplotlib.patches import Arc, Circle
+from matplotlib.patches import Circle
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
@@ -22,12 +22,12 @@ GPS, RFID = '#964418', '#095f88'
 W = 1120
 
 
-def canvas(height, image, box):
-    fig = plt.figure(figsize=(W / 100, height / 100), dpi=250)
+def canvas(height, image, box, width=W):
+    fig = plt.figure(figsize=(width / 100, height / 100), dpi=250)
     ax = fig.add_axes((0, 0, 1, 1))
     ax.axis('off')
     ax.imshow(Image.open(image), extent=box, interpolation='lanczos')
-    ax.set(xlim=(0, W), ylim=(height, 0))
+    ax.set(xlim=(0, width), ylim=(height, 0))
     return ax
 
 
@@ -115,17 +115,10 @@ def wiring():
 def dimensions():
     folder = HERE.parent / 'gps-antenna'
     geom = json.loads((folder / 'winding.json').read_text())
-    ax = canvas(630, folder / 'assembly.png', (-72, 460, 597, 27))
-    cx, cy = 808, 306
+    ax = canvas(630, folder / 'assembly.png', (-72, 460, 597, 27), width=830)
+    cx, cy = 550, 306
     ax.imshow(Image.open(folder / 'winding.png'), extent=(cx-252, cx+252, cy+270, cy-270),
               interpolation='lanczos')
-    ax.imshow(Image.open(folder / 'plan.png'), extent=(337, 673, 467, 107),
-              interpolation='lanczos')
-    # In plan the legs are at 60, 180 and 300 degrees. y increases downwards.
-    ax.add_patch(Arc((505, 287), 94, 94, theta1=184, theta2=296, color=LINE, lw=1.5))
-    angle = ax.text(452, 196, '120°', color=INK, fontsize=17, weight='bold',
-                    ha='center', va='center', zorder=5)
-    angle.set_path_effects([patheffects.withStroke(linewidth=3, foreground='white')])
     scale = 540 / geom['height']
     radius, pitch = geom['diameter'] * scale / 2, geom['pitch'] * scale
     top = cy - geom['turns'] * pitch / 2
@@ -138,14 +131,13 @@ def dimensions():
     for x, y in [(left, top+pitch/2), (right, top)]:
         ax.plot([x, x], [53, y-8], lw=1, color=LINE)
     dimension((left, 63), (right, 63))
-    text(ax, cx, 26, f"D = {geom['diameter'] * 10:.1f} mm", 25, GPS)
+    text(ax, cx, 26, f"Diameter {geom['diameter'] * 10:.1f} mm", 29, GPS)
     for y in [top + pitch, top + 2*pitch]:
-        ax.plot([right+8, 935], [y, y], lw=1, color=LINE)
-    dimension((925, top+pitch), (925, top+2*pitch))
-    text(ax, 940, top+pitch*1.5, f"S = {geom['pitch'] * 10:.1f} mm", 23, GPS, align='left')
-    text(ax, 194, 600, 'Assembled antenna', 24)
-    text(ax, 505, 600, 'Top view', 24)
-    text(ax, cx, 600, 'Copper winding', 24)
+        ax.plot([right+8, right+36], [y, y], lw=1, color=LINE)
+    dimension((right+26, top+pitch), (right+26, top+2*pitch))
+    text(ax, right+44, top+pitch*1.5, f"Spacing\n{geom['pitch'] * 10:.1f} mm", 29, GPS, align='left')
+    text(ax, 194, 600, 'Assembled antenna', 29)
+    text(ax, cx, 600, 'Copper winding', 29)
     save(ax, folder / 'helix-dimensions.png')
 
 
