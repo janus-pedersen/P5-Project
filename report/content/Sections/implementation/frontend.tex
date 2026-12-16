@@ -1,4 +1,64 @@
 \subsection{Web demonstrator}\label{sec:impl-frontend}
-The web application supports inspection of the data collected by the prototype. Its map displays vehicle positions and routes. A separate view shows individual \glsxtrshort{gps} fixes, allowing deviations from the road to be examined before route matching obscures them. The tool list associates a tag identifier with a name, vehicle and last recorded location.
+\begingroup
+\captionsetup{width=.95\linewidth}
+\setlength{\intextsep}{7pt}
+\setlength{\fboxsep}{0pt}
+\setlength{\fboxrule}{.35pt}
+\newcommand{\webview}[2]{\fcolorbox{accent!22}{white}{\includegraphics[width=#1\linewidth]{report/figures/web/#2.png}}}
 
-The display reflects the latest successful upload. An offline van can therefore continue recording events while the displayed inventory remains unchanged. The application is outside the scope of the edge-device evaluation. Its presence does not establish compliance with the user-interface or latency requirements.
+Suppose the worker in Section~\ref{sec:system-overview} cannot find the drill after leaving a job site. Using simulated data, we follow a colleague's search for the drill in the web application.
+
+\begin{figure}[H]
+    \centering
+    \webview{.99}{fleet}
+    \caption[Fleet overview and device status]{Van~01 is missing one tool. Van~02 is offline, while Van~03 is online but has no GPS fix.}
+    \label{fig:web-fleet}
+\end{figure}
+
+The fleet overview (\autoref{fig:web-fleet}) reflects each van's last upload. Van~02 can record changes offline, but its inventory on screen remains unchanged until it reconnects. Van~03 can still report which tags are present even without a new position.
+
+\begin{figure}[H]
+    \centering
+    \webview{.36}{inventory}\hspace{.025\linewidth}\webview{.36}{missing}
+    \caption[Van inventory and location of the missing drill]{The inventory of Van~01 identifies the missing drill (left). The map shows its last recorded location (right). Map data \textcopyright{} OpenStreetMap contributors \cite{osmRoads}, via OpenFreeMap.}
+    \label{fig:web-drill}
+\end{figure}
+
+\clearpage
+\subsubsection{Tracing the drill}
+The marker in \autoref{fig:web-drill} shows the van's position when the tag last replied. The time beside it, 13:40, refers to a later event. At that point the tag had been silent for at least three minutes and the tracker declared the drill missing (Section~\ref{sec:edge-impl-tracker}).
+
+\begin{figure}[H]
+    \centering
+    \webview{.88}{trips}
+    \caption[Trip history for Van 01]{The trip history links the missing drill to the journey from Dalgasgade to Teglvænget.}
+    \label{fig:web-trips}
+\end{figure}
+
+By replaying the trip in \autoref{fig:web-trips}, the colleague can see that the van had left the waterfront by 13:41 (\autoref{fig:web-replay}). The marker gives the worker a place to start looking, but the drill could have moved since its last detection.
+
+\begin{figure}[H]
+    \centering
+    \webview{.92}{route}
+    \caption[Replaying the trip after the drill went missing]{The darker line shows the route up to 13:41. The red marker remains at the position saved with the removal. Map data \textcopyright{} OpenStreetMap contributors \cite{osmRoads}, via OpenFreeMap.}
+    \label{fig:web-replay}
+\end{figure}
+
+\clearpage
+\subsubsection{Interpreting the recorded positions}
+The application uses Valhalla to match GPS readings to roads in OpenStreetMap \cite{valhallaMatch,osmRoads}. Overlaying the original readings reveals how far each point has moved (\autoref{fig:web-raw}).
+
+\begin{figure}[H]
+    \centering
+    \webview{.90}{raw}\par
+    \smallskip
+    \webview{.74}{gps-detail}
+    \caption[Recorded GPS positions and the road-matched route]{Each dot is coloured by its distance from the matched position (top). The shaded circle shows the uncertainty of the selected reading (bottom). Map data \textcopyright{} OpenStreetMap contributors \cite{osmRoads}, via OpenFreeMap.}
+    \label{fig:web-raw}
+\end{figure}
+
+The selected reading lies 8~m from the matched route. The radius of 15~m represents the estimated uncertainty of that reading. Neither value tells us how far the reading was from the van's true position (Section~\ref{sec:test-gps-drift}).
+
+We used generative AI to write all of the frontend code. The application helped us inspect records during testing, while frontend development, usability testing and measurements of update latency remained outside the project scope (\reqref{N3}, \reqref{N10}).
+\endgroup
+\clearpage

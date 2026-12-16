@@ -6,13 +6,39 @@
 \clubpenalty=10000
 \captionsetup{width=0.93\linewidth}
 
-This section describes how the design from Section~\ref{sec:edge-design} was built. It follows the data through the device, beginning with the two sensors. It then explains how the software turns their readings into an inventory and a route, and how the results are stored and delivered to the server. The exact settings are listed in Appendix~\ref{app:edge-settings}, so that the text can concentrate on how the parts work together.
+The Raspberry Pi~5 (the Pi) combines tag readings with GPS positions to keep track of the tools in the van. It stores the inventory and route locally so that it can continue recording while offline. Appendix~\ref{app:edge-settings} lists the settings used in the prototype.
 
 \subsubsection{Connecting the reader and the receiver}
 \label{sec:edge-impl-sensors}
-The device consists of a Raspberry Pi~5 (the Pi), an R200 RFID reader and a GY-NEO6MV2 GPS board with a NEO-6M receiver. The Pi is powered from the vehicle's USB-C port and in turn powers both sensors. The RFID reader has its own antenna and connects to the Pi with a USB cable, whereas the GPS board is connected by four wires to the row of pins on the Pi.
+The two antennas in \autoref{fig:edge-prototype} serve different purposes. The square antenna receives tag replies for the R200 RFID reader, which connects to the Pi by USB. The helical antenna supplies the satellite signal to the NEO-6M GPS receiver on the GY-NEO6MV2 board.
 
-\autoref{fig:edge-impl-wiring} shows these four wires. The left photograph shows where they attach to the Pi, the right one shows the other ends at the GPS board, and the table lists each connection. The red and black wires supply power, while the yellow and white wires carry data. Two data wires are needed because the communication goes both ways: the yellow wire brings positions to the Pi, and the white wire lets the Pi send settings back to the receiver. Both are connected to UART4, one of the Pi's serial ports, which must first be enabled in the Pi's boot settings \cite{rpioverlays}.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        part/.style={fill=white, text=accent, rounded corners=1.5pt, inner sep=2.5pt,
+                     font=\sffamily\bfseries\fontsize{7.5}{8}\selectfont},
+        lead/.style={draw=white, line width=.75pt, preaction={draw=accent,line width=1.35pt}}]
+        \node[anchor=south west,inner sep=0] (bench) at (0,0)
+            {\includegraphics[height=.47\linewidth]{report/figures/edge-device/prototype.jpg}};
+        \node[anchor=south west,inner sep=0] (boot) at ([xshift=.014\linewidth]bench.south east)
+            {\includegraphics[height=.47\linewidth]{report/figures/edge-device/car-installation.jpg}};
+        \begin{scope}[x={(bench.south east)},y={(bench.north west)}]
+            \draw[lead] (.245,.555) -- (.18,.72) node[part]{RFID antenna};
+            \draw[lead] (.351,.242) -- (.17,.165) node[part]{R200 reader};
+            \draw[lead] (.542,.315) -- (.452,.49) node[part]{Raspberry Pi 5};
+            \draw[lead] (.59,.795) -- (.395,.88) node[part]{GPS antenna};
+            \draw[lead] (.933,.185) -- (.835,.32) node[part]{GPS board};
+        \end{scope}
+        \draw[lead] ([xshift=.161\linewidth,yshift=.37\linewidth]boot.south west)
+            -- ([xshift=.123\linewidth,yshift=.435\linewidth]boot.south west) node[part]{USB adapter};
+    \end{tikzpicture}
+    \caption[Assembled edge device and installation in the car]{The prototype on the bench (left) and in the boot of the car (right). The square RFID antenna sits above the reader on the side of the boot, with the GPS antenna and the Pi below.}
+    \label{fig:edge-prototype}
+\end{figure}
+
+The Pi powers both boards. In the car, it drew power from a USB adapter in the accessory socket. The intended installation would use the van's USB-C port directly (\reqref{N17}).
+
+Four wires connect the GPS board to the Pi (\autoref{fig:edge-impl-wiring}). The red and black wires supply power. The yellow wire carries positions to the Pi and the white wire carries commands back to the receiver. Both data wires use UART4, a serial port enabled in the Pi's boot settings \cite{rpioverlays}.
 
 \begin{figure}[H]
     \centering
@@ -57,7 +83,7 @@ The second helix from Section~\ref{sec:edge-design-antenna} was built by hand. W
 
 \subsubsection{Communication between the two containers}
 \label{sec:edge-impl-transfer}
-With the sensors connected, the software can begin to use them. As described in Section~\ref{sec:software-overview}, this work is divided between \texttt{sensors}, which reads the two sensors, and \texttt{sync}, which maintains the inventory and communicates with the server. Each runs in its own Docker container, so the readings must be passed from one to the other. Once per second, \texttt{sensors} sends its new readings to \texttt{sync} over an internal network that Docker provides between the containers \cite{dockerNetwork}.
+As described in Section~\ref{sec:software-overview}, \texttt{sensors} collects the readings and \texttt{sync} maintains the inventory and communicates with the server. Each application runs in its own Docker container. Once a second, \texttt{sensors} sends new readings to \texttt{sync} over Docker's internal network \cite{dockerNetwork}.
 
 Each message also describes the state of the sensors, and it is sent even when there are no new readings. This allows \texttt{sync} to tell the difference between a quiet period, in which there is simply nothing to report, and a fault that has stopped \texttt{sensors} altogether.
 
@@ -65,7 +91,7 @@ Each message also describes the state of the sensors, and it is sent even when t
 \label{sec:edge-impl-serial}
 Both sensors deliver their data as a stream of bytes, which must be translated before the rest of the software can use it. This is done by two small modules in \texttt{sensors}, one for each sensor, which we call \textit{serial readers}. A serial reader opens the connection to its sensor \cite{nodeserialport}, translates the bytes into readings and passes them on. If the connection is lost, it tries to open it again every five seconds.
 
-The serial reader for the RFID reader asks for nearby tags five times per second. Each tag that replies gives its \glsxtrfull{epc}, a number that identifies the tag, and the reader adds the \glsxtrfull{rssi}, which tells how strong the reply was. All replies are passed on, even when the same tag replies again and again, because it is the task of \texttt{sync} to decide what they mean.
+Five times per second, the software asks the RFID reader to scan for nearby tags. Each tag that replies gives its \glsxtrfull{epc}, a number that identifies the tag, and the reader adds the \glsxtrfull{rssi}, which tells how strong the reply was. The module forwards repeated replies from the same tag so that \texttt{sync} can determine how long the tool has been within range.
 
 The GPS receiver does not need to be asked. Once per second it sends its position as lines of text in a standard format called \glsxtrshort{nmea}. The most important of these lines, RMC, contains the date and time together with the position, speed and direction of travel. The protocol specification gives this example \cite[Sec.~20.10]{ublox6protocol}:
 
@@ -77,17 +103,17 @@ The Pi also adjusts the receiver for use in a vehicle \cite[Sec.~2.4]{ublox6prot
 
 Alongside each position, the receiver estimates how uncertain it is. The estimate consists of two standard deviations in metres, one for the latitude ($\sigma_{\rm lat}$) and one for the longitude ($\sigma_{\rm lon}$) \cite[Sec.~20.8]{ublox6protocol}. A single number is easier to show and compare, so the serial reader combines the two in the same way as the sides of a right-angled triangle, $\sqrt{\sigma_{\rm lat}^2+\sigma_{\rm lon}^2}$. The result describes the uncertainty in the horizontal plane. The web application draws it as a circle around the vehicle, and Section~\ref{sec:test-gps-drift} uses it to compare the recorded drives. It is not used to reject positions.
 
-\subsubsection{Dating a reading before the clock is set}
+\subsubsection{Timestamping readings after a power loss}
 \label{sec:edge-impl-time}
-Every registration needs a correct time (\reqref{F7}). The Pi cannot provide this on its own, because it has no clock battery and its clock can be wrong after a power loss \cite{piHardware}. We chose to take the time from the GPS receiver instead, which gives correct dates without extra hardware or a network connection.
+After a power loss, the Pi's clock may be incorrect because the prototype has no clock battery \cite{piHardware}. To record the time of each registration (\reqref{F7}) without relying on an internet connection, we use the time supplied by the GPS receiver.
 
-This choice has one drawback, which is that tags may reply before the receiver knows the time. Such replies are held back and dated afterwards by counting backwards from the first GPS time \cite{nodeClock}. If a tag replied six seconds before the receiver reported 08:00:00, for example, the reply is given the time 07:59:54. Once the time is known, the inventory can be updated even if the receiver has not yet found its position.
+Tags may reply before the first GPS time is available. The software stores these replies in memory and uses the elapsed time since each reply to calculate its timestamp \cite{nodeClock}. For example, if the first GPS time is 08:00:00, a reply received six seconds earlier is assigned the time 07:59:54. The tracker can then update the inventory even if the receiver has yet to determine its position.
 
-Readings are also held back if \texttt{sync} does not answer, and they are sent again until it does. They are only kept in memory, however, so any readings still waiting are lost if \texttt{sensors} restarts.
+If \texttt{sync} fails to acknowledge a batch, \texttt{sensors} retries delivery. It retains up to 100\,000 readings in memory, so a restart of \texttt{sensors} discards any readings still waiting.
 
 \subsubsection{Updating the tool inventory}
 \label{sec:edge-impl-tracker}
-The dated readings now reach the tracker, the part of \texttt{sync} that decides which tools are on board. \autoref{fig:edge-inventory} shows its rules. A single reply may come from a tool that is only carried past the open door, so the tracker first treats a new tag as a candidate. The tool is registered only if the tag replies again at least ten seconds after the first reply (\reqref{N13}). If the tag falls silent for a minute before that, it is forgotten. Once a tool has been registered, further replies show that it is still there but do not register it again (\reqref{F12}).
+The tracker in \texttt{sync} uses the time between replies to decide which tools are on board (\autoref{fig:edge-inventory}). The first reply makes a tag a candidate. A further reply at least ten seconds later confirms the registration (\reqref{N13}). If the candidate goes a minute without a reply, the tracker discards it. Once a tool is registered, further replies update its entry without creating duplicates (\reqref{F12}).
 
 \begin{figure}[H]
     \centering
@@ -96,9 +122,9 @@ The dated readings now reach the tracker, the part of \texttt{sync} that decides
     \label{fig:edge-inventory}
 \end{figure}
 
-Removing a tool takes longer than adding one, because a silent tag is often still in the van. Two conditions must be met. The tag must have been silent for three minutes, which leaves room for gaps in the replies (\reqref{N14}), and the van must have moved at least 100~m from where the tag last replied (\reqref{F17}). The second condition prevents a tool from disappearing merely because its tag is hard to read while the van is parked. It can only be checked when the position is known. If the van had no position when the tag last replied, the tracker relies on the silence alone.
+During normal operation, the tracker removes a tool once its tag has been silent for three minutes (\reqref{N14}) and the van has moved at least 100~m from the position associated with the last reply (\reqref{F17}). The distance check prevents a temporary loss of reception from triggering a removal while the van is parked. If no position was available at the last reply, the tracker relies on the three-minute interval alone.
 
-When a tool is removed, the device saves the time of the decision together with the position of the van at the last reply, which is the best starting point for a search (\reqref{F14}). The time of the last reply is not saved, however, so the prototype does not meet \reqref{F18}.
+The removal record contains the time of the decision and the position associated with the last reply (\reqref{F14}). If that position is missing, the tracker uses the latest position available when it decides to remove the tool. Neither case preserves the time of the last reply, so \reqref{F18} remains unmet.
 
 \subsubsection{Selecting positions for the route}
 \label{sec:edge-impl-route}
@@ -110,23 +136,27 @@ These rules only affect the route that is shown on the map. The check for tools 
 
 \subsubsection{Storing the inventory and recovering after a restart}
 \label{sec:edge-impl-compose}
-The vehicle may switch off the power at any time, so the inventory must be able to survive a restart (\reqref{F16}). For this reason \texttt{sync} saves every change in a SQLite database on the Pi \cite{drizzleSqlite}, after checking that the record has the expected format \cite{zodParse}. Each record is given a running number that shows the order of the changes \cite{sqliteCounter}. In addition, \texttt{sync} saves a complete copy of the inventory, called a snapshot, after the first minute and then once per hour. Saving a change requires a position, so a change that happens before the first position is known is not saved until the next snapshot.
+To recover the inventory after a power loss (\reqref{F16}), \texttt{sync} stores inventory changes in a local SQLite database \cite{drizzleSqlite}. It checks the format of each record \cite{zodParse} and assigns it a running number to preserve the order of events \cite{sqliteCounter}. After the first minute and then once an hour, it also saves a snapshot of all registered tags.
 
-When the power returns, Docker starts both containers again with the database intact \cite{dockerServices,dockerVolumes}. The \texttt{sync} service then rebuilds the inventory by loading the latest snapshot and repeating the changes that were saved after it. One detail is lost in the process, as all restored tools are given the last saved position of the van instead of their own.
+An inventory change can only be saved as an event if a position is available. Before the first position is known, the tracker updates the inventory in memory but skips the event. A later snapshot shows which tags are present at that point. It cannot recover the original registration time (\reqref{F7}), and a tool added and removed between snapshots may leave no record.
 
-The rebuilt inventory shows what was in the van before the power was lost, but a tool may have been taken out in the meantime. To find out, the tracker listens for each restored tool during the first two minutes. Tools that reply are kept, and tools that remain silent are removed even if the van is still parked, so that the driver can discover a missing tool before leaving. The weakness of this check is that the tracker does not know why a tool is silent. If the RFID reader is disconnected while the GPS receiver still works, every restored tool is removed although it may still be on board.
+When power returns, Docker normally restarts both containers with the database intact \cite{dockerServices,dockerVolumes}. The \texttt{sync} application loads the latest snapshot and applies all subsequent events in order. Since the snapshot contains no individual tool positions, the tracker assigns the van's last saved position to every restored tool.
+
+Tools may have been unloaded while the Pi was off. During the first two minutes of readings after a restart, the tracker keeps restored tools whose tags reply and then removes the rest, even if the van is parked. This check can mistake a reader fault for an empty van. If the RFID reader is disconnected but GPS readings continue, the tracker removes every restored tool.
 
 \subsubsection{Delivering stored packets}
 \label{sec:edge-impl-upload}
-Each inventory change, snapshot and route position is stored as a packet that must eventually reach the server. While the van is offline, the packets simply wait in the database. The uploader, introduced in Section~\ref{sec:system-delivery}, empties this queue when the server can be reached (\reqref{F2}). Every ten seconds it sends up to 100 of the oldest packets in a single request. After a long time offline the queue can be large, so when a full batch has been delivered, the uploader sends the next one immediately instead of waiting. Each request is encrypted and carries the device's own certificate, which allows the server to recognise the device (\reqref{N16}).
+While the van is offline, inventory events, snapshots and route positions wait in the local database. The uploader checks for unsent packets and sends up to 100 at a time, starting with the oldest (\reqref{F2}). After a successful full batch, it checks again immediately so that it can clear a backlog quickly. Otherwise, it waits ten seconds before checking again. Each request is encrypted and includes the device's certificate, which allows the server to identify the device (\reqref{N16}).
 
-A packet is marked as sent only when the server confirms that it has been stored. If this confirmation is lost on the way back, the uploader sends the packet again, and the server may then hold it twice. The duplicate can be recognised because each packet carries both the identity of the device and its running number. Delivered packets also remain on the Pi, since they are needed to rebuild the inventory after a restart. As a consequence, the database grows over time.
+The uploader marks packets as sent once the server confirms storage. If the confirmation is lost, a retry may create a duplicate on the server. The device identifier and packet number together identify such duplicates. The Pi retains delivered packets to rebuild the inventory after a restart, so its database grows over time.
 
 \subsubsection{Monitoring and updating the device}
 \label{sec:edge-impl-status}
 \label{sec:edge-impl-cicd}
-Once the device is installed in a van, it is no longer easy to inspect. For this reason it reports its own condition to the server together with the other data (\reqref{F19}). For the GPS receiver, the report distinguishes between three situations: the receiver has a recent position, it is working but cannot find its position, or it has been silent for ten seconds. For the RFID reader, the device can only report whether the connection is open, which does not prove that tags can be read. If \texttt{sync} hears nothing from \texttt{sensors} for 30~seconds, it reports that the sensor software is unavailable. The report also includes the number of packets waiting to be sent, the time since the last restart and the software version. It is sent when something changes, though at most once per minute, and otherwise every 15 minutes.
+To help diagnose faults remotely, the Pi reports the state of both sensors (\reqref{F19}). It distinguishes a recent GPS position from a receiver that is still responding without a position or has been silent for ten seconds. For RFID, an open connection alone cannot confirm that the reader can detect tags. If \texttt{sync} receives no message from \texttt{sensors} for 30~seconds, it reports the application as unavailable.
 
-The software can also be updated without visiting the van. When a change is added to the main version of the code on GitHub, the code is tested and built into new container images, which are then published \cite{ghcrdocs}. On the Pi, a program called Watchtower looks for new images every hour and restarts the containers with them \cite{watchtower}. Changes to the Pi's boot settings or to the configuration of the containers are not included and must be made by hand.
+Each report includes the queue length, time since restart and software version. The Pi reports changes in sensor state or software version at most once a minute and otherwise sends a report every 15~minutes.
+
+GitHub tests changes to the main branch and publishes new container images \cite{ghcrdocs}. Watchtower checks for these images hourly and restarts the containers when an update is available \cite{watchtower}. Changes to boot settings and container configuration still require manual installation.
 \endgroup
 \clearpage

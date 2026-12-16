@@ -6,12 +6,12 @@
 \captionsetup{width=0.93\linewidth}
 
 \label{sec:test-types}
-This chapter examines how well the edge device, built around a Raspberry Pi~5 (the Pi), meets its requirements. We begin with the registration of tools, first by measuring when the reader can detect a tag and then by checking what the software concludes from the replies. We then turn to the GPS receiver, where we compare the antennas and the routes recorded on repeated drives, and to the delivery of data to the server. A drive in which a box is deliberately left behind brings all of these parts together. Finally, we look at power consumption and at the effects of temperature and water. \autoref{tab:edge-verification} at the end of the chapter summarises the status of each requirement.
+When a tool is missing from the inventory, its tag may have failed to reply, the tracker may still be waiting for confirmation, or the registration may be waiting for an internet connection. To distinguish these causes, we tested each stage separately before combining them in a drive where the driver deliberately left a box behind (Section~\ref{sec:test-drop-off}).
 
-The parts are tested separately because a tool can be missing from the inventory for several reasons. Its tag may not have replied, the software may still be waiting for a second reply, or the registration may not have reached the server yet. Testing each part on its own makes it easier to see which of them is at fault when they are combined in the drive in Section~\ref{sec:test-drop-off}.
+We also examined the power consumption and environmental limits of the edge device, built around a Raspberry Pi~5 (the Pi). \autoref{tab:edge-verification} summarises the evidence for each requirement.
 
 \subsection{Detection of a stationary tag}\label{sec:test-rfid-range}
-A tool can only be registered if the reader receives a reply from its tag. The first test examined how the distance to the tag and the direction of the antenna affect the chance of a reply (\reqref{N1}). We attached one tag to a cardboard box containing a Raspberry Pi, a power supply and cables, and placed the box at different distances from the antenna of the R200 reader.
+A tool can only be registered if the reader receives a reply from its tag. The first test examined how distance and antenna orientation affect the likelihood of a reply (\reqref{N6}). We attached one tag to a cardboard box containing a Raspberry Pi, a power supply and cables, and placed the box at different distances from the antenna of the R200 reader.
 
 The test consisted of two series, shown in \autoref{fig:test-rfid-setup}. In the first, the antenna faced the box with a slight upward tilt. In the second, it faced the ceiling and the box lay to one side, which represents a tool outside the main direction of the antenna. We moved the box in steps from 10 to 150~cm in the first series and from 5 to 100~cm in the second, with an estimated uncertainty of 2~cm and 1~cm. In each run the reader searched for tags 50 times. We call the share of these attempts in which the tag replied the \textit{read rate}.
 
@@ -39,10 +39,10 @@ The test consisted of two series, shown in \autoref{fig:test-rfid-setup}. In the
     \label{fig:test-rfid-read-rate}
 \end{figure}
 
-The direction of the antenna also matters. With the antenna facing upwards, reception became poor already at around 35~cm. The tag replied 12 and 14 times in two runs at 34~cm but only four times at 34.5~cm. This step is smaller than the uncertainty of the distance, so the result points to a region of poor reception rather than to an exact limit. Reception was also uneven beyond this region, as the tag was missed completely at 40~cm but replied three times at 45~cm.
+The direction of the antenna also matters. With the antenna facing upwards, the read rate dropped sharply around 35~cm. The tag replied 12 and 14 times in two runs at 34~cm but only four times at 34.5~cm. The 0.5~cm difference lies within the measurement uncertainty, so we cannot identify an exact cut-off distance. Reception was also uneven beyond this region, as the tag was missed completely at 40~cm but replied three times at 45~cm.
 
 \subsubsection{Signal strength when a reply was received}
-Each reply also has a signal strength, which the device stores together with the tag. If a strong signal always meant a high read rate, this value could be used to judge how well a tool is covered. To find out, we compared the two. \autoref{fig:test-rfid-rssi} shows the strongest reply in each run. Runs without any reply are not plotted, so a line may pass over distances at which the tag was not detected.
+The reader reports the strength of each reply. To assess whether this value could help identify tools with poor reception, we compared the strongest reply in each run (\autoref{fig:test-rfid-rssi}) with the corresponding read rate (\autoref{fig:test-rfid-read-rate}). Runs without replies have no signal measurement, so the lines in \autoref{fig:test-rfid-rssi} may cross distances at which the reader detected nothing.
 
 \begin{figure}[H]
     \centering
@@ -51,25 +51,25 @@ Each reply also has a signal strength, which the device stores together with the
     \label{fig:test-rfid-rssi}
 \end{figure}
 
-As expected, the signal became weaker with distance. With the antenna facing the box, it fell from $-45$~dBm at 10~cm to $-63$~dBm at 110~cm, where a value further below zero means a weaker signal. With the antenna facing upwards, it fell from $-36$~dBm at 5~cm to $-71$~dBm at 60~cm.
+Stronger replies generally coincided with higher read rates in both series. With the antenna facing the box, the peak signal fell from $-45$~dBm at 10~cm to $-63$~dBm at 110~cm as the number of replies fell from 26 to two. With the antenna facing upwards, the peak fell from $-36$~dBm at 5~cm to $-71$~dBm at 60~cm, and the number of replies fell from 31 to one.
 
-The signal strength nevertheless said little about how often the tag replied. At 90 and 110~cm in the first series, the strongest reply was the same, although the tag replied eight times at the shorter distance and only twice at the longer one. The opposite also happened. In six runs at 15~cm in the second series, the average signal strength stayed within 1.4~dB, while the number of replies varied from 17 to 32. These two extremes were measured with a person in the room, and four undisturbed runs gave 21 to 26 replies.
+Signal strength alone, however, was a poor guide to the number of replies in an individual run. At both 90 and 110~cm in the first series, the strongest reply was $-63$~dBm, yet the tag replied eight times at 90~cm and only twice at 110~cm. Even at a fixed distance of 15~cm in the second series, the six runs yielded between 17 and 32 replies while the mean signal strength varied by only 1.4~dB. The two extremes occurred with a person in the room. In the four undisturbed runs, the tag replied 21 to 26 times.
 
-\textbf{Conclusion.} The tag could be detected up to 110~cm away when the antenna faced it, but reception was already poor at around 35~cm when the antenna faced upwards. Even in the best run, the tag replied in only 32 of 50 attempts. A missing reply does not mean that a tool is gone, and this is why the software waits for repeated chances to read a tag before it draws a conclusion. Since the test used a single tag on a floor, it cannot show whether every tool is registered before departure (\reqref{N1}), whether the whole cargo area is covered (\reqref{N6}) or whether 200 tools can be tracked at once (\reqref{F1}). These requirements remain unverified, and Section~\ref{sec:disc-measurements} describes what would be needed to verify them.
+\textbf{Conclusion.} With the antenna facing the tag, we detected it up to 110~cm away. With the antenna facing upwards, reception deteriorated around 35~cm. Even in the best run, the tag replied in only 32 of 50 attempts. A single missed reply is therefore insufficient evidence that a tool has been removed. Testing one tag on a box leaves both coverage of the cargo area (\reqref{N6}) and simultaneous tracking of 200 tools (\reqref{F1}) unverified (Section~\ref{sec:disc-measurements}).
 
 \subsection{From replies to inventory changes}\label{sec:test-automated}
 \label{sec:edge-impl-tests}
-Since replies are missed even at short range, much depends on how the software interprets them. If the rules of the tracker are wrong, tools that were never loaded appear in the inventory, or tools that are still on board disappear from it. The rules depend on exact timing, which is difficult to repeat in a real van. We tested them in simulation instead, where automated tests gave the tracker RFID and GPS readings at chosen times and checked what it recorded.
+The tracker must distinguish gaps in reception from changes in the inventory. Since the timing of individual replies is difficult to reproduce in a van, we supplied the tracker with simulated RFID and GPS readings at known times and checked the events it recorded.
 
-The first tests concerned the registration of tools. When a tag replied four times within one second, as it might when a tool is carried past the open door, the tool was not registered (\reqref{N13}). When two replies were ten seconds apart, it was. This means that a worker who waits outside the door with a tool may have it registered as if it had been loaded. Further replies from a registered tool did not create new entries (\reqref{F6}, \reqref{F12}).
+Four replies within one second, as might occur when a worker carries a tool past the open door, did not trigger a registration (\reqref{N13}). A reply ten seconds after the first did, and subsequent replies created no duplicates (\reqref{F6}, \reqref{F12}). This rule also delays registration inside the van. In a separate simulation with a reply every second, the tool was still absent from the inventory when the van started moving after five seconds. The tracker registered it at ten seconds, too late to meet \reqref{N1}.
 
-The next tests concerned removal. The tracker kept a tool through a two-minute gap in the replies while driving (\reqref{N14}) and through an hour-long stop without any replies. Once the van had moved more than 100~m and the tag had been silent for three minutes, the tool was removed (\reqref{F17}). In a test with two tools, only the one left behind was removed, and the recorded position was the place where it had been left (\reqref{F14}). The time of the last reply was not recorded, however (\reqref{F18}). The time of the recorded position cannot be used instead, since it was 11~seconds too early in this test.
+Once registered, a tool remained in the inventory through a two-minute gap in replies while driving (\reqref{N14}) and an hour without replies while parked. The tracker removed it after three minutes of silence once the van had moved more than 100~m (\reqref{F17}). In a simulation with two tools, the tracker removed only the one left behind and retained its last known position (\reqref{F14}). The GPS reading preceded the last tag reply by 11~seconds, illustrating why its timestamp cannot substitute for the missing time of the last reply (\reqref{F18}).
 
 The last tests concerned the check after a restart. Of three tools restored from before the restart, the tracker kept the two whose tags replied within two minutes and removed the third, as intended. A separate check confirmed the weakness described in Section~\ref{sec:edge-impl-compose}. When only GPS readings were supplied, as if the RFID reader were disconnected, the tracker removed all restored tools although the van was parked, because it cannot tell a disconnected reader from an empty van. Section~\ref{sec:test-recovery} examines recovery on the real device (\reqref{F16}).
 
-In total, 17 tests of the sensor software and 23 tests of the synchronisation software passed \cite{test-nodejs-test-runner}. They also covered the dating of readings (\reqref{F7}), the selection of route positions, the loss of the GPS position, silent sensors (\reqref{F19}) and repeated uploads.
+All 17 tests of the sensor software and 23 tests of the synchronisation software passed \cite{test-nodejs-test-runner}. These included tests of timestamps, route selection, loss of GPS reception, silent sensors (\reqref{F19}) and upload retries. One test confirmed that the tracker skips registration events before the first available position. The next snapshot can preserve the inventory but cannot recover the registration time (\reqref{F7}).
 
-\textbf{Conclusion.} In simulation, the rules registered each tool once (\reqref{F6}, \reqref{F12}), tolerated a two-minute gap in the replies (\reqref{N14}) and removed a tool that was left behind (\reqref{F17}). Three weaknesses remain: a tool that stays near the door for ten seconds can be registered by mistake (\reqref{N13}), the time of the last reply is not recorded (\reqref{F18}), and a disconnected reader after a restart leads to false removals. The simulation shows that the rules work as designed, but not how well they cope with real reception. This is examined in Section~\ref{sec:test-drop-off}.
+\textbf{Conclusion.} The tracker tolerated a two-minute gap in replies and removed the correct tool in the simulated drive. The ten-second delay reduced accidental registrations at the door, but it also prevented the tracker from registering a newly loaded tool by departure in the five-second example. Section~\ref{sec:test-drop-off} examines how the removal rule performed on the road.
 
 \subsection{Comparison of GPS antenna configurations}\label{sec:test-gps-antenna}
 The location of a tool and the route of the van both depend on the GPS signal (\reqref{F4}). Because reception with the original patch antenna had become unreliable, we compared it with the two helical antennas from Section~\ref{sec:edge-design-antenna} to find the best one for the drives. The antennas were tested at the same place with the same receiver. We also tested the patch antenna on a metal plate, which gave four configurations in total.
@@ -97,9 +97,9 @@ For each satellite, the receiver reports how clearly the signal stands out from 
 Each step improved the signal. Placing the patch antenna on a metal plate raised the average of the four strongest satellites by 2.2~dB. The first helix gave a much larger improvement, even though it was wound in the wrong direction for GPS. The second helix, which was built for the GPS signal, added a further 4.4~dB, calculated before rounding. The comparison shows which configuration performed best, but not exactly why, as Section~\ref{sec:disc-antenna} discusses.
 
 \subsubsection{Signal level and satellite direction}
-According to the calculation in \autoref{fig:helix-pattern}, the second helix should receive best from directly above. To see whether this was the case, we compared the signal from each satellite with its position in the sky. \autoref{fig:test-helix-sky} can be read as a map of the sky, in which the centre is directly overhead and the edge is the horizon. It shows the six satellites whose direction was known and which were observed throughout the test.
+The model in \autoref{fig:helix-pattern} predicts the strongest reception directly overhead. To examine this prediction, we plotted the six satellites with known directions and complete observations (\autoref{fig:test-helix-sky}). The centre of the plot represents the point directly overhead and the rim represents the horizon.
 
-If the prediction had held, the highest values would lie near the centre. Instead, the satellite almost directly overhead, at $80^\circ$ above the horizon, averaged only 34.8~dB-Hz. The strongest signal, 46.8~dB-Hz, came from a satellite about halfway up the sky, at $47^\circ$, and a satellite as low as $15^\circ$ reached 44.9~dB-Hz. The direction alone cannot explain these differences, since two satellites at almost the same height, $15^\circ$ and $19^\circ$, differed by 19.7~dB. Since each signal may also be affected by obstacles and reflections along its own path, six satellites are too few to either confirm or reject the prediction.
+The satellite nearest the centre, at $80^\circ$ above the horizon, averaged 34.8~dB-Hz. The strongest signal came from a satellite at $47^\circ$ (46.8~dB-Hz), followed by one at $15^\circ$ (44.9~dB-Hz). Even two satellites at similar elevations, $15^\circ$ and $19^\circ$, differed by 19.7~dB. Obstacles and reflections may affect each signal differently, so these six observations cannot establish the antenna's sensitivity to direction.
 
 \begin{figure}[H]
     \centering
@@ -108,13 +108,13 @@ If the prediction had held, the highest values would lie near the centre. Instea
     \label{fig:test-helix-sky}
 \end{figure}
 
-\textbf{Conclusion.} The second helix gave the strongest signals of the four configurations, so we used it for the drives in Section~\ref{sec:test-gps-drift}, where the receiver supplied the positions we needed (\reqref{F4}). The measurements do not show the predicted advantage for satellites overhead.
+\textbf{Conclusion.} The second helix gave the strongest signals overall, so we used it for the drives in Section~\ref{sec:test-gps-drift} (\reqref{F4}). The strongest signals came from satellites well away from the centre of the plot.
 
 \subsection{GPS communication and route measurements}
 \label{sec:test-gps-drift}
 \noindent
 \begin{minipage}[c]{.625\linewidth}
-With the antenna chosen, we examined how consistent the recorded positions are. The positions are used both to draw the route and to show where a tool was last seen, so errors affect both. To find out, we drove the same stretch of road four times and compared the results (\reqref{F4}, \reqref{F5}).
+The same GPS readings determine both the route shown on the map and the last known location of a tool. To assess how consistent these readings were, we drove the same stretch of road four times and compared the recorded positions (\reqref{F4}, \reqref{F5}).
 
 \medskip
 All four passes used the same car, a Tesla Model~3, with the second helix standing upright in the same cupholder (\autoref{fig:edge-helix-in-car}). Reception may be different in a van with the antenna mounted as proposed in \autoref{fig:edge-system-overview}.
@@ -159,17 +159,17 @@ Craftsmen also work in cities, where buildings can block or reflect the satellit
 \subsection{Delivery after a network interruption}
 \label{sec:test-field}
 \label{sec:test-field-offline}
-A van may spend a day or more without internet access. During this time the device must keep its data, and when the connection returns, it must deliver everything it has collected (\reqref{F8}, \reqref{N2}, \reqref{N11}). We examined this after a period of 27~hours and 36~minutes without uploads. Because every packet carries a running number, a lost packet appears as a gap in the numbers on the server, and a packet stored twice appears as a repeat.
+A van may spend a day or more without internet access. During this time the device must retain its data and deliver it once the connection returns (\reqref{F8}, \reqref{N2}, \reqref{N11}). We examined a gap of 27~hours and 36~minutes between uploads. Each stored packet has a running number, which allowed us to check the server records for missing or duplicate packets.
 
-When uploads resumed, the server received 711 packets in less than a second. All 711 numbers were present exactly once, which matches the length of the queue that the Pi had reported, and the next report showed that the queue was empty. Six of the packets described the inventory and were more than 24~hours old, among them a removal that reached the server almost 26~hours after it was recorded. We did not monitor the connection during the whole period. The result shows how long the data was kept, not how long the van was offline.
+The Pi's last status report before delivery listed 710 packets waiting to be sent. The report itself became the 711th packet. The server received all 711 packets in less than a second, each exactly once, and the next status report showed an empty queue. Five inventory snapshots and one removal were more than 24~hours old. The removal reached the server almost 26~hours after it was recorded. Since we did not monitor connectivity throughout the interval, the duration of the network outage remains unknown.
 
 \label{sec:test-field-hotspot}
 Other incidents showed that a connection to a network is not always enough for delivery to resume (\reqref{F9}). When the server rejected uploads for a time, the Pi kept the packets and delivered them automatically once they were accepted again. After a switch to a phone hotspot, however, uploads stopped because the uploader could not find the address of the server, and the oldest of the 358 waiting positions was about 29~minutes old when it was delivered.
 
 \label{sec:test-field-login}
-We also found that the device must not trust every positive answer. In one case, a login page replied instead of the server, and an early version of the uploader took this as a confirmation and marked the packets as sent. The uploader now requires a confirmation from the server itself (Section~\ref{sec:edge-impl-upload}). In simulation, it kept the packets when this confirmation was missing.
+An earlier version of the uploader had also mistaken a response from a login page for confirmation that the server had stored the packets. It marked them as sent and stopped retrying. The revised uploader requires an explicit confirmation from the server (Section~\ref{sec:edge-impl-upload}). In simulation, it kept the packets when this confirmation was missing.
 
-\textbf{Conclusion.} All 711 packets arrived exactly once, including packets more than 24~hours old. This verifies that the device can keep its data for the required period (\reqref{F8}, \reqref{N11}). Uploads did not resume by themselves after the switch to a hotspot (\reqref{F9}), so Section~\ref{sec:test-recovery} tests this again after a correction of the network settings.
+\textbf{Conclusion.} The device retained inventory records for more than 24~hours and delivered the entire queue (\reqref{F8}, \reqref{N11}). Uploads did not resume automatically after the switch to a hotspot (\reqref{F9}). Section~\ref{sec:test-recovery} examines the effect of correcting the network settings.
 
 \subsubsection{Device authentication}\label{sec:test-auth}
 Besides arriving safely, the data must come from a known device (\reqref{N16}). The device proves its identity with a certificate, and we tested whether the server actually requires it. We sent the same empty batch to the server twice. Without the certificate, the request was redirected to a sign-in page (HTTP~302). With the certificate, it was accepted (HTTP~200).
@@ -177,7 +177,7 @@ Besides arriving safely, the data must come from a known device (\reqref{N16}). 
 \textbf{Conclusion.} The only difference between the two requests was the certificate, which shows that the server turns away a client without one. However, the private key that belongs to the certificate was also stored in the project's version control. Anyone with a copy of it could pretend to be the device \cite{projectMutualTLS}, so \reqref{N16} is only partly met.
 
 \subsection{Detection and location of a box left behind}\label{sec:test-drop-off}
-The previous sections examined the parts of the device one at a time. This test combines them in the situation the system was built for, in which a tool is left behind. We placed two tagged boxes in the boot of a car and kept our other tags in the front of the car, as shown in \autoref{fig:test-boot}. While the Pi was offline, the driver left one box at a stop and drove away with the other. The box should then be removed from the inventory (\reqref{F17}) and shown on the map at the place where it was left (\reqref{F14}).
+To test whether a worker could locate a tool left behind, we placed two tagged boxes in the boot of a car (\autoref{fig:test-boot}) and kept the other tags at the front. While the Pi was offline, the driver left one box at a stop and drove away with the other. We expected the system to remove the first box from the inventory (\reqref{F17}) and mark the stop on the map (\reqref{F14}).
 
 \begin{figure}[H]
     \centering
@@ -186,11 +186,23 @@ The previous sections examined the parts of the device one at a time. This test 
     \label{fig:test-boot}
 \end{figure}
 
-Both boxes were in the inventory before departure. When the data had been delivered, the map showed one missing box, which was the correct number. Its marker, however, was near the start of the trip and not at the stop.
+Both boxes appeared in the inventory before departure. After synchronisation, the map showed one missing box, as expected. Its marker, however, was near the start of the trip.
 
-The records from the Pi show that it had removed two tags instead of one. The first removal, which produced the marker, took place about ten minutes before the box was left behind. The second took place after the car had left the stop, and its position was within 2.3~m of the positions recorded for the car just before and after the drop-off. Only the second removal matches what the driver reported. Since we had not noted which tag was attached to which box, we cannot prove which of the two removals belonged to the box that was left behind.
+\noindent
+\begin{minipage}[c]{.595\linewidth}
+The time on the marker helps explain the discrepancy (\autoref{fig:test-box-marker}). The Pi registered the removal at 21:00:55, about ten minutes before the driver left the box behind. The GPS position saved with the removal dated from 20:57:55, three minutes before the decision.
+\end{minipage}\hfill
+\begin{minipage}[c]{.365\linewidth}
+    \centering
+    \includegraphics[width=.94\linewidth]{report/data/field-test-2026-12-14/box-marker.jpg}
+    \captionsetup{width=\linewidth}
+    \captionof{figure}[Box marker after synchronisation]{Detail of the marker displayed after synchronisation.}
+    \label{fig:test-box-marker}
+\end{minipage}
 
-\textbf{Conclusion.} The device removed a tag by itself after the car had left the stop, and the recorded position matched the stop (\reqref{F17}). It also removed another tag about ten minutes too early, and the marker shown to the user was in the wrong place (\reqref{F14}). Both requirements are only partly met.
+The Pi also recorded a second removal at 21:16:42, after the car had left the stop. The position saved with this event was about 1.66~km from the first marker and within 2.3~m of the vehicle positions recorded just before and after the reported drop-off. Only the second record was consistent with the driver's account. Since we had not noted which tag was attached to each box, we could not establish which record belonged to the box left behind.
+
+\textbf{Conclusion.} One removal was consistent with the reported stop, but we could not establish whether it corresponded to the box left behind (\reqref{F17}). The only marker visible to the driver pointed to the wrong location (\reqref{F14}). Both requirements are partly met.
 
 \subsection{Delivery and recovery during the field test}\label{sec:test-recovery}
 The same drive also showed how the device copes with a lost connection and a restart, which it should handle without help from the driver (\reqref{F9}, \reqref{F16}). During the drive, the phone listed the Pi as connected to its hotspot, but the uploads failed. The driver then restarted the Pi, at which point 375 packets were waiting. All 375 were later found exactly once on the server, including both removals, so the stored data had survived the restart (\reqref{F8}).
@@ -235,7 +247,7 @@ The built-in measurement does not include the power used by the RFID reader and 
 \label{sec:test-temperature}
 A van is parked outdoors in both winter cold and summer heat, which is why \reqref{N12} requires the device to work from $-30$ to $60\,^\circ$C. We did not test the device at different temperatures but compared the requirement with the limits given by the manufacturers. The Pi is rated for $0$ to $70\,^\circ$C \cite{rpi5productbrief} and the GPS receiver for $-40$ to $85\,^\circ$C \cite{ubloxneo6datasheet}. We could not find a verified rating for the RFID reader.
 
-\textbf{Conclusion.} The Pi is not rated for temperatures below $0\,^\circ$C, so \reqref{N12} is unmet. Operation at $60\,^\circ$C is unverified, because the rating of the reader is unknown and we have not measured how warm the device becomes inside its enclosure. Section~\ref{sec:disc-temperature} explains why we did not test the range and why the cold limit may matter less in practice.
+\textbf{Conclusion.} The Pi's rated operating range falls short of \reqref{N12} at the lower end. Operation at $60\,^\circ$C also remains unverified because the reader's rating and the temperature inside the enclosure are unknown. Section~\ref{sec:disc-temperature} considers the implications for a cold start.
 
 \subsubsection{Water exposure of a mounted tag}\label{sec:test-water}
 The tags are more exposed than the device, because they follow the tools into the rain. They must stay attached and readable when they get wet (\reqref{N15}). To imitate rain, we washed a tagged water bottle by hand. The tag could be read before the wash. Afterwards it was still attached to the bottle, but the reader could no longer detect it.
@@ -256,32 +268,33 @@ The tags are more exposed than the device, because they follow the tools into th
         \toprule
         \reportheading
         \reporthead{Requirement} & \reporthead{Assessment} & \reporthead{Evidence and limits} \\
-        Capacity and coverage \newline \reqref{F1}, \reqref{N1}, \reqref{N6} & Unverified & The test used a single tag, which cannot show that the cargo area is covered or that 200 tools are registered before departure (p.~\pageref{sec:test-rfid-range}). \\
+        Capacity and coverage \newline \reqref{F1}, \reqref{N6} & Unverified & One tag cannot establish coverage of the cargo area or capacity for 200 tools (p.~\pageref{sec:test-rfid-range}). \\
         \tableband
-        Upload interval \newline \reqref{F2} & Partial & Simulation showed that failed uploads are repeated. We did not measure the time between attempts (p.~\pageref{sec:edge-impl-upload}). \\
+        At departure \newline \reqref{N1} & Unmet & With five seconds to departure, the tracker registered the tool only after the van left (p.~\pageref{sec:test-automated}). \\
+        Upload interval \newline \reqref{F2} & Partial & Failed uploads were retried in simulation. We did not measure the interval (p.~\pageref{sec:edge-impl-upload}). \\
+        \tableband
         Motion sensing \newline \reqref{F3} & Unmet & The device has no accelerometer. It scans continuously and uses GPS to detect movement (p.~\pageref{sec:edge-design-movement}). \\
-        \tableband
         GPS position \newline \reqref{F4} & Verified & The device recorded positions both before and after the repair of the connection (p.~\pageref{sec:test-gps-drift}). \\
+        \tableband
         Route display \newline \reqref{F5} & Verified & The driver recognised the route on the map, although it was less precise in the city (p.~\pageref{sec:test-city}). \\
-        \tableband
         Registration \newline \reqref{F6}, \reqref{F12}, \reqref{N13} & Partial & A tool carried past the door was not registered in simulation, but one held there for ten seconds could be (p.~\pageref{sec:test-automated}). \\
-        Time and location \newline \reqref{F7}, \reqref{F14} & Partial & The dating of readings worked in simulation. The marker on the map was in the wrong place (pp.~\pageref{sec:test-automated}, \pageref{sec:test-drop-off}). \\
         \tableband
+        Time and location \newline \reqref{F7}, \reqref{F14} & Partial & Without a position, the registration time was lost. The map showed the wrong stop (pp.~\pageref{sec:edge-impl-compose}, \pageref{sec:test-drop-off}). \\
         Offline delivery \newline \reqref{F8}, \reqref{F9}, \reqref{N2} & Partial & Uploads failed during the drive but continued across a change of network after the settings were corrected (p.~\pageref{sec:test-recovery}). \\
+        \tableband
         Restart recovery \newline \reqref{F16} & Partial & The stored data survived a restart, but recording later stopped and had to be restarted by hand (p.~\pageref{sec:test-recovery}). \\
+        Removal \newline \reqref{F17}, \reqref{N14} & Partial & The tracker tolerated two minutes of silence in simulation but removed a tag early on the road (pp.~\pageref{sec:test-automated}, \pageref{sec:test-drop-off}). \\
         \tableband
-        Removal \newline \reqref{F17}, \reqref{N14} & Partial & A two-minute gap was tolerated in simulation. In the field test, one tag was removed about ten minutes too early (pp.~\pageref{sec:test-automated}, \pageref{sec:test-drop-off}). \\
-        Last detection \newline \reqref{F18} & Unmet & The device saves the time of the decision and of the position, but not the time of the last reply (pp.~\pageref{sec:edge-impl-tracker}, \pageref{sec:test-drop-off}). \\
+        Last detection \newline \reqref{F18} & Unmet & The tracker omits the time of the last tag reply (p.~\pageref{sec:edge-impl-tracker}). \\
+        Sensor status \newline \reqref{F19} & Partial & Simulations detected GPS faults. An open RFID port alone cannot confirm that the reader works (p.~\pageref{sec:edge-impl-status}). \\
         \tableband
-        Sensor status \newline \reqref{F19} & Partial & The loss of the position and silent sensors were recognised in simulation. An open connection does not prove that the RFID reader works (p.~\pageref{sec:edge-impl-status}). \\
         Power and supply \newline \reqref{N7}, \reqref{N17} & Partial & One measurement gave 3.0~W. The highest consumption and the output of the van's USB-C port are unknown (p.~\pageref{sec:test-power}). \\
-        \tableband
         GPS accuracy \newline \reqref{N8} & Unverified & We had no true position to compare with, so the 10~m target could not be checked (p.~\pageref{sec:test-gps-drift}). \\
+        \tableband
         Data retention \newline \reqref{N11} & Verified & All 711 stored packets arrived, including six inventory records more than 24~hours old (p.~\pageref{sec:test-field}). \\
-        \tableband
         Temperature \newline \reqref{N12} & Unmet & The Pi is rated down to $0\,^\circ$C, while the requirement extends to $-30\,^\circ$C (p.~\pageref{sec:test-temperature}). \\
-        Outdoor tags \newline \reqref{N15} & Unmet & The tag stayed attached but could not be read after a wash that imitated rain. Dust was not tested (p.~\pageref{sec:test-water}). \\
         \tableband
+        Outdoor tags \newline \reqref{N15} & Unmet & The tag stayed attached but could not be read after a wash that imitated rain. Dust was not tested (p.~\pageref{sec:test-water}). \\
         Secure uploads \newline \reqref{N16} & Partial & Only the request with a certificate was accepted, but the private key was stored in version control (p.~\pageref{sec:test-auth}). \\
         \bottomrule
     \end{tabularx}

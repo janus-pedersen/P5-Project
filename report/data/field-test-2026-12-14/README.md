@@ -15,7 +15,7 @@ The photograph shows the boot before departure. Other tags were in the front. At
 
 The later inventory snapshot (packet 4530) contained only Raspberry1.
 
-The two fixes were approximately 1,663 m apart. The fix in packet 4304 lay within 2.3 m of the vehicle fixes bracketing the reported drop-off. These are comparisons between device positions. No surveyed reference was available. At 22:00 RPI Box was displayed as missing and PI Box 2 as present. The expanded marker displayed 21:00. Addresses, map screenshots and raw coordinates are omitted.
+The two fixes were approximately 1,663 m apart. The fix in packet 4304 lay within 2.3 m of the vehicle fixes bracketing the reported drop-off. These are comparisons between device positions. No surveyed reference was available. At 22:00 RPI Box was displayed as missing and PI Box 2 as present. The expanded marker displayed 21:00. The [cropped marker](box-marker.jpg) preserves the label and time from the 22:03 phone screenshot. The surrounding street map, addresses and raw coordinates are omitted.
 
 ## Upload observations
 
