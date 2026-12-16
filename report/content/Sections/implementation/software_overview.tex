@@ -2,7 +2,9 @@
 \label{sec:software-overview}
 \begingroup
 \captionsetup{width=.95\linewidth}
-Four applications and two shared packages form a pnpm workspace \cite{projectPnpm}. The Unified Modeling Language (UML) package diagram in \autoref{fig:software-packages} shows which parts of the code depend on one another \cite{projectUML}.
+Before the individual parts are described, this section explains how the code is divided and how the parts work together. The project consists of four applications and two packages of shared code, all kept in one repository. The package manager pnpm installs what each of them needs and lets the applications use the shared code directly \cite{projectPnpm}.
+
+\autoref{fig:software-packages} shows the six parts in a package diagram drawn in the Unified Modeling Language (UML) \cite{projectUML}. An arrow from one part to another means that the first uses code from the second.
 
 \begin{figure}[H]
     \centering
@@ -11,16 +13,17 @@ Four applications and two shared packages form a pnpm workspace \cite{projectPnp
     \label{fig:software-packages}
 \end{figure}
 
-Two services on the Pi share process~1 in \autoref{fig:system_architecture}. The \texttt{sensors} service reads the serial ports, dates observations and sends them over HTTP to the tracker in \texttt{sync}. The tracker updates the inventory and selects route points. While the services exchange readings, neither imports the other's code. A separate task in \texttt{sync} handles uploads (process~2).
+The two applications on the left run in the vehicle, on a Raspberry Pi~5 (the Pi). The first, \texttt{sensors}, reads the RFID reader and the GPS receiver and passes the readings on to the second, \texttt{sync}. This application keeps the inventory up to date, selects the positions that describe the route and sends the results to the server. Together they carry out processes~1 and~2 in \autoref{fig:system_architecture}. Since they only exchange messages and share no code of their own, one can be changed or restarted without the other.
 
-The \texttt{contract} package defines sensor status and packet formats. For example, \texttt{sync} and \texttt{server} validate a tag event against the same definition. The web client uses it to interpret the event. The \texttt{database} package defines the server tables. The Pi uses a separate SQLite schema to track delivery.
+The two applications on the right carry out processes~3 and~4. The \texttt{server} receives data from the vehicles and answers questions about it, while \texttt{web} presents the answers to the user. The arrow between them exists because \texttt{web} uses the server's own description of its interface, so that mistakes in a request are found during development rather than by the user \cite{projectHonoRPC}.
 
-The \texttt{web} package imports the server's route type to check requests during development \cite{projectHonoRPC}. At runtime its worker forwards requests under \path{/api} to \texttt{server}, which accepts uploads and answers queries (processes~3 and~4).
+All four applications depend on the package \texttt{contract}, which defines the format of the data they exchange. When the Pi registers a tool, for example, \texttt{sync} and \texttt{server} check the registration against the same definition, and \texttt{web} uses it to interpret the result. This ensures that the applications agree on what a registration looks like. The other package, \texttt{database}, describes the tables in the central database and is only used by the server. The Pi has its own, smaller database, which stores the inventory changes and records which of them have been delivered.
 
-\newpage
 \subsubsection{Delivery of a tool registration}
 \label{sec:system-delivery}
-Consider the drill from Section~\ref{sec:system-overview}. The tracker has already seen its tag once and has a GPS position. A reply at least ten seconds after the first confirms that the drill is on board. \autoref{fig:registration-sequence} follows this reply through a successful upload. Time runs down the page. Solid arrows denote calls and dashed arrows show replies \cite{projectUML}.
+To show how the parts work together in practice, we follow one registration from the vehicle to the server, using the drill from Section~\ref{sec:system-overview}. The drill has just been placed in the van, its tag has replied to the reader for the first time, and the device knows its own position. \autoref{fig:registration-sequence} begins when the tag replies again at least ten seconds later, which confirms that the drill is on board. The diagram is read from top to bottom. Solid arrows show requests and dashed arrows show the answers to them \cite{projectUML}.
+
+The upper part of the diagram takes place entirely inside the van. The \texttt{sensors} application sends the reply to \texttt{sync}, which saves the registration in the local database (SQLite) and confirms that it has been received. The drill is now part of the vehicle's inventory, but the server does not know about it yet.
 
 \begin{figure}[H]
     \centering
@@ -29,8 +32,8 @@ Consider the drill from Section~\ref{sec:system-overview}. The tracker has alrea
     \label{fig:registration-sequence}
 \end{figure}
 
-HTTP~204 completes the local exchange. In this example the Pi has saved the registration in SQLite, so the drill appears in the vehicle's inventory. The server may still have the previous inventory.
+The lower part brings the server up to date. A separate task in \texttt{sync}, which we call the uploader, regularly looks in the local database for data that has not been sent. When it finds the registration, it sends it to the server, which stores it in the central database (D1) and confirms that it has done so. From this point the registration is available to the web application.
 
-The upload task runs independently. When it reaches the drill's record, it sends the batch to the server. The second response confirms that the server has stored the batch and its tag references in D1. The web client can now retrieve the registration. Section~\ref{sec:edge-impl} describes the retry policy and Section~\ref{sec:test-field} examines delayed delivery.
+Because the two parts are independent, the van can keep registering tools while it has no internet connection, and the uploader catches up later. Section~\ref{sec:edge-impl-upload} describes how the uploader handles failed attempts, and Section~\ref{sec:test-field} tests delivery after a long interruption.
 \endgroup
 \clearpage
