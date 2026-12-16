@@ -6,7 +6,7 @@
 \setlength{\fboxrule}{.35pt}
 \newcommand{\webview}[2]{\fcolorbox{accent!22}{white}{\includegraphics[width=#1\linewidth]{report/figures/web/#2.png}}}
 
-Suppose the worker in Section~\ref{sec:system-overview} cannot find the drill after leaving a job site. Using simulated data, we follow a colleague's search for the drill in the web application.
+Suppose the worker in Section~\ref{sec:system-overview} cannot find the drill after leaving a job site. Using simulated data, we follow a colleague's search for the drill in the web application.\footnote{The maps in this section use tiles from OpenFreeMap and data from OpenStreetMap contributors \cite{osmRoads}.}
 
 \begin{figure}[H]
     \centering
@@ -20,7 +20,7 @@ The fleet overview (\autoref{fig:web-fleet}) reflects each van's last upload. Va
 \begin{figure}[H]
     \centering
     \webview{.36}{inventory}\hspace{.025\linewidth}\webview{.36}{missing}
-    \caption[Van inventory and location of the missing drill]{The inventory of Van~01 identifies the missing drill (left). The map shows its last recorded location (right). Map data \textcopyright{} OpenStreetMap contributors \cite{osmRoads}, via OpenFreeMap.}
+    \caption[Van inventory and location of the missing drill]{The inventory of Van~01 identifies the missing drill (left). The map shows its last recorded location (right).}
     \label{fig:web-drill}
 \end{figure}
 
@@ -40,24 +40,29 @@ By replaying the trip in \autoref{fig:web-trips}, the colleague can see that the
 \begin{figure}[H]
     \centering
     \webview{.92}{route}
-    \caption[Replaying the trip after the drill went missing]{The darker line shows the route up to 13:41. The red marker remains at the position saved with the removal. Map data \textcopyright{} OpenStreetMap contributors \cite{osmRoads}, via OpenFreeMap.}
+    \caption[Replaying the trip after the drill went missing]{The darker line shows the route up to 13:41. The red marker shows where the van last detected the drill.}
     \label{fig:web-replay}
 \end{figure}
 
 \clearpage
 \subsubsection{Interpreting the recorded positions}
-The application uses Valhalla to match GPS readings to roads in OpenStreetMap \cite{valhallaMatch,osmRoads}. Overlaying the original readings reveals how far each point has moved (\autoref{fig:web-raw}).
+The application uses Valhalla to match GPS readings to roads in OpenStreetMap \cite{valhallaMatch,osmRoads}. \autoref{fig:web-raw} shows the original readings alongside the matched route.
 
 \begin{figure}[H]
     \centering
-    \webview{.90}{raw}\par
-    \smallskip
-    \webview{.74}{gps-detail}
-    \caption[Recorded GPS positions and the road-matched route]{Each dot is coloured by its distance from the matched position (top). The shaded circle shows the uncertainty of the selected reading (bottom). Map data \textcopyright{} OpenStreetMap contributors \cite{osmRoads}, via OpenFreeMap.}
+    \webview{.90}{raw}
+    \caption[Recorded GPS positions and the road-matched route]{Each dot is coloured by its distance from the matched position on the road.}
     \label{fig:web-raw}
 \end{figure}
 
-The selected reading lies 8~m from the matched route. The radius of 15~m represents the estimated uncertainty of that reading. Neither value tells us how far the reading was from the van's true position (Section~\ref{sec:test-gps-drift}).
+Selecting a dot reveals the receiver's estimate of positional uncertainty (\autoref{fig:web-gps-detail}). The van's true position remains unknown (Section~\ref{sec:test-gps-drift}).
+
+\begin{figure}[H]
+    \centering
+    \webview{.70}{gps-detail}
+    \caption[Positional uncertainty of a single GPS reading]{The selected reading lies 8~m from the route. The shaded circle shows the estimated uncertainty of 15~m.}
+    \label{fig:web-gps-detail}
+\end{figure}
 
 We used generative AI to write all of the frontend code. The application helped us inspect records during testing, while frontend development, usability testing and measurements of update latency remained outside the project scope (\reqref{N3}, \reqref{N10}).
 \endgroup

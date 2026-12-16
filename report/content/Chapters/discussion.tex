@@ -1,58 +1,70 @@
 \section{Discussion}
 \label{sec:discussion}
-When the driver left one box behind, the map showed one missing box but directed the driver to the wrong place (Section~\ref{sec:test-drop-off}). For a worker trying to recover a tool, the value of the system depends on whether the inventory identifies the right tool and whether its last recorded position gives a useful starting point for the search.
 
-\subsection{Reliability of the inventory in daily use}
+\subsection{Reliability of automatic registration}
 \label{sec:disc-inventory}
 \begin{itemize}
-    \item How much confidence can a worker place in a single map marker when the device recorded two removals? Consider how to trace each tag from the box to the entry displayed in the web application.
-    \item A tool carried past the door and a tool loaded shortly before departure may both be in range for only a few seconds. How should the system balance false registrations against an incomplete inventory at departure (\reqref{N13}, \reqref{N1})?
-    \item Would a second antenna improve coverage behind metal cases and on lower shelves? Compare the number of missed tools inside the van with the number of tools detected outside it.
-    \item The tracker waits three minutes and 100~m before removing a tool under normal conditions. When would an earlier warning help the driver, and how often would it cause an unnecessary return to the site?
-    \item Both removal records reached the server after the restart. What checks could distinguish an incorrect inventory decision from an error in how the web application presents it?
-    \item How should the map distinguish the last tag reply, the last available GPS position and the later decision to remove a tool? Consider what the driver should see when the position is old or unavailable.
-    \item How could a trial with working crews establish whether the system reduces search time? Compare time spent locating tools, checking false alerts and returning to previous sites with the crews' current practice.
+    \item How much manual work does passive RFID save compared with barcode scanning? When would a battery-powered tag justify the extra maintenance?
+    \item Even in the best run, the tag replied in only 32 of 50 attempts (Section~\ref{sec:test-rfid-range}). How could a tool appear to leave and re-enter the van without moving?
+    \item How does the ten-second delay affect a tool carried past the door and one loaded just before departure (Section~\ref{sec:test-automated})?
+    \item Would a second antenna reach tools behind metal cases and on lower shelves? How many more tools outside the van might it register?
+    \item In the restart simulation, a disconnected reader caused the tracker to remove every tool. How could it distinguish a reader fault from an empty van?
+    \item All four respondents wanted both manual and automatic tracking (Appendix~\ref{app:questionnaire_responses}). When should a crew member check an uncertain reading?
 \end{itemize}
 
-\subsection{Verifying the temperature range}
-\label{sec:disc-temperature}
-A van parked outside overnight may be coldest when the crew first loads its tools. This is also when the device needs to start recording. The Raspberry Pi~5 (the Pi) is rated for operation down to $0\,^\circ$C \cite{rpi5productbrief}, while \reqref{N12} extends to $-30\,^\circ$C. A controlled test across the full temperature range would have required facilities such as a climate chamber, which was impractical within the project.
+\subsection{Locating a missing tool}
+\label{sec:disc-location}
+\begin{itemize}
+    \item One box was left behind and the Pi recorded two removals. Why did the map show the right number of missing boxes but the wrong location (Section~\ref{sec:test-drop-off})?
+    \item The two positions were 1.66~km apart. How much can we infer from the driver's account without a record linking each tag to its box?
+    \item The tracker paired a GPS reading from 20:57:55 with a removal at 21:00:55. What would the time of the last tag reply add (\reqref{F18})?
+    \item Would warning the crew before departure save return trips? Weigh this against the risk of acting before three minutes of silence and 100~m of travel.
+    \item Could matching a stop in a yard to a nearby road direct a worker to the wrong entrance? Compare the original positions with the replay (Section~\ref{sec:impl-frontend}).
+\end{itemize}
 
-Heating the cab may shorten the time the device spends below its rated temperature. We did not measure how quickly the cargo area warms up or whether the Pi starts automatically after a failed cold start. Even if the device starts later in the journey, it can only register tools that are still within range. A tool loaded and removed before then could go unrecorded, and the crew would have no reliable inventory at departure (\reqref{N1}).
+\newpage
+\subsection{Recording and recovery while offline}
+\label{sec:disc-recovery}
+\begin{itemize}
+    \item All 375 queued packets survived a restart, yet recording stopped for 77~minutes on the return journey (Section~\ref{sec:test-recovery}). What could a later upload recover?
+    \item Should the Pi record a tool before it has a GPS fix? Consider a tool loaded and removed before the first position becomes available.
+    \item How can a colleague tell whether a van is offline, has lost its GPS signal or is still uploading while its sensors have stopped reporting?
+    \item After we corrected the DNS settings, uploads resumed during a controlled network change. Why does this leave the cause of the earlier failure uncertain?
+    \item Which updates can wait for Wi-Fi at the workshop? Compare the value of a mobile connection for colleagues with a local warning for the driver.
+\end{itemize}
 
-A useful first step would be to record the temperature inside the enclosure alongside the time of the first successful scan after an overnight stop. Meeting \reqref{N12} across the full range would also require checking the RFID reader's operating limits and testing the assembled device at $60\,^\circ$C. The GPS receiver is already rated for both extremes \cite{ubloxneo6datasheet}.
-
-\subsection{Building a GPS antenna}
-\label{sec:disc-antenna}
-When the supplied patch antenna became unreliable, we tried a helical antenna we had available to avoid waiting for a replacement. Despite its opposite winding direction, the first helix increased the mean signal level of the four strongest satellites from 25.8 to 35.9~dB-Hz (\autoref{tab:test-gps-antenna}). This result prompted us to build a second helix specifically for GPS L1. Its mean of 40.2~dB-Hz was the highest of the four configurations, so we used it for the subsequent drives.
-
-Although the improvement was clear, we cannot say exactly what caused it. The two helices differed in both winding direction and frequency, the satellites moved between the tests, and the patch antenna or its cable may have been faulty. The measurements also did not show the predicted advantage for satellites directly overhead (Section~\ref{sec:test-gps-antenna}). To measure how the antenna receives from different directions, it would have to be turned in front of a transmitter with a known signal.
-
-The helix worked well for the prototype, but we would not recommend it for a product. A receiver benefits from satellites spread across the sky \cite[Sec.~2.3]{ubloxgnssantennas}, whereas the helix is expected to favour those overhead (\autoref{fig:helix-pattern}). With a winding about 175~mm tall, it is also much larger than a patch antenna. A product should instead use a GPS antenna made for vehicles, which could be compared with the helix by repeating our measurements.
-
-\subsection{Operating many edge devices}
+\subsection{Secure synchronisation across a fleet}
 \label{sec:disc-scaling}
-Each device maintains its own inventory and queue of packets (Section~\ref{sec:edge-design-software}), so a van can continue recording independently of the server and other vehicles. The server identifies each device by its certificate and distinguishes its packets by their running numbers (Section~\ref{sec:edge-impl-upload}). Equipping another van would require a separate certificate and registration on the server.
+\begin{itemize}
+    \item The server required a device certificate, but the private key was stored in version control (Section~\ref{sec:test-auth}). How could a fleet operator restore trust in that device?
+    \item How should the Pi distinguish a login page from confirmation of storage? If confirmation is lost, how can the server recognise a duplicate upload?
+    \item A drill moves between vans while one is offline. If the older record arrives last, how should the server establish which van has the drill, especially after a clock reset?
+    \item One van uploaded 711 packets in under a second (Section~\ref{sec:test-field}). Could the server handle simultaneous uploads from a fleet of 25 vans (Appendix~\ref{app:questionnaire_responses})?
+    \item How does fetching only new records affect the load on the database as trip histories grow and more colleagues keep the map open?
+    \item Who needs access to a van's route to locate a tool? Consider how long to retain the route and which positions the application sends to the map service.
+\end{itemize}
 
-If several vans regain connectivity at the same time, their devices may upload a large volume of data within seconds. In our test, the server received 711 packets from one device in less than a second (Section~\ref{sec:test-field}). We did not test how the server would handle simultaneous uploads from several vehicles.
-
-Managing a fleet would also make configuration errors more costly. The missing DNS settings in the field test illustrate the risk of configuring devices by hand (Section~\ref{sec:test-recovery}). Automating the installation of settings and certificates could reduce this risk. Since connected devices check for updates hourly (Section~\ref{sec:edge-impl-status}), testing each release on a few vans first would limit the impact of a faulty update. A retention policy would also be needed to limit the growth of each local database without compromising recovery.
-
-\subsection{Power drawn from a parked vehicle}
+\newpage
+\subsection{Practical use in a work van}
 \label{sec:disc-power}
 \label{sec:edge-design-power}
-The device continues to scan while it has power (Section~\ref{sec:edge-design-movement}). If the USB-C port remains active and the device draws the 3.0~W observed on the bench (Section~\ref{sec:test-power}), it would consume about 72~Wh over 24~hours. If the port switches off, the device cannot detect tools removed while the van is parked. We did not measure how the port behaves in the intended van.
+\label{sec:disc-temperature}
+\label{sec:disc-antenna}
+\begin{itemize}
+    \item At a steady 3.0~W, the device would use 72~Wh per day. Is it worth drawing power while parked to detect tools being unloaded?
+    \item Would less frequent scanning save power? Compare measurements of the complete device with those of the Pi alone (Section~\ref{sec:test-power}).
+    \item The Pi is rated down to $0\,^\circ$C, while \reqref{N12} extends to $-30\,^\circ$C. Would the cargo area warm up in time to register tools loaded before departure?
+    \item The second helix gave the strongest signals (\autoref{tab:test-gps-antenna}). Can we isolate the effect of winding direction when the dimensions and satellite positions also changed?
+    \item Would a compact vehicle GPS antenna provide a suitable alternative to the helix? Compare mounting options and reception near buildings.
+\end{itemize}
 
-The effect of scanning less often remains uncertain because the Pi's internal measurements exclude the reader. Measuring the complete device throughout a stop would show whether longer intervals between scans save enough energy to justify a delay in detecting tools.
-
-One option would be to let the device sleep after a prolonged stop and use the accelerometer proposed in \reqref{F3} to wake it when the van moves. The inventory could then be out of date at departure. A low-voltage cut-off could limit the drain on the vehicle battery, while a microcontroller could reduce consumption at the cost of redesigning the storage and deployment of the software (Section~\ref{sec:edge-design-hardware}). We have not tested these alternatives.
-
-\subsection{Limits of the measurements}
+\subsection{Limits of the evidence and further evaluation}
 \label{sec:disc-measurements}
-The bench test showed how antenna orientation affected reception for one tag on a cardboard box (Section~\ref{sec:test-rfid-range}). Coverage in a loaded van remains uncertain. A trial with 200 tagged tools and an independent loading list would allow us to assess capacity (\reqref{F1}) and identify shelves or cases with poor coverage (\reqref{N6}). Recording when each tool was loaded would also show how often the ten-second delay leaves the inventory incomplete at departure (\reqref{N1}).
-
-For the GPS comparison, we measured distances to an estimated road centre line and used the receiver's own uncertainty estimates (Section~\ref{sec:test-gps-drift}). Neither provides an independent reference for the vehicle's position. Measurements at surveyed points under open sky would allow us to assess the 10~m target directly (\reqref{N8}).
-
-In the drop-off test, we had no record linking each tag to its box (Section~\ref{sec:test-drop-off}). We could therefore compare removal times and positions with the driver's account, but could not identify which box triggered each event. A repeat test should record these links before departure and follow each box through several stops, comparing the loading list with the device records and the map after each stop.
-
-The tag on the water bottle became unreadable after a single wash (Section~\ref{sec:test-water}). A follow-up test should use tags with a documented ingress protection (IP) rating \cite{iec60529}, mount them on the intended tools and check both adhesion and readability after separate exposures to water and dust.
+\begin{itemize}
+    \item Test 200 tagged tools against an independent loading list. Record missed tools by shelf, case and tag orientation, along with any tools detected outside the van.
+    \item The washed tag stayed attached but became unreadable (Section~\ref{sec:test-water}). Compare outdoor tags on metal and plastic tools after separate exposure to water and dust.
+    \item Test the 10~m GPS target at surveyed points under open sky. How do the errors compare with the receiver's estimates and the distances to the road centre line (Section~\ref{sec:test-gps-drift})?
+    \item Repeat the drop-off test with a verified link between each tag and tool. Compare the driver's log at each stop with the Pi's records, the server records and the map.
+    \item Would crews find tools faster using the map than by calling a colleague or checking existing records? Include time spent on false alarms and return trips.
+    \item Respondents mentioned both forgotten tools and theft (Appendix~\ref{app:questionnaire_responses}). Which losses could the system realistically prevent once a tool is beyond the reader's range?
+\end{itemize}
