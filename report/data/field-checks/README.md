@@ -2,6 +2,13 @@
 
 We retrieved 5,635 packets for the test vehicle on 15 December 2026. The reduced files omit coordinates, vehicle identifiers, absolute timestamps, tag identifiers and credential material. The server export is private. The figures below refer to that export, so late arrivals could change a later analysis.
 
+## Supplementary simulations of registration
+
+These two checks used the [tracker](../../../code/apps/edge/sync/src/tracker.ts) directly with synthetic readings. They are separate from the automated test totals and the field measurements. Each check began with an empty inventory and no saved position. Times are seconds from the first reply.
+
+- **Departure (N1).** From 0 to 10 seconds inclusive, supply one GPS reading followed by one reply from the same tag every second. Set the speed to zero until departure at 5 seconds and to 8 m/s from then on. No addition had been recorded at departure. The only addition was recorded at 10 seconds.
+- **Registration time (F7).** Supply replies at 0 and 10 seconds, the first GPS position at 20 seconds and another reply at 60 seconds. The tracker saved a GPS position and a snapshot containing the tag. It saved no addition event. The snapshot timestamp was 60 seconds, and the tag entry contained only its identifier and signal strength.
+
 ## Delivery
 
 The server supplies a receipt time and the device packet carries a recording time and a counter. We checked for duplicate counters over the entire export before selecting the two intervals in `delivery.csv`. No counter occurred twice. Each series includes one surrounding packet on either side of the interval assessed.

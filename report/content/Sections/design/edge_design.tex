@@ -6,14 +6,14 @@
 \clubpenalty=10000
 \captionsetup{width=0.93\linewidth}
 
-The edge device is the part of the system that is installed in the van. This section explains the choices behind it, beginning with how the device can tell where a tool was left. It then describes how the device decides which tools are on board, how it stores and recovers this information, and how it handles the position of the van. The section ends with the choice of hardware and the design of the GPS antenna.
+The edge device keeps track of the tools in the van, even when the van has no internet connection. To do so, it must distinguish a tool that has been unloaded from one whose tag has temporarily stopped replying. This distinction shapes how the device combines tag replies with the position of the van and what it stores between journeys.
 
 \subsubsection{Locating a tool from its last detection}
 \label{sec:edge-design-context}
 
-Imagine that a worker unloads a drill at a work site and drives away without it. When the system discovers that the drill is missing, the van may already be several streets away. To know where to look, the worker needs to know when and where the drill was last detected (\reqref{F18}).
+If a worker leaves a drill at a work site, the van may already be several streets away by the time the system reports it missing. The worker needs to know where and when the reader last detected the drill (\reqref{F18}).
 
-The device finds this out by combining two sensors. An \glsxtrshort{rfid} reader identifies the tags that are close to it, and a \glsxtrshort{gps} receiver estimates the position of the van. Each time a tag is detected, the device links it to the latest position of the van, which gives an estimate of where the tool was last seen (\reqref{F14}). Once the drill is out of the reader's range, however, the device cannot follow it any further.
+An \glsxtrshort{rfid} reader identifies nearby tags, while a \glsxtrshort{gps} receiver estimates the position of the van. By associating each tag reply with the most recent available position, the device can estimate where the drill was last seen (\reqref{F14}). Once the drill is out of range, the reader can no longer follow it.
 
 \autoref{fig:edge-system-overview} shows how we propose to install the two sensors. They need separate antennas because they have to cover different areas. The RFID antenna must reach the tools throughout the cargo area (\reqref{N6}) and is directed at the shelves. The GPS antenna needs a view of the sky and is placed near the windscreen, where as little as possible of the metal roof blocks it.
 
@@ -27,18 +27,18 @@ The device finds this out by combining two sensors. An \glsxtrshort{rfid} reader
 \subsubsection{Deciding which tools are on board}
 \label{sec:edge-design-presence}
 
-Workers should be able to load their tools as usual, without presenting each one to a scanner (\reqref{F6}). This requirement ruled out two of the alternatives. A printed code has to be visible and can easily be hidden behind another tool, while a beacon with a battery would require maintenance on every single tool \cite{barcodeFormats,toolproTag}. We therefore chose passive UHF RFID tags, which get their power from the reader and can be read without being visible \cite{gs1TagTypes,identification-to-sensing}. The tags must still be chosen to suit the tools. A tag on a metal casing, for example, must work on metal and withstand rain and dust (\reqref{N15}).
+Workers should be able to load their tools as usual, without presenting each one to a scanner (\reqref{F6}). A printed code may be hidden behind another tool, while battery-powered beacons would require periodic maintenance on each tool \cite{barcodeFormats,toolproTag}. We therefore chose passive UHF RFID tags, which get their power from the reader and can be read without being visible \cite{gs1TagTypes,identification-to-sensing}. The tags must still be chosen to suit the tools. A tag on a metal casing, for example, must work on metal and withstand rain and dust (\reqref{N15}).
 
-Detecting a tag is not the same as knowing that the tool is on board, because a reply only shows that the tag is within radio range. A drill carried past the open door could be registered by accident. The opposite can also happen, as a drill on a shelf may stop replying when another object blocks the signal or because of the materials around it \cite{identification-to-sensing}. The device needs rules for when to trust a reply and when to trust a silence.
+A reply tells the reader that a tag is within range, but the tag could be on a drill carried past the open door. Conversely, a drill on a shelf may stop replying if another tool blocks the signal \cite{identification-to-sensing}. The device must therefore decide when it has enough evidence to add a tool to the inventory or remove it.
 
-To avoid accidental registrations at the door, the device requires replies that are separated in time before it adds a tool (\reqref{N13}). This does not prevent all mistakes, since a worker who stays near the door with a tool may still trigger a registration. Once a tool has been added, later replies update the existing entry instead of creating a new one (\reqref{F12}).
+To reduce accidental registrations at the door (\reqref{N13}), the device waits for a further reply at least ten seconds after the first. A worker who pauses outside the door may still trigger a registration, while a tool loaded just before departure may be registered only after the van has left (\reqref{N1}). Once a tool is registered, further replies update the existing entry (\reqref{F12}).
 
-Removal needs even more caution, because gaps in the replies are normal (\reqref{N14}). The device normally removes a tool only when its tag has been silent for a long time and the van has moved away from where the tag last replied (\reqref{F17}). The price of this caution is that the worker may not learn about a missing drill until after leaving the site. Only after a restart does the device decide more quickly, as Section~\ref{sec:edge-design-recovery} explains.
+Since a loaded tool may go undetected for some time (\reqref{N14}), the device normally waits until the tag has fallen silent and the van has moved away from its last known position (\reqref{F17}). This reduces false removals, but the worker may already be on the road when the system reports a missing drill. Section~\ref{sec:edge-design-recovery} explains why a different rule applies after a restart.
 
 \subsubsection{Scanning and movement detection}
 \label{sec:edge-design-movement}
 
-The original requirement was to start a scan when an accelerometer detects that the van is moving (\reqref{F3}). Tools are usually loaded and unloaded while the van is parked, however, so a device that waits for movement would miss these changes when they happen. Instead, the device scans continuously for as long as it has power, so that the inventory is also updated while the van stands still. Movement still matters for recognising stops and departures, but the speed and position from the GPS receiver already provide this information. For this reason the design has no accelerometer, which leaves \reqref{F3} unmet.
+The original design called for an accelerometer to trigger a scan when the van started moving (\reqref{F3}). By then, workers may already have loaded or unloaded several tools. We chose to scan continuously while the device has power so that it can register tools during a stop. The GPS receiver provides the speed and position needed to identify stops and departures. As the prototype has no accelerometer, \reqref{F3} remains unmet.
 
 \subsubsection{Local inventory and data storage}
 \label{sec:edge-design-software}
@@ -46,37 +46,37 @@ The original requirement was to start a scan when an accelerometer detects that 
 
 In the offline-first architecture described in \autoref{sec:system-overview}, the device must work without help from the backend, so each device keeps its own inventory.
 
-Continuous scanning means that the reader reports the same tag again and again while a tool lies on a shelf. If every reply were stored and sent, the amount of data would depend on how often the reader scans, even when nothing changes in the van. The device instead uses the replies to update its inventory and then discards them. Only the changes to the inventory are saved, together with complete copies of it at regular intervals, which we call snapshots.
+A tool on a shelf may reply to hundreds of scans without moving. Storing and transmitting every reply would increase the volume of data even when the inventory remains unchanged. The device uses repeated replies to update the inventory in memory and periodically saves a complete copy, called a snapshot. When a position is available, it also records each addition and removal separately.
 
-Each change and snapshot is saved as a packet for later delivery, and so is each position that is kept for the route (Section~\ref{sec:edge-design-gps-saving}). The packets are stored on the device itself, whether or not there is a connection to the backend (\reqref{F8}). This local store, shown as D01 in \autoref{fig:system_architecture}, holds the packets that are waiting to be sent and also keeps them after delivery. How the packets are delivered is described in \autoref{sec:backend-design-communication}.
+The device stores these events, snapshots and selected route positions (Section~\ref{sec:edge-design-gps-saving}) as packets in its local database, shown as D01 in \autoref{fig:system_architecture}. Packets remain there while the device is offline (\reqref{F8}) and after delivery so that it can recover the inventory after a restart. \autoref{sec:backend-design-communication} describes how the packets reach the server.
 
 \subsubsection{Recovery after a restart}
 \label{sec:edge-design-recovery}
 
-The device is powered from the vehicle's USB-C port, so that it can be installed without changes to the wiring (\reqref{N17}). This means that the device may lose power when the vehicle is switched off, which has two consequences. It must not forget its inventory, and it cannot see what happens to the tools while it is without power.
+We designed the device to use the vehicle's USB-C port so that installation would require no changes to the wiring (\reqref{N17}). If the port loses power when the vehicle is switched off, the device must recover its inventory on restart and account for tools moved while it was off.
 
-The local store deals with the first of these, because it allows the device to continue from where it stopped (\reqref{F16}). When the power returns, the device loads the latest snapshot, repeats the changes that were saved after it and retrieves the last saved position of the van. The arrow from D01 to process~1 in \autoref{fig:system_architecture} shows this step.
+To recover the inventory (\reqref{F16}), the device loads the latest snapshot and applies the changes saved since then. It also retrieves the last saved position of the van. The arrow from D01 to process~1 in \autoref{fig:system_architecture} shows this step.
 
-The second is harder to solve. Since the device cannot see what happens while it has no power, the recovered inventory may be out of date, for example because a drill was taken out overnight. The normal rule for removal would not discover this until the van had driven off and the driver was already on the road. After a restart, the device instead compares the recovered inventory with new replies straight away, even while the van is parked. The drawback is that a tag that is difficult to read may be reported as missing although the tool is still in the van.
+If a worker took a drill out overnight, the recovered inventory will still list it. Waiting for the van to move would delay the warning until after departure. The device therefore checks the restored inventory against new replies while the van is still parked. A tool whose tag is difficult to read may then be reported missing even if it is still on board.
 
 \subsubsection{Position and route processing}
 \label{sec:edge-design-gps-saving}
 
-Every detection of a tool needs a time and, if possible, a position. The time comes from the GPS signal and is added when the tag is read (\reqref{F7}), so that it is correct even if the packet is delivered much later.
+A worker reviewing a journey needs to know when a tool was registered, even if the record reached the server hours later (\reqref{F7}). The device uses GPS time to timestamp readings independently of the upload.
 
-The position serves two purposes, and they place different demands on it. To show where a tool was last seen, the device always needs the newest position, even when the van is only moving slowly. To show the route of the van, it needs enough positions to recognise turns, stops and departures (\reqref{F4}, \reqref{F5}), but not all of them. GPS positions vary slightly from one moment to the next, so a route with every position would make a parked van appear to move. The solution is to handle the two separately: the newest position is always available for the tools, while only selected positions are saved for the route.
+The position of the van serves two purposes. To locate a missing tool, the device associates each reply with the latest available position. To display the route, it only needs enough positions to show turns, stops and departures (\reqref{F4}, \reqref{F5}). Small variations in the GPS readings would otherwise make a parked van appear to move. The device therefore selects which positions to save for the route independently of those it uses for tool registration.
 
 \subsubsection{Hardware selection}
 \label{sec:edge-design-hardware}
 
-The device needs a computer that can read both sensors and run the software described above. We considered both microcontrollers, such as the ESP32-S3 and the Raspberry Pi Pico, and a \glsxtrfull{sbc}. A microcontroller can communicate with the two sensors, but an \glsxtrshort{sbc} running Linux offers more of what the design needs. It can hold a local database, use the same TypeScript data definitions as the backend and run the different parts of the software in separate containers, which allows them to be developed independently.
+Both the ESP32-S3 and Raspberry Pi Pico microcontrollers could read the two sensors. We chose an \glsxtrfull{sbc} running Linux because it also supports a local database, the TypeScript data definitions shared with the backend and separate containers for independently developed applications.
 
-Among the available \glsxtrshort{sbc}s, we chose the Raspberry Pi~5 because we already had one and knew the platform from earlier work. It has one clear limitation. The board is rated for $0$ to $70\,^\circ$C \cite{rpi5productbrief}, whereas \reqref{N12} requires operation down to $-30\,^\circ$C. We accepted this for the prototype because we expect the heating and insulation of the vehicle to raise the temperature around the board above $2\,^\circ$C, slightly more than its lower limit, early in a journey. Cold starts remain an open question, which Sections~\ref{sec:test-temperature} and~\ref{sec:disc-temperature} return to.
+We chose the Raspberry Pi~5 because we already had one and were familiar with the platform. Its operating range of $0$ to $70\,^\circ$C \cite{rpi5productbrief} falls short of the $-30\,^\circ$C lower limit in \reqref{N12}. We accepted this limitation for the prototype. Sections~\ref{sec:test-temperature} and~\ref{sec:disc-temperature} consider what it means for a van parked outdoors overnight.
 
 \subsubsection{GPS antenna}
 \label{sec:edge-design-antenna}
 
-The positions are only as good as the signal that reaches the GPS receiver (\reqref{F4}). When the small, flat patch antenna supplied with the receiver became unreliable, we replaced it with a helical antenna, in which the signal is picked up by a wire wound as a spiral. We already had such an antenna (1550L), but it did not suit the GPS signal. The signal rotates as it travels, which is known as \glsxtrfull{rhcp}, and the antenna was wound for the opposite direction and made for 1550~MHz. It nevertheless gave a clear improvement, as Section~\ref{sec:test-gps-antenna} shows. This led us to build a second helix with the correct winding direction and with dimensions that match the GPS L1 frequency of 1575.42~MHz \cite[Secs.~3.3.1.1 and 3.3.1.9]{isgps200n}. \autoref{fig:helix-dimensions} shows this design.
+When the supplied patch antenna became unreliable, we tried a helical antenna we already had. This first helix (1550L) was designed for 1550~MHz and wound in the opposite direction to the \glsxtrfull{rhcp} of GPS L1 signals. Even so, reception improved (Section~\ref{sec:test-gps-antenna}). For the second helix (\autoref{fig:helix-dimensions}), we reversed the winding and adjusted its dimensions to the GPS L1 frequency of 1575.42~MHz \cite[Secs.~3.3.1.1 and 3.3.1.9]{isgps200n}.
 
 \setlength{\intextsep}{8pt}
 \begin{figure}[H]
@@ -88,10 +88,10 @@ The positions are only as good as the signal that reaches the GPS receiver (\req
 
 \noindent
 \begin{minipage}[c]{.46\linewidth}
-A helix standing upright is most sensitive to signals from directly above \cite{kraus2002antennas}. \autoref{fig:helix-pattern} shows the sensitivity we expect from our design, calculated with a model by Kraus \cite[Sec.~7-7]{kraus1988helix}.
+An upright helix is most sensitive to signals from directly above \cite{kraus2002antennas}. We used the model by Kraus \cite[Sec.~7-7]{kraus1988helix} to estimate how sensitivity varies with direction (\autoref{fig:helix-pattern}).
 
 \medskip
-The sensitivity has fallen to half at about $27^\circ$ to either side of vertical. Satellites lower in the sky are received less well. This is a disadvantage, because a receiver benefits from satellites spread across the sky \cite[Sec.~2.3]{ubloxgnssantennas}. Section~\ref{sec:test-gps-antenna} compares the prediction with the signals we received.
+The model predicts half power at about $27^\circ$ either side of vertical. This narrow beam may limit reception from satellites spread across the sky \cite[Sec.~2.3]{ubloxgnssantennas}. Section~\ref{sec:test-gps-antenna} examines the measured signals.
 \end{minipage}\hfill
 \begin{minipage}[c]{.51\linewidth}
     \centering

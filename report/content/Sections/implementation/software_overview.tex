@@ -2,7 +2,7 @@
 \label{sec:software-overview}
 \begingroup
 \captionsetup{width=.95\linewidth}
-Before the individual parts are described, this section explains how the code is divided and how the parts work together. The project consists of four applications and two packages of shared code, all kept in one repository. The package manager pnpm installs what each of them needs and lets the applications use the shared code directly \cite{projectPnpm}.
+The project consists of four applications and two shared packages in a single repository. The package manager pnpm installs their dependencies and lets the applications use the shared packages directly \cite{projectPnpm}.
 
 \autoref{fig:software-packages} shows the six parts in a package diagram drawn in the Unified Modeling Language (UML) \cite{projectUML}. An arrow from one part to another means that the first uses code from the second.
 
@@ -13,7 +13,7 @@ Before the individual parts are described, this section explains how the code is
     \label{fig:software-packages}
 \end{figure}
 
-The two applications on the left run in the vehicle, on a Raspberry Pi~5 (the Pi). The first, \texttt{sensors}, reads the RFID reader and the GPS receiver and passes the readings on to the second, \texttt{sync}. This application keeps the inventory up to date, selects the positions that describe the route and sends the results to the server. Together they carry out processes~1 and~2 in \autoref{fig:system_architecture}. Since they only exchange messages and share no code of their own, one can be changed or restarted without the other.
+The two applications on the left run in the vehicle, on a Raspberry Pi~5 (the Pi). The first, \texttt{sensors}, collects readings from the RFID reader and GPS receiver. It passes them to \texttt{sync}, which keeps the inventory up to date, selects the positions that describe the route and sends the results to the server. Together they carry out processes~1 and~2 in \autoref{fig:system_architecture}. The applications exchange messages, so either can be restarted independently.
 
 The two applications on the right carry out processes~3 and~4. The \texttt{server} receives data from the vehicles and answers questions about it, while \texttt{web} presents the answers to the user. The arrow between them exists because \texttt{web} uses the server's own description of its interface, so that mistakes in a request are found during development rather than by the user \cite{projectHonoRPC}.
 
@@ -21,7 +21,7 @@ All four applications depend on the package \texttt{contract}, which defines the
 
 \subsubsection{Delivery of a tool registration}
 \label{sec:system-delivery}
-To show how the parts work together in practice, we follow one registration from the vehicle to the server, using the drill from Section~\ref{sec:system-overview}. The drill has just been placed in the van, its tag has replied to the reader for the first time, and the device knows its own position. \autoref{fig:registration-sequence} begins when the tag replies again at least ten seconds later, which confirms that the drill is on board. The diagram is read from top to bottom. Solid arrows show requests and dashed arrows show the answers to them \cite{projectUML}.
+To show how the parts work together in practice, we follow one registration from the vehicle to the server, using the drill from Section~\ref{sec:system-overview}. The drill has just been placed in the van, its tag has replied to the reader for the first time, and the device knows its own position. \autoref{fig:registration-sequence} begins when the tag replies again at least ten seconds later, prompting the device to register the drill. The diagram is read from top to bottom. Solid arrows show requests and dashed arrows show the answers to them \cite{projectUML}.
 
 The upper part of the diagram takes place entirely inside the van. The \texttt{sensors} application sends the reply to \texttt{sync}, which saves the registration in the local database (SQLite) and confirms that it has been received. The drill is now part of the vehicle's inventory, but the server does not know about it yet.
 

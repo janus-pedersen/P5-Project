@@ -12,7 +12,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib import patheffects
-from matplotlib.patches import Circle
+from matplotlib.patches import Circle, Rectangle
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
@@ -117,10 +117,12 @@ def dimensions():
     geom = json.loads((folder / 'winding.json').read_text())
     ax = canvas(630, folder / 'assembly.png', (-72, 460, 597, 27), width=830)
     cx, cy = 550, 306
-    ax.imshow(Image.open(folder / 'winding.png'), extent=(cx-252, cx+252, cy+270, cy-270),
-              interpolation='lanczos')
+    winding = ax.imshow(Image.open(folder / 'winding.png'), extent=(cx-252, cx+252, cy+270, cy-270),
+                        interpolation='lanczos')
     scale = 540 / geom['height']
     radius, pitch = geom['diameter'] * scale / 2, geom['pitch'] * scale
+    # Keep the white margin of the winding render off the adjacent reflector.
+    winding.set_clip_path(Rectangle((cx-radius-8, cy-270), 2*radius+16, 540, transform=ax.transData))
     top = cy - geom['turns'] * pitch / 2
     left, right = cx - radius, cx + radius
 
