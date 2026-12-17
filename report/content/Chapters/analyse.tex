@@ -1,20 +1,24 @@
 \section{Analysis}
+Based on the findings from the State of the Art,  several practical and technical considerations have been identified that influence the requirements and design of the system. To address the problem statement, the system should not only be capable of identifying individual assets, but also storing and communicating the collected data in a way that provides value for the user. 
 
-a connection to the previous parts of the report
-make a analysis based off of soa: what is gonna work, what is not gonna work
+The environment, in which the system should operate, introduces several challenges regarding automatic asset identification. Assets could be stored inside containers, behind other assets or in different orientations. This makes it critical to use technology that does not need direct line sight. Companies may also use multiple vehicles, with a significant amount of assets in each, witch means that the cost and the maintenance also needs to be considered.  
 
-then move into how one could imagine that it could work
+The questionnaire responses (Appendix \ref{sec:appendix}) provide a supplementary insight to the considerations regarding the preferences for limited maintenance. Although the limited number of responses prevents generalization, these observations support the intention to minimize manual interaction during daily operations.
+(Userstories? eller use case diagram?)
 
-transistion to user stories
-then use case diagram
-(something more)
+Wireless identification of assets does not determine wether the absence of an assets indicate that the asset has been removed. The system should therefore distinguish temporary detection interruptions from actual changes in the vehicle inventory. As demonstrated by Heuer, Jung and Brell-Cokcan \cite{Heuer2025}, combining asset identification with geographical positioning allows assets to be located without individual positioning devices. The position and timestamp has to be preserved independently of when an asset is identified as missing, to ensure that the last known location of the asset is accurately represented. 
 
-\subsubsection{Quesitionaire}
-then the inclusion of the survey answers for more knowledge
-(a need for inclusing more technical info?)
+Because of the mobile system, it can not be assumed, that the system has continuous network connectivity. When combining edge computing with a store-and-forward approach, it enables local processing and storage until connectivity is restored. Furthermore, synchronization has to ensure data integrity and device authentication, whilst the main system has to account for potentially outdated information. 
 
-then transistion into requirements
+Based on these considerations, the system should combine automatic asset identification, geographical positioning, local data processing, secure data synchronization and centralized asset management. These considerations, together with the technical limitations, form the basis of the following functional and non-functional requirements. 
 
-\input{report/content/Sections/analysis/requirements}
+\input{report/content/Sections/analysis/requirements} 
 
-At departure, the device must hold a complete inventory even when offline (\reqref{F8}, \reqref{N1}). We propose comparing its entries with an independent loading list, reporting the fraction of listed tools registered and counting extra entries separately. Otherwise a tool outside the van could mask a missing one. The device must retain changes for later delivery (\reqref{F9}, \reqref{N11}).
+\subsection{Evaluation of identification technologies}
+\label{sec:analysis-identification}
+
+The technologies presented in \autoref{sec:state-of-art} provide different approaches to identifying and tracking physical assets. While each technology has its own advantages and limitations, their suitability for this project depends on the environment in which the system is intended to operate, as well as the requirements established in the previous section.
+
+Of particular importance is the ability to automatically identify multiple tools distributed throughout the cargo area of a vehicle, without requiring manual interaction from the worker (\reqref{F1}, \reqref{F6}, \reqref{N6}). Furthermore, the cost and maintenance requirements associated with each individual asset must be considered, as these increase with the number of assets being tracked.
+
+\input{report/content/Sections/analysis/rfid_analysis}

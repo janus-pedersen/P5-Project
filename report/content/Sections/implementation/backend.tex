@@ -7,10 +7,10 @@
 %     - Søge efter værktøj > finde tag > finde packets 
 
 \subsection{Backend}
-This section will go into details regarding the actual implementation of the backend server. What libraries and packages were used, and how we went about deploying it to the cloud.
+This section describes how the backend architecture presented in \autoref{sec:backend-design} was implemented. It covers the selection and integration of libraries and frameworks, the implementation of data storage and communication interfaces, as well as the configuration and deployment of the backend to the cloud infrastructure.
 
 \subsubsection{Monorepo}
-All of the coded related to this project lies in a monorepo. The repository contains the source code for the backend server, the frontend client, as well as the edge device containers. That way, they are able to leverage references to each other to catch syntax and logical errors at build time instead of later on while testing the final product.
+All of the code related to this project lies in a monorepo. The repository contains the source code for the backend server, the frontend client, as well as the edge device containers. That way, they are able to leverage references to each other to catch syntax and logical errors at build time instead of later on while testing the final product.
 
 The repository also contained a shared package that was used by both the backend server and the edge device. It described the interface between the two, how each request from the edge device should be structured, and what data was expected. That allowed the two to be developed independently of each other, as long as they both conformed to the shared 'contract'. It was defined using a library called Zod, which specializes in data validation. This allowed each definition to define strict limits and restrictions, such as regular expressions for strings, min. and max. values for numbers and other more detailed requirements. 
 

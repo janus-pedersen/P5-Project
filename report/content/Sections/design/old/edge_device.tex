@@ -42,7 +42,7 @@ The vehicle's USB-C port supplies power without changes to the wiring (N17). Whe
 The local processing described in Section~\ref{sec:system-overview} requires the device to associate each tag reply with a time and, where possible, a position. We use the GPS clock to date the reply when it is recorded (\reqref{F7}), even if delivery occurs much later.
 
 \label{sec:edge-design-gps-saving}
-A tag read needs the latest position, even during a slow manoeuvre. A route history needs enough points to distinguish turns, stops and departures (\reqref{F4}, \reqref{F5}). Recording every fluctuation could make a parked van appear to move. The device therefore keeps the latest fix available for tool registration independently of the points selected for the route.
+A tag read needs the latest position, even during a slow maneuver. A route history needs enough points to distinguish turns, stops and departures (\reqref{F4}, \reqref{F5}). Recording every fluctuation could make a parked van appear to move. The device therefore keeps the latest fix available for tool registration independently of the points selected for the route.
 
 
 

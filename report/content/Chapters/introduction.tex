@@ -1,19 +1,33 @@
 \section{Introduction}
-A tool shared between work vans may be needed at one site while it is still in a vehicle at another. Before leaving a site, a crew needs to know which tools are on board and where missing items were last registered.
 
-Coordination problems and theft provide separate reasons to keep track of equipment. Dansk Håndværk cites research by BUILD at Aalborg University estimating that errors, poor communication and inadequate coordination together waste the equivalent of 10--30\,\% of annual construction sector turnover \cite{Okking2025}. This estimate covers site operations as a whole. In a separate account of Danish police figures, Dansk Håndværk reports 4\,235 theft reports involving vans and trucks in 2024, a 20\,\% increase over 2023 \cite{DanskHaandvaerk2025}. Neither figure quantifies the losses that a tracking system could prevent.
+Companies operating in the construction and trade industries often rely on a large number of tools and other assets to perform their daily operations. These assets are frequently transported between jobs, construction sites and central storage facilities, making it difficult for employees to maintain an accurate overview of their whereabouts. When tools are misplaced, forgotten or stolen, employees may spend valuable time locating or replacing equipment rather than carrying out their intended tasks, potentially reducing productivity and overall profitability.
 
-This indicates a need ...
+A larger or more expensive tool shared between multiple work vans may, for example, be needed at one construction site while it remains in a van at another. Before leaving a site, employees need to know which tools are on board and where missing items were last located. Without this information, employees may have to contact colleagues, search multiple vehicles or return to previously visited locations. Furthermore, the absence of a particular tool may prevent an employee from carrying out a scheduled task, potentially causing delays in the daily operations of the company.
 
-\textbf{Problem statement:}
+Coordination problems and theft provide separate reasons to keep track of equipment. Dansk Håndværk ("Danish Craftsmanship") cites research by BUILD at Aalborg University estimating that errors, poor communication and inadequate coordination together waste the equivalent of 10\-30\,\% of annual construction sector turnover \cite{Okking2025}. This estimate covers site operations as a whole. In a separate account of Danish police figures, Dansk Håndværk reports 4\,235 theft reports involving vans and trucks in 2024, a 20\,\% increase over 2023 \cite{DanskHaandvaerk2025}. Neither figure quantifies the losses that a tracking system could prevent. However, the study identifies logistical inefficiencies as a significant source of waste within the construction industry. Interviews conducted as part of the study highlight how employees spend considerable time searching for materials and equipment, waiting for their availability and making unnecessary journeys to retrieve items that should already be present at the construction site. Furthermore, inadequate storage and placement of materials can result in damage, contributing to both process and product waste \cite[pp.~184--185]{Hansen2021}.
+
+One approach to maintaining an overview of a company's assets is to manually register equipment whenever it is moved from one location to another. Such an approach relies on employees consistently registering changes throughout their working day. In an environment where assets gets moved frequently, this approach introduces an unnecessary manual task to there existing workflow. It would therefore increase the value of the tool-tracking system, if the registration of assets was automated, allowing employees to continue their daily operations without having to actively interact with an asset management system.
+
+The use of Internet of Things (\acrshort{iot}) technologies provides the opportunity to collect data about physical assets to a digital system. By combining asset identification with geographical positioning, it may be possible to establish an overview of which assets are present within individual vehicles, as well as when and where an asset was last registered. Making this information available through a centralized system could allow employees to locate equipment across multiple vehicles without having to physically inspect each vehicle or contact individual colleagues.
+
+The purpose of this project is to investigate how \acrshort{iot} technologies can be utilized to develop an automated asset management system, with a focus on tools and equipment transported in work vehicles within the construction industry. Throughout the design, implementation and testing of a functional prototype, the project aims to evaluate the suitability of different technologies and architectural approaches for automatic asset registration, geographical positioning and secure data synchronization. Particular emphasis is placed on minimizing the need for manual user interaction and maintaining the primary functionality of the system during periods without internet connectivity.
+
+Based on the challenges presented above, the following problem statement and research questions have been defined.
+
+\begin{samepage}
+\textbf{Problem statement:} \newline
+\begin{center}
 How can IoT technologies be used to automatically register and locate a company's mobile assets in order to reduce losses and time spent dealing with misplaced or missing equipment?
+\end{center}
 
 \textbf{Research questions:}
 \begin{itemize}
     \item  Which technologies are suitable for automatically identifying and registering mobile assets inside a vehicle?
-    \item How can the system identify missing or misplaced assets and present this information in a useful way to the user?
+    \item How can the system identify missing or misplaced assets?
     \item How can you securely synchronize edge device information to the cloud, using existing web technologies?
 \end{itemize}
+\end{samepage}
+
 
 % \subsubsection{mulige kilder til andre steder i rapporten}
 % https://dhv.dk/pressemeddelelser/en-byggeplads-er-som-et-orkester/

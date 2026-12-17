@@ -1,25 +1,27 @@
 \section{Discussion}
 \label{sec:discussion}
 
+
+\begin{itemize}
+    \item How can we argue that the system has been developed to handle a distributed load from many devices? How could you potentially simulate a test
+\end{itemize}
+
+
 \subsection{Reliability of automatic registration}
 \label{sec:disc-inventory}
 \begin{itemize}
-    \item How much manual work does passive RFID save compared with barcode scanning? When would a battery-powered tag justify the extra maintenance?
+    \item When would a battery-powered tag justify the extra maintenance?
     \item Even in the best run, the tag replied in only 32 of 50 attempts (Section~\ref{sec:test-rfid-range}). How could a tool appear to leave and re-enter the van without moving?
     \item How does the ten-second delay affect a tool carried past the door and one loaded just before departure (Section~\ref{sec:test-automated})?
-    \item Would a second antenna reach tools behind metal cases and on lower shelves? How many more tools outside the van might it register?
     \item In the restart simulation, a disconnected reader caused the tracker to remove every tool. How could it distinguish a reader fault from an empty van?
-    \item All four respondents wanted both manual and automatic tracking (Appendix~\ref{app:questionnaire_responses}). When should a crew member check an uncertain reading?
 \end{itemize}
 
 \subsection{Locating a missing tool}
 \label{sec:disc-location}
 \begin{itemize}
     \item One box was left behind and the Pi recorded two removals. Why did the map show the right number of missing boxes but the wrong location (Section~\ref{sec:test-drop-off})?
-    \item The two positions were 1.66~km apart. How much can we infer from the driver's account without a record linking each tag to its box?
-    \item The tracker paired a GPS reading from 20:57:55 with a removal at 21:00:55. What would the time of the last tag reply add (\reqref{F18})?
-    \item Would warning the crew before departure save return trips? Weigh this against the risk of acting before three minutes of silence and 100~m of travel.
-    \item Could matching a stop in a yard to a nearby road direct a worker to the wrong entrance? Compare the original positions with the replay (Section~\ref{sec:impl-frontend}).
+    \item The tracker paired a GPS reading from 20:57:55 with a removal at 21:00:55, what limitations does this behaviou introduce?
+    \item Would warning the crew before departure save return trips? Weigh this against the risk of acting before three minutes of silence and 100~m of travel. Could a manual "checklist" button or something solve it better?
 \end{itemize}
 
 \newpage
@@ -28,15 +30,13 @@
 \begin{itemize}
     \item All 375 queued packets survived a restart, yet recording stopped for 77~minutes on the return journey (Section~\ref{sec:test-recovery}). What could a later upload recover?
     \item Should the Pi record a tool before it has a GPS fix? Consider a tool loaded and removed before the first position becomes available.
-    \item How can a colleague tell whether a van is offline, has lost its GPS signal or is still uploading while its sensors have stopped reporting?
-    \item After we corrected the DNS settings, uploads resumed during a controlled network change. Why does this leave the cause of the earlier failure uncertain?
+    \item How can a colleague tell whether a van is offline, has lost its GPS signal or is still uploading while its sensors have stopped reporting? How could other communication protocols solve these issues (like WebSockets)?
     \item Which updates can wait for Wi-Fi at the workshop? Compare the value of a mobile connection for colleagues with a local warning for the driver.
 \end{itemize}
 
 \subsection{Secure synchronisation across a fleet}
 \label{sec:disc-scaling}
 \begin{itemize}
-    \item The server required a device certificate, but the private key was stored in version control (Section~\ref{sec:test-auth}). How could a fleet operator restore trust in that device?
     \item How should the Pi distinguish a login page from confirmation of storage? If confirmation is lost, how can the server recognise a duplicate upload?
     \item A drill moves between vans while one is offline. If the older record arrives last, how should the server establish which van has the drill, especially after a clock reset?
     \item One van uploaded 711 packets in under a second (Section~\ref{sec:test-field}). Could the server handle simultaneous uploads from a fleet of 25 vans (Appendix~\ref{app:questionnaire_responses})?
@@ -53,8 +53,6 @@
 \begin{itemize}
     \item At a steady 3.0~W, the device would use 72~Wh per day. Is it worth drawing power while parked to detect tools being unloaded?
     \item Would less frequent scanning save power? Compare measurements of the complete device with those of the Pi alone (Section~\ref{sec:test-power}).
-    \item The Pi is rated down to $0\,^\circ$C, while \reqref{N12} extends to $-30\,^\circ$C. Would the cargo area warm up in time to register tools loaded before departure?
-    \item The second helix gave the strongest signals (\autoref{tab:test-gps-antenna}). Can we isolate the effect of winding direction when the dimensions and satellite positions also changed?
     \item Would a compact vehicle GPS antenna provide a suitable alternative to the helix? Compare mounting options and reception near buildings.
 \end{itemize}
 

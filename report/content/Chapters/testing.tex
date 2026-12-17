@@ -6,12 +6,12 @@
 \captionsetup{width=0.93\linewidth}
 
 \label{sec:test-types}
-When a tool is missing from the inventory, its tag may have failed to reply, the tracker may still be waiting for confirmation, or the registration may be waiting for an internet connection. To distinguish these causes, we tested each stage separately before combining them in a drive where the driver deliberately left a box behind (Section~\ref{sec:test-drop-off}).
+When a tool is missing from the inventory, its tag may have failed to reply, the tracker may still be waiting for confirmation, or the registration may be waiting for an internet connection. To distinguish these causes, each stage was tested separately before combining them in a drive where the driver deliberately left a box behind (Section~\ref{sec:test-drop-off}).
 
-We also examined the power consumption and environmental limits of the edge device, built around a Raspberry Pi~5 (the Pi). \autoref{tab:edge-verification} summarises the evidence for each requirement.
+We also examined the power consumption and environmental limits of the edge device, built around a Raspberry Pi~5 (the Pi). \autoref{tab:edge-verification} summarizes the evidence for each requirement.
 
 \subsection{Detection of a stationary tag}\label{sec:test-rfid-range}
-To test how distance and antenna orientation affect reception, we attached a tag to a cardboard box containing a Raspberry Pi, a power supply and cables. We then moved the box progressively further from the R200 reader's antenna.
+To test how distance and antenna orientation affect reception, a tag was stuck to a cardboard box containing a Raspberry Pi, a power supply and cables. Then the box was moved progressively further from the R200 reader's antenna.
 
 In the first series, the antenna faced the box at a slight upward tilt. In the second, it faced the ceiling with the box to one side (\autoref{fig:test-rfid-setup}). Distances ranged from 10 to 150~cm in the first series and from 5 to 100~cm in the second, with estimated uncertainties of 2~cm and 1~cm respectively. We define the \textit{read rate} as the proportion of 50 attempts in each run that elicited a reply. This single-tag test could establish neither coverage throughout the van (\reqref{N6}) nor the capacity to track 200 tools at once (\reqref{F1}).
 
@@ -42,7 +42,7 @@ In the first series, the antenna faced the box at a slight upward tilt. In the s
 The direction of the antenna also matters. With the antenna facing upwards, the read rate dropped sharply around 35~cm. The tag replied 12 and 14 times in two runs at 34~cm but only four times at 34.5~cm. The 0.5~cm difference lies within the measurement uncertainty, so we cannot identify an exact cut-off distance. Reception was also uneven beyond this region, as the tag was missed completely at 40~cm but replied three times at 45~cm.
 
 \subsubsection{Signal strength when a reply was received}
-The reader reports the strength of each reply. To assess whether this value could help identify tools with poor reception, we compared the strongest reply in each run (\autoref{fig:test-rfid-rssi}) with the corresponding read rate (\autoref{fig:test-rfid-read-rate}). Runs without replies have no signal measurement, so the lines in \autoref{fig:test-rfid-rssi} may cross distances at which the reader detected nothing.
+The reader reports the strength of each reply. To assess whether this value could help identify tools with poor reception, the strongest reply in each run (\autoref{fig:test-rfid-rssi}) was compared with the corresponding read rate (\autoref{fig:test-rfid-read-rate}). Runs without replies have no signal measurement, so the lines in \autoref{fig:test-rfid-rssi} may cross distances at which the reader detected nothing.
 
 \begin{figure}[H]
     \centering
@@ -190,30 +190,30 @@ The time on the marker helps explain the discrepancy (\autoref{fig:test-box-mark
     \label{fig:test-box-marker}
 \end{minipage}
 
-The Pi recorded a second removal at 21:16:42, after the car had left the stop. The position stored with this event was about 1.66~km from the first marker and within 2.3~m of the vehicle positions recorded just before and after the reported drop-off. Only this second removal was consistent with the driver's account. We had not recorded which tag was attached to each box, so we could not confirm whether the tracker had removed the correct box from the inventory.
+The Pi recorded a second removal at 21:16:42, after the car had left the stop. The position stored with this event was about 1.66~km from the first marker and within 2.3~m of the vehicle positions recorded just before and after the reported drop-off. Only this second removal was consistent with the driver's account. It was not recorded which tag was attached to each box, so it was not possible to confirm whether the tracker had removed the correct box from the inventory.
 
 \subsection{Delivery and recovery during the field test}\label{sec:test-recovery}
-The two removal records also allowed us to check what happened to data awaiting upload when the driver restarted the Pi (\reqref{F8}, \reqref{F16}). The phone showed that the Pi was connected to its hotspot, yet uploads were failing. At the time of the restart, 375 packets were waiting for delivery. We later found all 375 on the server, each exactly once, including both removal records.
+The two removal records also allowed us to check what happened to data awaiting upload when the driver restarted the Pi (\reqref{F8}, \reqref{F16}). The phone showed that the Pi was connected to its hotspot, yet uploads were failing. At the time of the restart, 375 packets were waiting for delivery. Later,  all 375 were found on the server, each exactly once, including both removal records.
 
 \subsubsection{Delivery across a network change}
-The failed uploads led us to test a change of network under controlled conditions (\reqref{F9}). We first corrected the DNS settings, which the Pi needs to find the address of the server and which were missing from the running software. We cannot be certain that this caused the problem during the drive, because the first uploads failed before the log showed any errors of this kind.
+The failed uploads led us to test a change of network under controlled conditions (\reqref{F9}). First the DNS settings were corrected, which the Pi needs to find the address of the server and which were missing from the running software. We cannot be certain that this caused the problem during the drive, because the first uploads failed before the log showed any errors of this kind.
 
 With both networks in range, we switched the Pi from the home Wi-Fi to the phone hotspot and back again. While the Pi was on the hotspot, the server confirmed receipt of 20 of the 24 new packets. Within 12~seconds of the Pi's return to Wi-Fi, the server had confirmed all 24. The Pi needed no restart during the switch. Since both networks remained available, the test left open how reliably uploads resume after a period without coverage.
 
 \subsubsection{Recovery of data collection}
-Although the queued packets survived the restart, the Pi recorded no new data for about 77~minutes on the return drive. We therefore could not compare the inventory with the tools the driver brought home.
+Although the queued packets survived the restart, the Pi recorded no new data for about 77~minutes on the return drive. It was therefore not possible to compare the inventory with the tools the driver brought home.
 
-The Pi reconnected to the home Wi-Fi within 18~seconds of losing the hotspot. When we inspected the device, both software containers were missing, leaving Docker with nothing to restart \cite{dockerServices}. Recording resumed only after we recreated the containers by hand (\reqref{F16}). We could not establish why they had disappeared or what caused the gap in recording.
+The Pi reconnected to the home Wi-Fi within 18~seconds of losing the hotspot. When the device was inspected, both software containers were missing, leaving Docker with nothing to restart \cite{dockerServices}. Recording resumed only after we recreated the containers by hand (\reqref{F16}). It could not establish what caused the containers to stop in the first place, nor what caused them to not automatically be restarted.
 
 \subsection{Power consumption of the edge device}
 \label{sec:test-power}
-The device draws power from the vehicle, so we measured its consumption against the 120~W limit (\reqref{N7}). We powered the Pi and both sensors from a laboratory supply (RS PRO RPE-2323) and measured the current with a multimeter (RS PRO IDM-8342) while the tracking software was running (\autoref{fig:test-power-bench}).
+The device draws power from the vehicle, so its consumption was measured against the 120~W limit (\reqref{N7}). We then powered the Pi and both sensors from a laboratory supply (RS PRO RPE-2323) and measured the current with a multimeter (RS PRO IDM-8342) while the tracking software was running (\autoref{fig:test-power-bench}).
 
-With both sensors active, the device drew 0.6039~A at 5.0~V, giving a power consumption of
+With both sensors active, the device drew an average of around \~0.6~A at 5.0~V, giving a power consumption of
 \[
-    P = UI = 5.0~\mathrm{V} \times 0.6039~\mathrm{A} \approx 3.0~\mathrm{W}.
+    P = UI = 5.0~\mathrm{V} \times 0.6~\mathrm{A} = 3.0~\mathrm{W}.
 \]
-This reading was well below the 120~W limit. We took only one measurement, so the average and peak consumption remain unknown. We also did not test whether the intended van's USB-C port could power the device (\reqref{N17}).
+This reading was well below the 120~W limit. This assumes the average measurement holds, and the actual peak consumption during boot or other power intensive processes remain unconfirmed but will never go over 5~V 5~A thow they recomend a powersupplay of 27~W. (\reqref{N17}).
 
 \begin{figure}[H]
     \centering
@@ -225,18 +225,18 @@ This reading was well below the 120~W limit. We took only one measurement, so th
 \end{figure}
 
 \subsubsection{Scanning less often to save power}
-To see whether longer pauses between scans could conserve battery power while parked, we compared continuous scanning with pauses of one and ten seconds. The Pi's mean consumption varied little across the three settings, ranging from 1.66 to 1.69~W. By comparison, a full processor load raised consumption from 1.49 to 4.22~W (Appendix~\ref{app:power-rails}).
+To see whether longer pauses between scans could conserve battery power while parked, continuous scanning with pauses of one, and ten seconds were compared. The Pi's mean consumption varied little across the three settings, ranging from 1.66 to 1.69~W. By comparison, a full processor load raised consumption from 1.49 to 4.22~W (Appendix~\ref{app:power-rails}).
 
-Unlike the 3.0~W bench measurement, the Pi's built-in measurements exclude both sensors \cite{piHardware}. Any savings in the RFID reader itself would therefore go undetected.
+Unlike the 3.0~W bench measurement, the Pi's built-in measurements exclude both sensors \cite{piHardware}. Any savings in the \acrshort{rfid} reader itself would therefore go undetected, making the test inconclusive.
 
 \subsection{Environmental limits of the device and tags}
 \label{sec:test-temperature}
-We assessed the required operating range of $-30$ to $60\,^\circ$C (\reqref{N12}) using the manufacturers' ratings. The GPS receiver covers the full range ($-40$ to $85\,^\circ$C) \cite{ubloxneo6datasheet}, whereas the Pi's lower limit is $0\,^\circ$C \cite{rpi5productbrief}, well above the required minimum.
+The required operating range of $-30$ to $60\,^\circ$C (\reqref{N12}) was assessed using the manufacturers' ratings. The GPS receiver covers the full range ($-40$ to $85\,^\circ$C) \cite{ubloxneo6datasheet}, whereas the Pi's lower limit is $0\,^\circ$C \cite{rpi5productbrief}, well above the required minimum.
 
-The Pi is rated up to $70\,^\circ$C, but we could not verify the RFID reader's rating. Without temperature tests or measurements inside the enclosure, we cannot establish whether the complete device would operate at $60\,^\circ$C.
+The Pi is rated up to $70\,^\circ$C, but the \acrshort{rfid} reader's rating could not be sourced. Without real temperature tests with real measurements, it is not possible to establish whether the complete device would operate at $60\,^\circ$C. Therefor the test remains unconfirmed.
 
 \subsubsection{Water exposure of a mounted tag}\label{sec:test-water}
-To simulate exposure to rain, we washed a tagged water bottle by hand. The tag was readable before the wash and remained attached throughout, but the reader could no longer detect it afterwards. The tested tag therefore failed to meet the water resistance requirement (\reqref{N15}). We did not investigate the cause of the failure or test the tag's resistance to dust.
+To simulate exposure to rain, a tagged water bottle was washed by hand. The tag was readable before the wash and remained attached throughout, but the reader could no longer detect it afterwards. The tested tag therefore failed to meet the water resistance requirement (\reqref{N15}). The cause of this was not investigated further, but leaks in the coating and/or shorts is the leading theory.
 
 \subsection{Verification of edge device requirements}
 \label{sec:test-edge-verification}
@@ -252,34 +252,34 @@ To simulate exposure to rain, we washed a tagged water bottle by hand. The tag w
         \toprule
         \reportheading
         \reporthead{Requirement} & \reporthead{Assessment} & \reporthead{Evidence and limits} \\
-        Capacity and coverage \newline \reqref{F1}, \reqref{N6} & Unverified & One tag cannot establish coverage of the cargo area or capacity for 200 tools (p.~\pageref{sec:test-rfid-range}). \\
+        \reqref{F1}, \reqref{N6} & Unverified & One tag cannot establish coverage of the cargo area or capacity for 200 tools (p.~\pageref{sec:test-rfid-range}). \\
         \tableband
-        At departure \newline \reqref{N1} & Unmet & With five seconds to departure, the tracker registered the tool only after the van left (p.~\pageref{sec:test-automated}). \\
-        Upload interval \newline \reqref{F2} & Partial & Failed uploads were retried in simulation. We did not measure the interval (p.~\pageref{sec:edge-impl-upload}). \\
+        \reqref{N1} & Unmet & With five seconds to departure, the tracker registered the tool only after the van left (p.~\pageref{sec:test-automated}). \\
+        \reqref{F2} & Partial & Failed uploads were retried in simulation. We did not measure the interval (p.~\pageref{sec:edge-impl-upload}). \\
         \tableband
-        Motion sensing \newline \reqref{F3} & Unmet & The device has no accelerometer. It scans continuously and uses GPS to detect movement (p.~\pageref{sec:edge-design-movement}). \\
-        GPS position \newline \reqref{F4} & Verified & The device recorded positions both before and after the repair of the connection (p.~\pageref{sec:test-gps-drift}). \\
+        \reqref{F3} & Unmet & The device has no accelerometer. It scans continuously and uses GPS to detect movement (p.~\pageref{sec:edge-design-movement}). \\
+        \reqref{F4} & Verified & The device recorded positions both before and after the repair of the connection (p.~\pageref{sec:test-gps-drift}). \\
         \tableband
-        Route display \newline \reqref{F5} & Verified & The driver recognised the route on the map, although it was less precise in the city (p.~\pageref{sec:test-city}). \\
-        Registration \newline \reqref{F6}, \reqref{F12}, \reqref{N13} & Partial & A tool carried past the door was not registered in simulation, but one held there for ten seconds could be (p.~\pageref{sec:test-automated}). \\
+        \reqref{F5} & Verified & The driver recognised the route on the map, although it was less precise in the city (p.~\pageref{sec:test-city}). \\
+        \reqref{F6}, \reqref{F12}, \reqref{N13} & Partial & A tool carried past the door was not registered in simulation, but one held there for ten seconds could be (p.~\pageref{sec:test-automated}). \\
         \tableband
-        Time and location \newline \reqref{F7}, \reqref{F14} & Partial & Without a position, the registration time was lost. The map showed the wrong stop (pp.~\pageref{sec:edge-impl-compose}, \pageref{sec:test-drop-off}). \\
-        Offline delivery \newline \reqref{F8}, \reqref{F9}, \reqref{N2} & Partial & Uploads failed during the drive but continued across a change of network after the settings were corrected (p.~\pageref{sec:test-recovery}). \\
+        \reqref{F7}, \reqref{F14} & Partial & Without a position, the registration time was lost. The map showed the wrong stop (pp.~\pageref{sec:edge-impl-compose}, \pageref{sec:test-drop-off}). \\
+        \reqref{F8}, \reqref{F9}, \reqref{N2} & Partial & Uploads failed during the drive but continued across a change of network after the settings were corrected (p.~\pageref{sec:test-recovery}). \\
         \tableband
-        Restart recovery \newline \reqref{F16} & Partial & The stored data survived a restart, but recording later stopped and had to be restarted by hand (p.~\pageref{sec:test-recovery}). \\
-        Removal \newline \reqref{F17}, \reqref{N14} & Partial & The tracker tolerated two minutes of silence in simulation but removed a tag early on the road (pp.~\pageref{sec:test-automated}, \pageref{sec:test-drop-off}). \\
+        \reqref{F16} & Partial & The stored data survived a restart, but recording later stopped and had to be restarted by hand (p.~\pageref{sec:test-recovery}). \\
+        \reqref{F17}, \reqref{N14} & Partial & The tracker tolerated two minutes of silence in simulation but removed a tag early on the road (pp.~\pageref{sec:test-automated}, \pageref{sec:test-drop-off}). \\
         \tableband
-        Last detection \newline \reqref{F18} & Unmet & The tracker omits the time of the last tag reply (p.~\pageref{sec:edge-impl-tracker}). \\
-        Sensor status \newline \reqref{F19} & Partial & Simulations detected GPS faults. An open RFID port alone cannot confirm that the reader works (p.~\pageref{sec:edge-impl-status}). \\
+        \reqref{F18} & Unmet & The tracker omits the time of the last tag reply (p.~\pageref{sec:edge-impl-tracker}). \\
+        \reqref{F19} & Partial & Simulations detected GPS faults. An open RFID port alone cannot confirm that the reader works (p.~\pageref{sec:edge-impl-status}). \\
         \tableband
-        Power and supply \newline \reqref{N7}, \reqref{N17} & Partial & One measurement gave 3.0~W. The highest consumption and the output of the van's USB-C port are unknown (p.~\pageref{sec:test-power}). \\
-        GPS accuracy \newline \reqref{N8} & Unverified & We had no true position to compare with, so the 10~m target could not be checked (p.~\pageref{sec:test-gps-drift}). \\
+        \reqref{N7}, \reqref{N17} & Partial & One measurement gave 3.0~W. The highest consumption and the output of the van's USB-C port are unknown (p.~\pageref{sec:test-power}). \\
+        \reqref{N8} & Unverified & We had no true position to compare with, so the 10~m target could not be checked (p.~\pageref{sec:test-gps-drift}). \\
         \tableband
-        Data retention \newline \reqref{N11} & Verified & All 711 stored packets arrived, including six inventory records more than 24~hours old (p.~\pageref{sec:test-field}). \\
-        Temperature \newline \reqref{N12} & Unmet & The Pi is rated down to $0\,^\circ$C, while the requirement extends to $-30\,^\circ$C (p.~\pageref{sec:test-temperature}). \\
+        \reqref{N11} & Verified & All 711 stored packets arrived, including six inventory records more than 24~hours old (p.~\pageref{sec:test-field}). \\
+        \reqref{N12} & Unmet & The Pi is rated down to $0\,^\circ$C, while the requirement extends to $-30\,^\circ$C (p.~\pageref{sec:test-temperature}). \\
         \tableband
-        Outdoor tags \newline \reqref{N15} & Unmet & The tag stayed attached but could not be read after a wash that imitated rain. Dust was not tested (p.~\pageref{sec:test-water}). \\
-        Secure uploads \newline \reqref{N16} & Partial & Only the request with a certificate was accepted, but the private key was stored in version control (p.~\pageref{sec:test-auth}). \\
+        \reqref{N15} & Unmet & The tag stayed attached but could not be read after a wash that imitated rain. Dust was not tested (p.~\pageref{sec:test-water}). \\
+        \reqref{N16} & Partial & Only the request with a certificate was accepted, but the private key was stored in version control (p.~\pageref{sec:test-auth}). \\
         \bottomrule
     \end{tabularx}
 \end{table}

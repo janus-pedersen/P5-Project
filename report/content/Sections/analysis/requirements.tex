@@ -1,9 +1,10 @@
 \clearpage
 \subsection{Requirements}
 
-A missing tool and a missed tag reply can look identical to a reader. A useful inventory must distinguish the two and tell the worker when and where the tool was last seen.
+From the analysis, together with the learning requirements and curriculum for the semester, the following requirements were formulated. They have been split into two groups, functional and non-functional, denoted by either \verb|F| or \verb|N|.
 
-We propose F17--F19 and N13--N17 based on the prototype evaluation. Parentheses mark provisional priorities. A dash indicates an unassigned priority.
+Additionally, each requirement has been labeled with a priority, depending on it's importance to the system. The priority follows the MOSCOW model, with "Must Have", all the way to "Won't Have". 
+
 
 \begin{table}[H]
     \reporttable
@@ -11,61 +12,61 @@ We propose F17--F19 and N13--N17 based on the prototype evaluation. Parentheses 
     \label{tab:Functional_requirement_table}
     \setlength{\tabcolsep}{4pt}
     \renewcommand{\arraystretch}{1.13}
-    \begin{tabularx}{\linewidth}{llYl}
+    \begin{tabularx}{\linewidth}{lYl}
         \toprule
         \reportheading
-        \reporthead{ID} & \reporthead{Function} & \reporthead{Required behaviour} & \reporthead{Priority} \\
+        \reporthead{ID} & \reporthead{Required behaviour} & \reporthead{Priority} \\
+        \midrule
 
         \requirement{F1}{Track at least 200 assets simultaneously}
-            & Capacity & \reqdesc{F1}. & Must have \\
+            & \reqdesc{F1}. & Must have \\
         \tableband
         \requirement{F2}{Send queued updates to the server periodically}
-            & Transmission & \reqdesc{F2}. & Must have \\
+            & \reqdesc{F2}. & Must have \\
         \requirement{F3}{Use an accelerometer to detect van movement and start a scan}
-            & Motion detection & \reqdesc{F3}. & Should have \\
+            & \reqdesc{F3}. & Could have \\
         \tableband
         \requirement{F4}{Determine the device position using GPS}
-            & Positioning & \reqdesc{F4}. & --- \\
+            & \reqdesc{F4}. & Must have \\
         \requirement{F5}{Display the vehicle route using GPS positions}
-            & Route tracking & \reqdesc{F5}. & Should have \\
+            & \reqdesc{F5}. & Should have \\
         \tableband
         \requirement{F6}{Register assets without manual input}
-            & Automatic scanning & \reqdesc{F6}. & Must have \\
+            & \reqdesc{F6}. & Must have \\
         \requirement{F7}{Record the time of each asset registration}
-            & Timestamps & \reqdesc{F7}. & Must have \\
+            & \reqdesc{F7}. & Must have \\
         \tableband
         \requirement{F8}{Store data locally while the server is unreachable}
-            & Local storage & \reqdesc{F8}. & --- \\
+            & \reqdesc{F8}. & Must have \\
         \requirement{F9}{Resume uploads automatically when connectivity returns, including after a network change}
-            & Synchronisation & \reqdesc{F9}. & --- \\
+            & \reqdesc{F9}. & Should have \\
         \tableband
         \requirement{F10}{Link asset identifiers to names and descriptions in the web application}
-            & Asset details & \reqdesc{F10}. & --- \\
+            & \reqdesc{F10}. & Must have \\
         \requirement{F11}{Register multiple devices and vehicles}
-            & Device registration & \reqdesc{F11}. & --- \\
+            & \reqdesc{F11}. & Must have \\
         \tableband
-        \requirement{F12}{Register each asset only once per scan}
-            & Duplicate detection & \reqdesc{F12}. & --- \\
+        \requirement{F12}{Upload each asset only once per scan}
+            & \reqdesc{F12}. & Must Have \\
         \requirement{F13}{Search and filter assets in the web application}
-            & Asset search & \reqdesc{F13}. & --- \\
+            & \reqdesc{F13}. & Should have \\
         \tableband
         \requirement{F14}{Show each asset's last known location and registration time in the web application}
-            & Last known location & \reqdesc{F14}. & Should have \\
+            & \reqdesc{F14}. & Should have \\
         \requirement{F15}{Record asset transfers between vehicles}
-            & Movement history & \reqdesc{F15}. & --- \\
+            & \reqdesc{F15}. & Should have \\
         \tableband
         \requirement{F16}{Resume automatically after a restart or power loss}
-            & Recovery & \reqdesc{F16}. & --- \\
+            & \reqdesc{F16}. & Must have \\
         \requirement{F17}{Automatically remove a tool from the inventory when the vehicle leaves it behind}
-            & Removal & \reqdesc{F17}. & (Must have) \\
+            & \reqdesc{F17}. & Must have \\
         \tableband
         \requirement{F18}{Retain the time and available position of the last tag reply separately from the removal time}
-            & Last detection & \reqdesc{F18}. & (Must have) \\
+            & \reqdesc{F18}. & Must have \\
         \requirement{F19}{Report a disconnected reader and distinguish a lost GPS fix from a silent receiver}
-            & Sensor status & \reqdesc{F19}. & (Should have) \\
+            & \reqdesc{F19}. & Should have \\
         \bottomrule
     \end{tabularx}
-    \reportnote{\reqref{F3} retains the original motion trigger. The prototype scans continuously (page~\pageref{sec:edge-design-movement}).}
 \end{table}
 
 \begin{table}[H]
@@ -74,52 +75,52 @@ We propose F17--F19 and N13--N17 based on the prototype evaluation. Parentheses 
     \label{tab:Nonfunctional_requirement_table}
     \setlength{\tabcolsep}{4pt}
     \renewcommand{\arraystretch}{1.17}
-    \begin{tabularx}{\linewidth}{llYl}
+    \begin{tabularx}{\linewidth}{lYl}
         \toprule
         \reportheading
-        \reporthead{ID} & \reporthead{Area} & \reporthead{Required performance or condition} & \reporthead{Priority} \\
-        \requirement{N1}{Register every tagged tool on board by departure}
-            & Asset detection & \reqdesc{N1}. & Must have \\
+        \reporthead{ID} & \reporthead{Required performance or condition} & \reporthead{Priority} \\
+        \requirement{N1}{Register every tagged tool on board by departure} 
+            & \reqdesc{N1}. & Must have \\
         \tableband
         \requirement{N2}{Synchronise inventory changes with the server}
-            & Synchronisation & \reqdesc{N2}. & (Must have) \\
+            & \reqdesc{N2}. & (Must have) \\
         \requirement{N3}{Display available assets in a graphical interface in the web application}
-            & User interface & \reqdesc{N3}. & (Must have) \\
+            & \reqdesc{N3}. & (Must have) \\
         \tableband
         \requirement{N4}{Show asset updates in real time in the web application}
-            & Live updates & \reqdesc{N4}. & (Should have) \\
+            & \reqdesc{N4}. & (Should have) \\
         \requirement{N5}{Show device locations in the web application}
-            & Device location & \reqdesc{N5}. & (Must have) \\
+            & \reqdesc{N5}. & (Must have) \\
         \tableband
         \requirement{N6}{Track assets throughout the van's cargo area}
-            & Cargo coverage & \reqdesc{N6}. & --- \\
+            & \reqdesc{N6}. & --- \\
         \requirement{N7}{Keep total device power below 120~W}
-            & Power & \reqdesc{N7}. & Must have \\
+            & \reqdesc{N7}. & Must have \\
         \tableband
         \requirement{N8}{Locate the device to within 10~m under open sky}
-            & GPS accuracy & \reqdesc{N8}. & --- \\
+            & \reqdesc{N8}. & --- \\
         \requirement{N9}{Support the web application on desktop and mobile}
-            & Compatibility & \reqdesc{N9}. & Should have \\
+            & \reqdesc{N9}. & Should have \\
         \tableband
         \requirement{N10}{Under normal network conditions, display inventory changes in the web application within 10~s of scan completion}
-            & Update latency & \reqdesc{N10}. & Could have \\
+            & \reqdesc{N10}. & Could have \\
         \requirement{N11}{Preserve all collected asset data during network outages of up to 24~hours}
-            & Data retention & \reqdesc{N11}. & Must have \\
+            & \reqdesc{N11}. & Must have \\
         \tableband
         \requirement{N12}{Keep the device operational from $-30$ to $60\,^\circ$C}
-            & Temperature & \reqdesc{N12}. & Should have \\
+            & \reqdesc{N12}. & Should have \\
         \requirement{N13}{Exclude tools carried past the open door without being loaded}
-            & False additions & \reqdesc{N13}. & (Should have) \\
+            & \reqdesc{N13}. & (Should have) \\
         \tableband
         \requirement{N14}{Retain a loaded tool in the inventory during a two-minute gap in replies while driving}
-            & False removals & \reqdesc{N14}. & (Must have) \\
+            &  \reqdesc{N14}. & (Must have) \\
         \requirement{N15}{Tool tags must remain attached and readable after exposure to rain and dust on site}
-            & Outdoor use & \reqdesc{N15}. & (Should have) \\
+            & \reqdesc{N15}. & (Should have) \\
         \tableband
         \requirement{N16}{Authenticate the device and preserve confidentiality and integrity during uploads}
-            & Secure uploads & \reqdesc{N16}. & (Must have) \\
+            & \reqdesc{N16}. & (Must have) \\
         \requirement{N17}{Power the complete device from an existing vehicle USB-C port without modifying the wiring}
-            & Installation & \reqdesc{N17}. & (Should have) \\
+            & \reqdesc{N17}. & (Should have) \\
         \bottomrule
     \end{tabularx}
     \reportnote{The departure check (\reqref{N1}) and network change (\reqref{F9}) are proposed clarifications. The two-minute gap (\reqref{N14}) comes from a simulation (p.~\pageref{sec:test-automated}). Its frequency in a loaded van is unknown.}
