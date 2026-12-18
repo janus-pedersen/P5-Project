@@ -1,7 +1,7 @@
 \section{Discussion}
 \label{sec:discussion}
 
-The developed prototype demonstrates how \acrshort{rfid}, GPS, edge computing and existing web technologies can be combined to establish an automated asset management system. However, the test results reveal several limitations that affect the reliability and practical applicability of the system. The following sections discuss the technological and architectural decisions in relation to these findings, the established requirements and the intended operating environment.
+The developed prototype demonstrates how \acrshort{rfid}, \acrshort{gps}, edge computing and existing web technologies can be combined to establish an automated asset management system. However, the test results reveal several limitations that affect the reliability and practical applicability of the system. The following sections discuss the technological and architectural decisions in relation to these findings, the established requirements and the intended operating environment.
 
 \subsection{Reliability of automatic tool registration}
 \label{sec:disc-inventory}
@@ -12,19 +12,19 @@ A tool can remain on a shelf and still appear to have been unloaded if its tag s
 
 The extent to which poor reception can be compensated for through software is limited. Tag orientation, metallic surfaces and nearby liquids can negatively affect reception \cite{etsiUhfInstallation}, while the water exposure test demonstrated that environmental conditions can render a tag unreadable. Waterproof tags, and tags designed for metallic surfaces \cite{hidExoTags}, combined with alternative antenna configurations, could improve detection reliability.
 
-Battery-powered BLE beacons could also be reconsidered for particularly valuable assets or assets that are difficult to identify reliably using passive \acrshort{rfid}. Although this introduces additional costs and maintenance requirements, a hybrid approach could provide greater reliability without requiring battery-powered tags for every tool.
+Battery-powered \acrshort{ble} beacons could also be reconsidered for particularly valuable assets or assets that are difficult to identify reliably using passive \acrshort{rfid}. Although this introduces additional costs and maintenance requirements, a hybrid approach could provide greater reliability without requiring battery-powered tags for every tool.
 
 Another consideration is the distinction between the absence of an asset and the absence of reliable sensor observations. As demonstrated during testing, a disconnected \acrshort{rfid} reader can result in incorrect inventory changes. Introducing an unknown inventory state during sensor failures could prevent the system from presenting misleading information.
 
 
 \subsection{Reliability of asset localization}
-As demonstrated by Heuer, Jung and Brell-Cokcan \cite{Heuer2025}, combining \acrshort{rfid} observations with geographical positioning allows assets to be located without individual positioning devices. The reliability of this approach depends on both the availability of GPS positions and the consistency of \acrshort{rfid} reception.
+As demonstrated by Heuer, Jung and Brell-Cokcan \cite{Heuer2025}, combining \acrshort{rfid} observations with geographical positioning allows assets to be located without individual positioning devices. The reliability of this approach depends on both the availability of \acrshort{gps} positions and the consistency of \acrshort{rfid} reception.
 
-During the field test presented in \autoref{sec:test-drop-off}, the location associated with a missing asset did not correspond to its actual drop-off location. Improving GPS accuracy alone would therefore not necessarily improve asset localization, as intermittent \acrshort{rfid} reception may cause an asset to be associated with an earlier position.
+During the field test presented in \autoref{sec:test-drop-off}, the location associated with a missing asset did not correspond to its actual drop-off location. Improving \acrshort{gps} accuracy alone would therefore not necessarily improve asset localization, as intermittent \acrshort{rfid} reception may cause an asset to be associated with an earlier position.
 
-The recorded position represents the location of the vehicle rather than the exact location of the asset. Once an asset is outside the range of the \acrshort{rfid} reader, its subsequent movements cannot be determined. Preserving the timestamp of the last successful tag reply independently of the removal event, as specified in \reqref{F18}, together with the age of the associated GPS position, would provide a more accurate representation of the available information.
+The recorded position represents the location of the vehicle rather than the exact location of the asset. Once an asset is outside the range of the \acrshort{rfid} reader, its subsequent movements cannot be determined. Preserving the timestamp of the last successful tag reply independently of the removal event, as specified in \reqref{F18}, together with the age of the associated \acrshort{gps} position, would provide a more accurate representation of the available information.
 
-GPS measurements demonstrate that the system can record vehicle routes. Without an independent measurement of the vehicle's actual position, the 10 m accuracy requirement (\reqref{N8}) could not be verified. Further testing against a known geographical reference is required to determine whether the system meets this requirement.
+\acrshort{gps} measurements demonstrate that the system can record vehicle routes. Without an independent measurement of the vehicle's actual position, the 10 m accuracy requirement (\reqref{N8}) could not be verified. Further testing against a known geographical reference is required to determine whether the system meets this requirement.
 
 \subsection{Choice of edge computing platform}
 \label{sec:disc-power}

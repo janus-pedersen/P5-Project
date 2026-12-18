@@ -57,24 +57,24 @@ At a given signal strength, however, the number of replies varied considerably. 
 
 \subsection{From replies to inventory changes}\label{sec:test-automated}
 \label{sec:edge-impl-tests}
-Even in the best run, the reader missed the stationary tag on 18 of 50 attempts. A single missed reply therefore tells us little about whether a tool has left the van. To test how the tracker handles gaps in reception, we supplied it with simulated RFID and GPS readings at known times and checked the events it recorded.
+Even in the best run, the reader missed the stationary tag on 18 of 50 attempts. A single missed reply therefore tells us little about whether a tool has left the van. To test how the tracker handles gaps in reception, we supplied it with simulated \acrshort{rfid} and \acrshort{gps} readings at known times and checked the events it recorded.
 
 In one simulation, the tag replied four times within a second, as it might when a worker carries a tool past the open door. The tracker ignored this brief encounter (\reqref{N13}). A reply ten seconds after the first triggered registration, and further replies created no duplicates (\reqref{F6}, \reqref{F12}). The same delay can leave a newly loaded tool off the inventory at departure. When we simulated a van leaving after five seconds, the tracker registered the tool five seconds into the journey, even though its tag had replied every second (\reqref{N1}).
 
-Once registered, a tool remained in the inventory through a two-minute gap in replies while driving (\reqref{N14}) and an hour without replies while parked. The tracker removed it after three minutes of silence once the van had moved more than 100~m (\reqref{F17}). In a simulation with two tools, the tracker removed only the one left behind and retained its last known position (\reqref{F14}). The GPS reading preceded the last tag reply by 11~seconds, illustrating why its timestamp cannot substitute for the missing time of the last reply (\reqref{F18}).
+Once registered, a tool remained in the inventory through a two-minute gap in replies while driving (\reqref{N14}) and an hour without replies while parked. The tracker removed it after three minutes of silence once the van had moved more than 100~m (\reqref{F17}). In a simulation with two tools, the tracker removed only the one left behind and retained its last known position (\reqref{F14}). The \acrshort{gps} reading preceded the last tag reply by 11~seconds, illustrating why its timestamp cannot substitute for the missing time of the last reply (\reqref{F18}).
 
-After a simulated restart, the tracker restored three tools to the inventory. It kept the two whose tags replied within two minutes and removed the third. When we supplied only GPS readings to simulate a disconnected RFID reader, the tracker removed all three tools even though the van was parked. During this check, the tracker cannot distinguish a disconnected reader from an empty van (Section~\ref{sec:edge-impl-compose}). Section~\ref{sec:test-recovery} examines recovery on the device itself (\reqref{F16}).
+After a simulated restart, the tracker restored three tools to the inventory. It kept the two whose tags replied within two minutes and removed the third. When we supplied only \acrshort{gps} readings to simulate a disconnected \acrshort{rfid} reader, the tracker removed all three tools even though the van was parked. During this check, the tracker cannot distinguish a disconnected reader from an empty van (Section~\ref{sec:edge-impl-compose}). Section~\ref{sec:test-recovery} examines recovery on the device itself (\reqref{F16}).
 
-All 17 tests of the sensor software and 23 tests of the synchronisation software passed \cite{test-nodejs-test-runner}. These included tests of timestamps, route selection, loss of GPS reception, silent sensors (\reqref{F19}) and upload retries. One test confirmed that the tracker skips registration events before the first available position. The next snapshot can preserve the inventory but cannot recover the registration time (\reqref{F7}).
+All 17 tests of the sensor software and 23 tests of the synchronisation software passed \cite{test-nodejs-test-runner}. These included tests of timestamps, route selection, loss of \acrshort{gps} reception, silent sensors (\reqref{F19}) and upload retries. One test confirmed that the tracker skips registration events before the first available position. The next snapshot can preserve the inventory but cannot recover the registration time (\reqref{F7}).
 
-\subsection{Comparison of GPS antenna configurations}\label{sec:test-gps-antenna}
-The location of a tool and the route of the van both depend on the GPS signal (\reqref{F4}). Because reception with the original patch antenna had become unreliable, we compared it with the two helical antennas from Section~\ref{sec:edge-design-antenna} to find the best one for the drives. The antennas were tested at the same place with the same receiver. We also tested the patch antenna on a metal plate, which gave four configurations in total.
+\subsection{Comparison of \acrshort{gps} antenna configurations}\label{sec:test-gps-antenna}
+The location of a tool and the route of the van both depend on the \acrshort{gps} signal (\reqref{F4}). Because reception with the original patch antenna had become unreliable, we compared it with the two helical antennas from Section~\ref{sec:edge-design-antenna} to find the best one for the drives. The antennas were tested at the same place with the same receiver. We also tested the patch antenna on a metal plate, which gave four configurations in total.
 
 For each satellite, the receiver reports how clearly the signal stands out from the background noise \cite[Sec.~20.9]{ublox6protocol}. This value, the carrier-to-noise density ratio ($C/N_0$), is given in dB-Hz, and a higher value means a better signal. The scale is logarithmic, so an increase of 3~dB corresponds to about twice the signal power. \autoref{tab:test-gps-antenna} shows the average for the strongest satellite and for the four strongest satellites in each configuration. Updates without a value for a satellite counted as zero.
 
 \begin{table}[H]
     \reporttable
-    \caption{Mean GPS signal levels in dB-Hz for the strongest satellite and the four strongest satellites in each configuration.}
+    \caption{Mean \acrshort{gps} signal levels in dB-Hz for the strongest satellite and the four strongest satellites in each configuration.}
     \label{tab:test-gps-antenna}
     \begin{tabularx}{\linewidth}{Yrr}
         \toprule
@@ -90,7 +90,7 @@ For each satellite, the receiver reports how clearly the signal stands out from 
     \end{tabularx}
 \end{table}
 
-Placing the patch antenna on a metal plate raised the mean signal level of the four strongest satellites by 2.2~dB. The first helix performed better still, despite being wound in the opposite direction to that required for GPS. The second helix gave the highest mean signal level, a further 4.4~dB above the first helix before rounding. We therefore chose it for the road tests in Section~\ref{sec:test-gps-drift}. As the two helices differed in both winding direction and dimensions, we could not isolate the effect of either change.
+Placing the patch antenna on a metal plate raised the mean signal level of the four strongest satellites by 2.2~dB. The first helix performed better still, despite being wound in the opposite direction to that required for \acrshort{gps}. The second helix gave the highest mean signal level, a further 4.4~dB above the first helix before rounding. We therefore chose it for the road tests in Section~\ref{sec:test-gps-drift}. As the two helices differed in both winding direction and dimensions, we could not isolate the effect of either change.
 
 \subsubsection{Signal level and satellite direction}
 The model in \autoref{fig:helix-pattern} predicts the strongest reception directly overhead. To examine this prediction, we plotted the six satellites with known directions and complete observations (\autoref{fig:test-helix-sky}). The centre of the plot represents the point directly overhead and the rim represents the horizon.
@@ -104,11 +104,11 @@ The satellite nearest the centre, at $80^\circ$ above the horizon, averaged 34.8
     \label{fig:test-helix-sky}
 \end{figure}
 
-\subsection{GPS communication and route measurements}
+\subsection{\acrshort{gps} communication and route measurements}
 \label{sec:test-gps-drift}
 \noindent
 \begin{minipage}[c]{.625\linewidth}
-The same GPS readings determine both the route shown on the map and the last known location of a tool. To assess how consistent these readings were, we drove the same stretch of road four times and compared the recorded positions (\reqref{F4}, \reqref{F5}).
+The same \acrshort{gps} readings determine both the route shown on the map and the last known location of a tool. To assess how consistent these readings were, we drove the same stretch of road four times and compared the recorded positions (\reqref{F4}, \reqref{F5}).
 
 \medskip
 All four passes used the same car, a Tesla Model~3, with the second helix standing upright in the same cupholder (\autoref{fig:edge-helix-in-car}). Reception may be different in a van with the antenna mounted as proposed in \autoref{fig:edge-system-overview}.
@@ -117,7 +117,7 @@ All four passes used the same car, a Tesla Model~3, with the second helix standi
     \centering
     \includegraphics[width=.91\linewidth]{report/figures/gps-antenna/helix-v2-in-car.jpg}
     \captionsetup{width=\linewidth}
-    \captionof{figure}{GPS helix in the Tesla Model~3.}
+    \captionof{figure}{\acrshort{gps} helix in the Tesla Model~3.}
     \label{fig:edge-helix-in-car}
 \end{minipage}
 
@@ -139,11 +139,11 @@ To see how much the positions vary from one drive to the next, we compared four 
     \label{fig:test-gps-distance}
 \end{figure}
 
-About 450~m into the section, the recorded positions drifted away from the estimated centre line by up to 17.2~m on pass~1 and 10.7~m on pass~2. On passes~3 and~4, the distance at the same point was below 1~m and never exceeded 2.7~m over the entire section. A fixed error in the map is therefore unlikely to explain the earlier drift. Even with an accurate GPS reading, some distance from the centre line is expected because the car travels in its own lane.
+About 450~m into the section, the recorded positions drifted away from the estimated centre line by up to 17.2~m on pass~1 and 10.7~m on pass~2. On passes~3 and~4, the distance at the same point was below 1~m and never exceeded 2.7~m over the entire section. A fixed error in the map is therefore unlikely to explain the earlier drift. Even with an accurate \acrshort{gps} reading, some distance from the centre line is expected because the car travels in its own lane.
 
 The drift persisted on the first pass after the repair. On the return leg before the repair, the recorded positions had stayed within 3.6~m of the centre line, although we used that same trip to estimate the line. With only one southbound pass before the repair, we cannot separate its effect from the variation between drives.
 
-Outside the city, the driver noticed that some positions more than 10~m from the mapped road appeared to lie on the road in aerial photographs. This discrepancy illustrates the difficulty of using a map to assess GPS accuracy. Without an independent measurement of the car's position, we could not verify the 10~m accuracy target under open sky (\reqref{N8}).
+Outside the city, the driver noticed that some positions more than 10~m from the mapped road appeared to lie on the road in aerial photographs. This discrepancy illustrates the difficulty of using a map to assess \acrshort{gps} accuracy. Without an independent measurement of the car's position, we could not verify the 10~m accuracy target under open sky (\reqref{N8}).
 
 \subsubsection{Route display in the city}\label{sec:test-city}
 Craftsmen also work in cities, where buildings can block or reflect the satellite signals \cite{gpsAccuracy}. To see how the device performs there, we examined a separate trip in the city. The median of the receiver's uncertainty estimate rose to 6.5~m, compared with 4.3~m on the earlier drives. The estimate exceeded 10~m for 19 of the 155 positions, with a maximum of 16.5~m. The driver could still recognise the route on the map (\reqref{F5}), although it matched the streets less closely than outside the city. Since the trips followed different routes under different conditions, the buildings may not be the only reason.
@@ -172,7 +172,7 @@ To test whether a worker could locate a tool left behind, we placed two tagged b
 \begin{figure}[H]
     \centering
     \includegraphics[width=.90\linewidth,trim=0 0 0 150,clip]{report/data/field-test-2026-12-14/boot-setup.jpg}
-    \caption[Equipment and boxes before the drop-off test]{The GPS helix and Raspberry Pi on the left and the two boxes near the centre of the boot before departure.}
+    \caption[Equipment and boxes before the drop-off test]{The \acrshort{gps} helix and Raspberry Pi on the left and the two boxes near the centre of the boot before departure.}
     \label{fig:test-boot}
 \end{figure}
 
@@ -180,7 +180,7 @@ Both boxes appeared in the inventory before departure. After synchronisation, th
 
 \noindent
 \begin{minipage}[c]{.595\linewidth}
-The time on the marker helps explain the discrepancy (\autoref{fig:test-box-marker}). The Pi registered the removal at 21:00:55, about ten minutes before the driver left the box behind. The GPS position saved with the removal dated from 20:57:55, three minutes before the decision.
+The time on the marker helps explain the discrepancy (\autoref{fig:test-box-marker}). The Pi registered the removal at 21:00:55, about ten minutes before the driver left the box behind. The \acrshort{gps} position saved with the removal dated from 20:57:55, three minutes before the decision.
 \end{minipage}\hfill
 \begin{minipage}[c]{.365\linewidth}
     \centering
@@ -231,7 +231,7 @@ Unlike the 3.0~W bench measurement, the Pi's built-in measurements exclude both 
 
 \subsection{Environmental limits of the device and tags}
 \label{sec:test-temperature}
-The required operating range of $-30$ to $60\,^\circ$C (\reqref{N12}) was assessed using the manufacturers' ratings. The GPS receiver covers the full range ($-40$ to $85\,^\circ$C) \cite{ubloxneo6datasheet}, whereas the Pi's lower limit is $0\,^\circ$C \cite{rpi5productbrief}, well above the required minimum.
+The required operating range of $-30$ to $60\,^\circ$C (\reqref{N12}) was assessed using the manufacturers' ratings. The \acrshort{gps} receiver covers the full range ($-40$ to $85\,^\circ$C) \cite{ubloxneo6datasheet}, whereas the Pi's lower limit is $0\,^\circ$C \cite{rpi5productbrief}, well above the required minimum.
 
 The Pi is rated up to $70\,^\circ$C, but the \acrshort{rfid} reader's rating could not be sourced. Without real temperature tests with real measurements, it is not possible to establish whether the complete device would operate at $60\,^\circ$C. Therefore the test remains unconfirmed.
 
@@ -259,7 +259,7 @@ To simulate exposure to rain, a tagged water bottle was washed by hand. The tag 
         \reqref{N1} & Unmet & With five seconds to departure, the tracker registered the tool only after the van left (p.~\pageref{sec:test-automated}). \\
         \reqref{F2} & Partial & Failed uploads were retried in simulation. We did not measure the interval (p.~\pageref{sec:edge-impl-upload}). \\
         \tableband
-        \reqref{F3} & Unmet & The device has no accelerometer. It scans continuously and uses GPS to detect movement (p.~\pageref{sec:edge-design-movement}). \\
+        \reqref{F3} & Unmet & The device has no accelerometer. It scans continuously and uses \acrshort{gps} to detect movement (p.~\pageref{sec:edge-design-movement}). \\
         \reqref{F4} & Verified & The device recorded positions both before and after the repair of the connection (p.~\pageref{sec:test-gps-drift}). \\
         \tableband
         \reqref{F5} & Verified & The driver recognised the route on the map, although it was less precise in the city (p.~\pageref{sec:test-city}). \\
@@ -272,7 +272,7 @@ To simulate exposure to rain, a tagged water bottle was washed by hand. The tag 
         \reqref{F17}, \reqref{N14} & Partial & The tracker tolerated two minutes of silence in simulation but removed a tag early on the road (pp.~\pageref{sec:test-automated}, \pageref{sec:test-drop-off}). \\
         \tableband
         \reqref{F18} & Unmet & The tracker omits the time of the last tag reply (p.~\pageref{sec:edge-impl-tracker}). \\
-        \reqref{F19} & Partial & Simulations detected GPS faults. An open RFID port alone cannot confirm that the reader works (p.~\pageref{sec:edge-impl-status}). \\
+        \reqref{F19} & Partial & Simulations detected \acrshort{gps} faults. An open \acrshort{rfid} port alone cannot confirm that the reader works (p.~\pageref{sec:edge-impl-status}). \\
         \tableband
         \reqref{N7}, \reqref{N17} & Partial & One measurement gave 3.0~W. The highest consumption and the output of the van's USB-C port are unknown (p.~\pageref{sec:test-power}). \\
         \reqref{N8} & Unverified & We had no true position to compare with, so the 10~m target could not be checked (p.~\pageref{sec:test-gps-drift}). \\
