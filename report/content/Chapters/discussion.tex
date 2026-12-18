@@ -29,7 +29,7 @@ The recorded position represents the location of the vehicle rather than the exa
 \subsection{Choice of edge computing platform}
 \label{sec:disc-power}
 \label{sec:disc-temperature}
-The Raspberry Pi 5 provided a flexible development platform, allowing the prototype to utilize SQLite, shared TypeScript definitions and separate Docker containers. Processing sensor observations locally also reduces the amount of data that must be stored and transmitted, as individual \acrshort{rfid} replies do not need to reach the backend.
+The Raspberry Pi 5 provided a flexible development platform, allowing the prototype to utilize SQLite, shared TypeScript definitions and separate Docker containers. Processing sensor observations locally also reduces the amount of data that must be stored and transmitted, as individual \acrshort{rfid} replies do not need to reach the backend. Although the Raspberry Pi 5 satisfies the power consumption requirement (\reqref{N7}), reducing power consumption could still be beneficial during extended periods of operation while the vehicle is parked.
 
 An alternative platform, such as the ESP32-S3, supports persistent storage and remote firmware updates \cite{espStorage,espUpdates}. Adapting the existing software to a more resource-constrained platform would require additional development time, but its lower hardware cost could justify this effort when deploying the system across a fleet. Its sleep modes could potentially reduce power consumption \cite{espSleep}, provided that the device remains capable of detecting tools being loaded while the vehicle is parked.
 
@@ -68,7 +68,7 @@ Simultaneous uploads from multiple vehicles, combined with requests from multipl
 
 A load test involving 25 simulated vehicles, corresponding to the largest fleet reported in \autoref{app:questionnaire_responses}, could provide an initial assessment of backend performance under concurrent uploads and user requests. PostgreSQL would provide a relevant comparison due to its support for concurrent database operations \cite{postgresConcurrency}.
 
-Transferring assets between vehicles also introduces challenges regarding data consistency. If one vehicle is offline, older observations may arrive after more recent ones. Ordering observations by device timestamps could help reconstruct the sequence of events, provided that the device clocks are synchronized. Conflicting observations from vehicles parked near each other do not necessarily establish which vehicle contains the asset. In such situations, presenting the uncertainty may be more appropriate than assigning the asset to a single vehicle.
+In the simulated transfer, the saw's history recorded its removal from Van~01 and subsequent registration in Van~02 (\autoref{sec:test-fleet}). If one vehicle is offline, older observations may arrive after more recent ones. The web application uses device timestamps to identify the latest observation, which requires synchronized clocks across vehicles. Conflicting observations from vehicles parked near each other do not necessarily establish which vehicle contains the asset. In such situations, presenting the uncertainty may be more appropriate than assigning the asset to a single vehicle.
 
 \subsection{Experimental limitations and practical applicability}
 
