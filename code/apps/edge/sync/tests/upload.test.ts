@@ -22,21 +22,7 @@ const sent = (call: { arguments: unknown[] }) => JSON.parse((call.arguments[1] a
 
 afterEach(() => mock.restoreAll());
 
-test('sends the packets with their number as the counter, and only once', async () => {
-    const db = setup(2);
-    const fetch = mock.method(globalThis, 'fetch', async () => saved());
-
-    assert.equal(await upload(db, URL), false);
-    await upload(db, URL);
-
-    assert.equal(fetch.mock.callCount(), 1);
-    assert.deepEqual(sent(fetch.mock.calls[0]), [
-        { ...message(1), counter: 1 },
-        { ...message(2), counter: 2 }
-    ]);
-});
-
-test('sends at most 100 packets at a time, oldest first', async () => {
+test('sends each packet once with its number as the counter, at most 100 at a time, oldest first', async () => {
     const db = setup(150);
     const fetch = mock.method(globalThis, 'fetch', async () => saved());
 
@@ -44,7 +30,10 @@ test('sends at most 100 packets at a time, oldest first', async () => {
     assert.equal(await upload(db, URL), false);
 
     assert.equal(sent(fetch.mock.calls[0]).length, 100);
-    assert.equal(sent(fetch.mock.calls[1])[0].counter, 101);
+    assert.deepEqual(sent(fetch.mock.calls[1])[0], { ...message(101), counter: 101 });
+
+    await upload(db, URL); // nothing left to send
+    assert.equal(fetch.mock.callCount(), 2);
 });
 
 test('keeps the packets after no internet or an error answer, and never reuses a counter', async () => {

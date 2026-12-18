@@ -21,17 +21,7 @@ beforeEach(() => {
 
 afterEach(() => mock.restoreAll());
 
-test('sends a reading once, with its time', async () => {
-    sender.setTime(NOON);
-    sender.add('RFID', TAG);
-    await sender.send();
-    await sender.send();
-
-    assert.equal(fetchMock().mock.calls[0].arguments[0], 'http://sync:8080/readings');
-    assert.deepEqual(sent(), [[{ type: 'RFID', ...TAG, timestamp: '2026-12-03T12:00:00.000Z' }]]);
-});
-
-test('keeps the readings until the GPS gives the time', async () => {
+test('keeps the readings until the GPS gives the time, and then sends them once', async () => {
     sender.add('RFID', TAG);
     await sender.send();
     assert.equal(sent().length, 0);
@@ -39,7 +29,9 @@ test('keeps the readings until the GPS gives the time', async () => {
     uptime += 60_000;
     sender.setTime(NOON);
     await sender.send();
-    assert.equal(sent()[0][0].timestamp, '2026-12-03T11:59:00.000Z');
+    await sender.send();
+    assert.equal(fetchMock().mock.calls[0].arguments[0], 'http://sync:8080/readings');
+    assert.deepEqual(sent(), [[{ type: 'RFID', ...TAG, timestamp: '2026-12-03T11:59:00.000Z' }]]);
 });
 
 test('sends again when there is no connection or the answer is an error', async () => {
