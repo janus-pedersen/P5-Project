@@ -146,7 +146,9 @@ The drift persisted on the first pass after the repair. On the return leg before
 Outside the city, the driver noticed that some positions more than 10~m from the mapped road appeared to lie on the road in aerial photographs. This discrepancy illustrates the difficulty of using a map to assess \acrshort{gps} accuracy. Without an independent measurement of the car's position, we could not verify the 10~m accuracy target under open sky (\reqref{N8}).
 
 \subsubsection{Route display in the city}\label{sec:test-city}
-Craftsmen also work in cities, where buildings can block or reflect the satellite signals \cite{gpsAccuracy}. To see how the device performs there, we examined a separate trip in the city. The median of the receiver's uncertainty estimate rose to 6.5~m, compared with 4.3~m on the earlier drives. The estimate exceeded 10~m for 19 of the 155 positions, with a maximum of 16.5~m. The driver could still recognise the route on the map (\reqref{F4}), although it matched the streets less closely than outside the city. Since the trips followed different routes under different conditions, the buildings may not be the only reason.
+Buildings can block or reflect satellite signals \cite{gpsAccuracy}. On a separate city trip, the receiver's median uncertainty estimate rose from 4.3~m on the earlier drives to 6.5~m. It exceeded 10~m for 19 of the 155 positions and reached 16.5~m. Differences in routes and driving conditions prevent attributing this increase to buildings alone.
+
+The map uses a labelled marker to show the van's position relative to nearby streets (\autoref{fig:web-replay}). Despite the poorer alignment with the streets, the driver recognised the recorded route (\reqref{F4}), indicating that the displayed positions were interpretable during the city trip (\reqref{N5}).
 
 \subsection{Delivery after a network interruption}
 \label{sec:test-field}
@@ -207,13 +209,15 @@ The Pi reconnected to the home Wi-Fi within 18~seconds of losing the hotspot. Wh
 
 \subsection{Power consumption of the edge device}
 \label{sec:test-power}
-The device draws power from the vehicle, so its consumption was measured against the 120~W limit (\reqref{N7}). We then powered the Pi and both sensors from a laboratory supply (RS PRO RPE-2323) and measured the current with a multimeter (RS PRO IDM-8342) while the tracking software was running (\autoref{fig:test-power-bench}).
+A laboratory supply (RS PRO RPE-2323) powered the Pi and both sensors. A multimeter (RS PRO IDM-8342) measured the total current while the tracking software was running (\autoref{fig:test-power-bench}).
 
 With both sensors active, the device drew an average of around 0.6~A at 5.0~V, giving a power consumption of
 \[
     P = UI = 5.0~\mathrm{V} \times 0.6~\mathrm{A} = 3.0~\mathrm{W}.
 \]
-This reading was well below the 120~W limit. This assumes the average measurement holds, and the actual peak consumption during boot or other power intensive processes remain unconfirmed but will never go over 5~A at 5~V though they recommend a power supply of 27~W. (\reqref{N17}).
+Both sensors draw power through the Pi. At the Pi's specified USB-C input of 5~V and 5~A \cite{rpi5productbrief}, the complete device would draw $5~\mathrm{V} \times 5~\mathrm{A} = 25~\mathrm{W}$. Even at this rating, the device meets the 120~W limit (\reqref{N7}) with a margin of 95~W.
+
+During the road tests, a USB adapter in the car's accessory socket powered the device without changes to the wiring (\autoref{fig:edge-prototype}). Direct operation from a vehicle's existing USB-C port remains untested (\reqref{N17}).
 
 \begin{figure}[H]
     \centering
@@ -240,9 +244,13 @@ To simulate exposure to rain, a tagged water bottle was washed by hand. The tag 
 
 \subsection{Fleet records and web application updates}
 \label{sec:test-fleet}
-The local backend registered two simulated vans (\reqref{F10}). For one van, the web inventory matched the local records after the addition of two tools and again after the removal of one (\reqref{N2}). Repeated readings produced one registration per tag. When registration coincided with a snapshot, both records contained the same tag identifier (\reqref{F11}).
+The backend registered two simulated vans (\reqref{F10}). Local and web inventories agreed after two additions and one removal (\reqref{N2}). Repeated replies produced one registration per tag. A simultaneous snapshot could repeat the identifier (\reqref{F11}).
 
-The web client retrieved each tag's stored name and description (\reqref{F9}). All five search and filter tests passed (\reqref{F12}). In simulation, a tool disappeared from the first van's inventory when a second van detected it. The backend stores observations by vehicle but no explicit transfer record (\reqref{F14}).
+In a simulated transfer (\reqref{F14}), the saw's history recorded its removal from Van~01 at 192~s and its registration in Van~02 at 310~s.
+
+The web client retrieved both tools' names and descriptions (\reqref{F9}). All five search and filter tests passed (\reqref{F12}). The rendered HTML identified the search field and indicated which status filter was selected (\reqref{N3}).
+
+The application displayed the fleet on desktop (\autoref{fig:web-fleet}) and the missing box's name and removal time on the phone's map (\autoref{fig:test-box-marker}), supporting \reqref{N9}.
 
 With the browser tab visible, the application requests updates every 15~s. This interval alone can exceed the 10~s display limit (\reqref{N10}). The total delay from registration to display was not measured (\reqref{N4}).
 
@@ -269,7 +277,7 @@ Under the stated test conditions, full compliance is classified as \textit{verif
 }
 
 \setlength{\intextsep}{6pt}
-The evaluation of tool detection and \acrshort{gps} positioning combined bench tests, simulations and road trials (\autoref{tab:edge-verification}). Additional checks covered power consumption, temperature ratings and tag readability after washing.
+Bench tests, simulations and road trials assessed tool detection, \acrshort{gps} positioning and power supply. Equipment ratings informed the temperature assessment (\autoref{tab:edge-verification}).
 
 \begin{assessmenttable}{Assessment of edge device and tag requirements.}{tab:edge-verification}
     \reqref{F1} & Verified & The inventory listed both boxes before departure (p.~\pageref{sec:test-drop-off}). \\
@@ -289,7 +297,7 @@ The evaluation of tool detection and \acrshort{gps} positioning combined bench t
     \reqref{N1} & Unmet & With five seconds to departure, the tracker registered the tool only after the van left (p.~\pageref{sec:test-registration}). \\
     \reqref{N6} & Unverified & The car test could not establish full van coverage (p.~\pageref{sec:test-drop-off}). \\
     \tableband
-    \reqref{N7} & Partial & Mean power was 3.0~W. Peak power remains unknown (p.~\pageref{sec:test-power}). \\
+    \reqref{N7} & Verified & The rated input of 25~W is below the 120~W limit (p.~\pageref{sec:test-power}). \\
     \reqref{N8} & Unverified & No independent reference position was available to verify the 10~m accuracy target (p.~\pageref{sec:test-gps-drift}). \\
     \tableband
     \reqref{N12} & Unmet & The Pi's lower limit is $0\,^\circ$C. The target is $-30\,^\circ$C (p.~\pageref{sec:test-temperature}). \\
@@ -298,11 +306,11 @@ The evaluation of tool detection and \acrshort{gps} positioning combined bench t
     \reqref{N14} & Verified & A two-minute gap in simulated replies caused no removal (p.~\pageref{sec:test-registration}). \\
     \reqref{N15} & Unmet & The tag stayed attached but became unreadable after washing. Dust exposure was not tested (p.~\pageref{sec:test-water}). \\
     \tableband
-    \reqref{N17} & Partial & Testing was limited to a 5~V laboratory supply (p.~\pageref{sec:test-power}). \\
+    \reqref{N17} & Partial & An accessory socket adapter powered the device without rewiring. Direct USB-C operation was untested (p.~\pageref{sec:test-power}). \\
 \end{assessmenttable}
 
 \clearpage
-Backend tests examined device authentication and data delivery after network interruptions (\autoref{tab:backend-verification}). Simulated readings enabled a comparison of local and server inventories before and after tool removal.
+Backend tests covered authentication, delivery after network interruptions and inventory changes during a simulated transfer between vans (\autoref{tab:backend-verification}).
 
 \begin{assessmenttable}{Assessment of backend and synchronisation requirements.}{tab:backend-verification}
     \tableband
@@ -312,10 +320,10 @@ Backend tests examined device authentication and data delivery after network int
     \reqref{F8} & Verified & After the DNS correction, all 24 packets arrived automatically during a switch between two available networks (p.~\pageref{sec:test-recovery}). \\
     \reqref{F10} & Verified & The local backend registered and listed two distinct device identities representing two vans (p.~\pageref{sec:test-fleet}). \\
     \tableband
-    \reqref{F14} & Partial & The backend stores observations by vehicle, but reassigning a tool leaves no separate transfer record (p.~\pageref{sec:test-fleet}). \\
+    \reqref{F14} & Verified & The saw's removal from Van~01 and registration in Van~02 documented the transfer as two events (p.~\pageref{sec:test-fleet}). \\
     \reqref{N2} & Verified & The local and server records agreed on both tools after each of two simulated uploads (p.~\pageref{sec:test-fleet}). \\
     \tableband
-    \reqref{N11} & Verified & Six inventory records arrived after more than 24~h (p.~\pageref{sec:test-field}). \\
+    \reqref{N11} & Verified & All 711 queued packets arrived exactly once, including six inventory records over 24~h old (p.~\pageref{sec:test-field}). \\
     \reqref{N16} & Verified & Uploads required a valid device certificate. Mutual TLS protected data confidentiality and integrity in transit (p.~\pageref{sec:test-auth}). \\
 \end{assessmenttable}
 
@@ -329,11 +337,11 @@ The web application assessment combined tests of data handling with field observ
     \reqref{F12} & Verified & Five checks covered searches by name, description, tag ID and van, including combinations with status filters (p.~\pageref{sec:test-fleet}). \\
     \reqref{F13} & Partial & The marker showed the removal time at the wrong stop (p.~\pageref{sec:test-drop-off}). \\
     \tableband
-    \reqref{N3} & Unverified & The inventory identifies missing tools (\autoref{fig:web-drill}). Usability and accessibility were not evaluated. \\
+    \reqref{N3} & Partial & Text and icons distinguish available and missing tools (\autoref{fig:web-drill}). Accessibility checks covered labels and filter states. \\
     \reqref{N4} & Unverified & The delay from registration to display was not measured (p.~\pageref{sec:test-fleet}). \\
     \tableband
-    \reqref{N5} & Partial & The map displays vehicle positions (\autoref{fig:web-fleet}). The ease of interpreting these positions was not assessed. \\
-    \reqref{N9} & Partial & The layout adapts to screen width. The marker was visible on a phone (\autoref{fig:test-box-marker}). Platform compatibility was not compared. \\
+    \reqref{N5} & Verified & The map labels the van at its position on the street network (\autoref{fig:web-replay}). The driver recognised the city route (p.~\pageref{sec:test-city}). \\
+    \reqref{N9} & Verified & The desktop view showed the fleet (\autoref{fig:web-fleet}). The mobile view showed the inventory and the map (\autoref{fig:web-drill}). \\
     \tableband
     \reqref{N10} & Unmet & The 15~s refresh interval exceeds the 10~s target (p.~\pageref{sec:test-fleet}). \\
 \end{assessmenttable}
