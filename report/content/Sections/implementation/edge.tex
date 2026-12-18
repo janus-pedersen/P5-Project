@@ -99,7 +99,15 @@ The GPS receiver does not need to be asked. Once per second it sends its positio
 
 Here the time is 08:35:59, the letter \texttt{A} marks the position as valid, and the following field gives a latitude of $47^\circ$ and 17.11437 minutes north. The serial reader uses the library GPS.js to translate such lines and discards any that are damaged \cite{gpsjs}. It only passes on positions that the receiver has marked as valid. The time, on the other hand, is used as soon as it is available, since the receiver can know the time before it knows where it is.
 
-The Pi also adjusts the receiver for use in a vehicle \cite[Sec.~2.4]{ublox6protocol}. It tells the receiver that it is mounted in a car, which affects how movement is filtered, and asks it to ignore satellites close to the horizon, whose signals are the most likely to be reflected by buildings. The receiver is also told to reject positions with an estimated error above 50~m. This limit only removes gross errors and is not the same as the project's target of 10~m under open sky (\reqref{N8}). Finally, the Pi switches off a function that freezes the reported position at low speed, known as static hold. When it was switched on, the last metres into a parking space were missing from the route. The software in \texttt{sync} handles stops instead, as described in Section~\ref{sec:edge-impl-route}.
+\subsubsection{Configuring the GPS receiver}
+\label{sec:edge-impl-ubx}
+The Pi adjusts the receiver for use in a vehicle \cite[Sec.~2.4]{ublox6protocol}. It tells the receiver that it is mounted in a car, which affects how movement is filtered, and asks it to ignore satellites close to the horizon, whose signals are the most likely to be reflected by buildings. The receiver is also told to reject positions with an estimated error above 50~m. This limit only removes gross errors and is not the same as the project's target of 10~m under open sky (\reqref{N8}). Finally, the Pi switches off a function that freezes the reported position at low speed, known as static hold. When it was switched on, the last metres into a parking space were missing from the route. The software in \texttt{sync} handles stops instead, as described in Section~\ref{sec:edge-impl-route}.
+
+The Pi sends these settings over UART4 using the receiver's binary UBX protocol \cite{ublox6protocol}. To send the 36~bytes of navigation settings, \texttt{sensors} calls \texttt{ubx(0x06, 0x24, navigation)}. \autoref{code-block:apps/edge/sensors/src/drivers/ublox.ts:8-19} shows how the function places a six-byte header before the settings and a checksum after them.
+
+\insertcodeblock{../code/apps/edge/sensors/src/drivers/ublox.ts}{8}{19}{Building a UBX configuration message}\par
+
+For this command, the header in hexadecimal is \texttt{B5 62 06 24 24 00}. The first pair marks the start of the message. The next pair gives the message class and command identifier. The final pair encodes the payload length of 36~bytes, with the least significant byte first. The loop computes a two-byte Fletcher checksum over the class, identifier, length and payload so the receiver can detect transmission errors.
 
 Alongside each position, the receiver estimates how uncertain it is. The estimate consists of two standard deviations in metres, one for the latitude ($\sigma_{\rm lat}$) and one for the longitude ($\sigma_{\rm lon}$) \cite[Sec.~20.8]{ublox6protocol}. A single number is easier to show and compare, so the serial reader combines the two in the same way as the sides of a right-angled triangle, $\sqrt{\sigma_{\rm lat}^2+\sigma_{\rm lon}^2}$. The result describes the uncertainty in the horizontal plane. The web application draws it as a circle around the vehicle, and Section~\ref{sec:test-gps-drift} uses it to compare the recorded drives. It is not used to reject positions.
 
@@ -140,7 +148,11 @@ To recover the inventory after a power loss (\reqref{F16}), \texttt{sync} stores
 
 An inventory change can only be saved as an event if a position is available. Before the first position is known, the tracker updates the inventory in memory but skips the event. A later snapshot shows which tags are present at that point. It cannot recover the original registration time (\reqref{F7}), and a tool added and removed between snapshots may leave no record.
 
-When power returns, Docker normally restarts both containers with the database intact \cite{dockerServices,dockerVolumes}. The \texttt{sync} application loads the latest snapshot and applies all subsequent events in order. Since the snapshot contains no individual tool positions, the tracker assigns the van's last saved position to every restored tool.
+When power returns, Docker normally restarts both containers with the database intact \cite{dockerServices,dockerVolumes}. The \texttt{tagsInVan} function in \autoref{code-block:apps/edge/sync/src/index.ts:30-46} starts with the latest snapshot and applies later inventory events in order of packet number. If the Pi lost power before the first snapshot, the function starts with an empty inventory and applies all stored events.
+
+\insertcodeblock{../code/apps/edge/sync/src/index.ts}{30}{46}{Restoring the inventory after a restart}\par
+
+The map holds one entry per tag, keyed by its EPC. Suppose a drill was in the snapshot, then unloaded and later put back in the van. Replaying the \texttt{REMOVED} event deletes its entry, and replaying the later \texttt{ADDED} event restores it with the new signal strength. Since the snapshot contains no individual tool positions, the tracker assigns the van's last saved position to every restored tool.
 
 Tools may have been unloaded while the Pi was off. During the first two minutes of readings after a restart, the tracker keeps restored tools whose tags reply and then removes the rest, even if the van is parked. This check can mistake a reader fault for an empty van. If the RFID reader is disconnected but GPS readings continue, the tracker removes every restored tool.
 
@@ -148,7 +160,14 @@ Tools may have been unloaded while the Pi was off. During the first two minutes 
 \label{sec:edge-impl-upload}
 While the van is offline, inventory events, snapshots and route positions wait in the local database. The uploader checks for unsent packets and sends up to 100 at a time, starting with the oldest (\reqref{F2}). After a successful full batch, it checks again immediately so that it can clear a backlog quickly. Otherwise, it waits ten seconds before checking again. Each request is encrypted and includes the device's certificate, which allows the server to identify the device (\reqref{N16}).
 
-The uploader marks packets as sent once the server confirms storage. If the confirmation is lost, a retry may create a duplicate on the server. The device identifier and packet number together identify such duplicates. The Pi retains delivered packets to rebuild the inventory after a restart, so its database grows over time.
+A login page can return HTTP~200 even when the upload never reached the server. An earlier version of the uploader took this response as confirmation and stopped retrying (Section~\ref{sec:test-field-login}). The uploader now checks both the HTTP status and the response body before marking the batch as sent (\autoref{code-block:apps/edge/sync/src/upload.ts:22-29}).
+
+{\setminted{gobble=4}
+\insertcodeblock{../code/apps/edge/sync/src/upload.ts}{22}{29}{Checking the server's reply to an upload}\par}
+
+The function \texttt{savedByServer} accepts a JSON response only if its \texttt{success} field is the Boolean value \texttt{true}. If either check fails, the uploader leaves the batch in the queue for another attempt.
+
+If the server stored the batch but its reply was lost, a retry may create duplicates. The device identifier and packet number together identify such duplicates. The Pi retains delivered packets to rebuild the inventory after a restart, so its database grows over time.
 
 \subsubsection{Monitoring and updating the device}
 \label{sec:edge-impl-status}
