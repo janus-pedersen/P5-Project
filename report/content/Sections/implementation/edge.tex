@@ -115,7 +115,7 @@ Alongside each position, the receiver estimates how uncertain it is. The estimat
 \label{sec:edge-impl-time}
 After a power loss, the Pi's clock may be incorrect because the prototype has no clock battery \cite{piHardware}. To record the time of each registration (\reqref{F6}) without relying on an internet connection, we use the time supplied by the GPS receiver.
 
-Tags may reply before the first GPS time is available. The software stores these replies in memory and uses the elapsed time since each reply to calculate its timestamp \cite{nodeClock}. For example, if the first GPS time is 08:00:00, a reply received six seconds earlier is assigned the time 07:59:54. The tracker can then update the inventory even if the receiver has yet to determine its position.
+Tags may reply before the first \acrshort{gps} time is available. The software stores these replies in memory and uses the elapsed time since each reply to calculate its timestamp \cite{nodeClock}. For example, if the first \acrshort{gps} time is 08:00:00, a reply received six seconds earlier is assigned the time 07:59:54. The tracker can then update the inventory even if the receiver has yet to determine its position.
 
 If \texttt{sync} fails to acknowledge a batch, \texttt{sensors} retries delivery. It retains up to 100\,000 readings in memory, so a restart of \texttt{sensors} discards any readings still waiting.
 
@@ -138,7 +138,7 @@ The removal record contains the time of the decision and the position associated
 \label{sec:edge-impl-route}
 The tracker also decides which positions to save for the route. The receiver reports one every second, which is far more than is needed to draw a route on a map. During driving, the tracker saves a new position only when at least five seconds have passed and the van has moved at least 20~m. Corners are an exception. If the direction changes by at least $20^\circ$, a position is saved after 10~m, so that the route does not cut the corner.
 
-Stops need different treatment, because GPS positions shift slightly even when the van stands still. Without any correction, a parked van would appear to drive around. When the speed falls below 1~m/s, the tracker therefore saves the position as a stop and then adjusts it to the average of the positions that follow. This also captures the last metres when the van rolls or reverses slowly into a parking space. The stop ends when the van is at least 40~m away from it. The cost of this margin is that very short trips are left out of the route.
+Stops need different treatment, because \acrshort{gps} positions shift slightly even when the van stands still. Without any correction, a parked van would appear to drive around. When the speed falls below 1~m/s, the tracker therefore saves the position as a stop and then adjusts it to the average of the positions that follow. This also captures the last metres when the van rolls or reverses slowly into a parking space. The stop ends when the van is at least 40~m away from it. The cost of this margin is that very short trips are left out of the route.
 
 These rules only affect the route that is shown on the map. The check for tools left behind always uses the latest position, whether or not it has been saved.
 
@@ -152,9 +152,9 @@ When power returns, Docker normally restarts both containers with the database i
 
 \insertcodeblock{../code/apps/edge/sync/src/index.ts}{30}{46}{Restoring the inventory after a restart}\par
 
-The map holds one entry per tag, keyed by its EPC. Suppose a drill was in the snapshot, then unloaded and later put back in the van. Replaying the \texttt{REMOVED} event deletes its entry, and replaying the later \texttt{ADDED} event restores it with the new signal strength. Since the snapshot contains no individual tool positions, the tracker assigns the van's last saved position to every restored tool.
+The map holds one entry per tag, keyed by its \acrshort{epc}. Suppose a drill was in the snapshot, then unloaded and later put back in the van. Replaying the \texttt{REMOVED} event deletes its entry, and replaying the later \texttt{ADDED} event restores it with the new signal strength. Since the snapshot contains no individual tool positions, the tracker assigns the van's last saved position to every restored tool.
 
-Tools may have been unloaded while the Pi was off. During the first two minutes of readings after a restart, the tracker keeps restored tools whose tags reply and then removes the rest, even if the van is parked. This check can mistake a reader fault for an empty van. If the RFID reader is disconnected but GPS readings continue, the tracker removes every restored tool.
+Tools may have been unloaded while the Pi was off. During the first two minutes of readings after a restart, the tracker keeps restored tools whose tags reply and then removes the rest, even if the van is parked. This check can mistake a reader fault for an empty van. If the \acrshort{rfid} reader is disconnected but \acrshort{gps} readings continue, the tracker removes every restored tool.
 
 \subsubsection{Delivering stored packets}
 \label{sec:edge-impl-upload}
@@ -172,7 +172,7 @@ If the server stored the batch but its reply was lost, a retry may create duplic
 \subsubsection{Monitoring and updating the device}
 \label{sec:edge-impl-status}
 \label{sec:edge-impl-cicd}
-To help diagnose faults remotely, the Pi reports the state of both sensors (\reqref{F18}). It distinguishes a recent GPS position from a receiver that is still responding without a position or has been silent for ten seconds. For RFID, an open connection alone cannot confirm that the reader can detect tags. If \texttt{sync} receives no message from \texttt{sensors} for 30~seconds, it reports the application as unavailable.
+To help diagnose faults remotely, the Pi reports the state of both sensors (\reqref{F18}). It distinguishes a recent \acrshort{gps} position from a receiver that is still responding without a position or has been silent for ten seconds. For \acrshort{rfid}, an open connection alone cannot confirm that the reader can detect tags. If \texttt{sync} receives no message from \texttt{sensors} for 30~seconds, it reports the application as unavailable.
 
 Each report includes the queue length, time since restart and software version. The Pi reports changes in sensor state or software version at most once a minute and otherwise sends a report every 15~minutes.
 
