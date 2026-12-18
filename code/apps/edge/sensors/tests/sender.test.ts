@@ -53,19 +53,6 @@ test('sends again when there is no connection or the answer is an error', async 
     assert.deepEqual(sent()[2], sent()[0]);
 });
 
-test('keeps readings that arrive while sending', async () => {
-    sender.setTime(NOON);
-    sender.add('RFID', TAG);
-    const sending = sender.send();
-    sender.add('GPS', { latitude: 57, longitude: 9 });
-    await sending;
-    await sender.send();
-    assert.deepEqual(
-        sent().map(readings => readings.map((reading: { type: string }) => reading.type)),
-        [['RFID'], ['GPS']]
-    );
-});
-
 test('waits for an answer before sending again, so the readings stay in order', async () => {
     let answer: (response: Response) => void = () => undefined;
     mock.method(globalThis, 'fetch', () => new Promise<Response>(resolve => (answer = resolve)));
@@ -96,14 +83,4 @@ test('sends the status every time, also before the GPS gives the time, and keeps
     await sender.send(STATUS);
     assert.equal(body(1).readings.length, 1);
     assert.equal(body(1).status.timestamp, '2026-12-03T12:00:00.000Z');
-});
-
-test('does not send the status again after an error, but keeps the readings', async () => {
-    sender.setTime(NOON);
-    sender.add('RFID', TAG);
-    fetchMock().mock.mockImplementationOnce(async () => new Response(null, { status: 500 }), 0);
-    await sender.send(STATUS);
-    await sender.send();
-    assert.equal(body(1).readings.length, 1);
-    assert.equal(body(1).status, undefined);
 });

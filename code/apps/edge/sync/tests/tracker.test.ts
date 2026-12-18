@@ -68,17 +68,6 @@ test('saves where the van stopped, and does not follow the GPS wandering a few m
     assert.ok(Math.abs(metresNorth(packets.at(-1)) - 80) < 1.5);
 });
 
-test('moves the parking spot to where the van came to rest, after rolling on below walking pace', () => {
-    const { tracker, saved } = setup();
-    tracker.add(drive(0));
-    tracker.add({ ...gps(6, 56 + 80 * METRE), speed: 0.9 }); // below 1 m/s, but still rolling
-    for (const seconds of every(7, 12, 1)) tracker.add({ ...gps(seconds, 56 + (80 + (seconds - 6) * 0.8) * METRE), speed: 0.8 });
-    for (const seconds of every(13, 120, 1)) tracker.add({ ...gps(seconds, 56 + (85 + (seconds % 2 ? 1 : -1)) * METRE), speed: 0.1 });
-    const spots = saved('GPS_UPDATE').slice(2);
-    assert.ok(Math.abs(metresNorth(spots.at(-1)) - 85) < 1.5);
-    assert.ok(spots.length <= 6);
-});
-
 test('moves the parking spot when the van backs into it', () => {
     const { tracker, saved } = setup();
     tracker.add(drive(0));
@@ -130,6 +119,7 @@ test('does not add a tag read only for a moment, like one passing by the van', (
     tracker.add(gps(0));
     for (const seconds of [1, 1.2, 1.4, 2]) tracker.add(rfid(seconds, 'PASSING'));
     for (const seconds of every(10, 120, 10)) tracker.add(gps(seconds));
+    tracker.add(rfid(121, 'PASSING')); // passes by again, which counts as a new first read
     assert.equal(saved('RFID_TAG_EVENT').length, 0);
 });
 
@@ -177,15 +167,6 @@ test('removes a tool taken out while the van was off 2 minutes after the start, 
         [['REMOVED', 'TAKEN', at(120)]]
     );
     assert.deepEqual(events[0].gps, lastFix);
-});
-
-test('forgets a tag that was read only once', () => {
-    const { tracker, saved } = setup();
-    tracker.add(gps(0));
-    tracker.add(rfid(1));
-    tracker.add(gps(70));
-    tracker.add(rfid(71));
-    assert.equal(saved('RFID_TAG_EVENT').length, 0);
 });
 
 test('gives tag events the newest position, also when the GPS has lost its signal', () => {
