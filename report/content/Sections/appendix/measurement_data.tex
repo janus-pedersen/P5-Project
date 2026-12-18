@@ -1,0 +1,125 @@
+\clearpage
+\subsection{RFID test results}
+\label{app:rfid-data}
+\autoref{tab:rfid-data} lists every run behind \autoref{fig:test-rfid-read-rate} and \autoref{fig:test-rfid-rssi}. Section~\ref{sec:test-rfid-range} describes the test. Runs at the same distance are listed in the order they were made.
+
+\begin{table}[H]
+    \reporttable
+    \caption{Replies and received signal strength in each run of 50 attempts. A dash means that no value was recorded. This applies to runs without replies and to the mean for the first eight runs with the antenna facing the box.}
+    \label{tab:rfid-data}
+    \renewcommand{\arraystretch}{1.0}
+    \setlength{\tabcolsep}{4pt}
+    \begin{minipage}[t]{.48\linewidth}
+        \vspace{0pt}
+        \reporthead{Antenna facing the box}\par\smallskip
+        \begin{tabularx}{\linewidth}{YYYY}
+            \toprule
+            \reportheading
+            \reporthead{Distance (cm)} & \reporthead{Replies of 50} & \reporthead{Peak (dBm)} & \reporthead{Mean (dBm)} \\
+            10 & 26 & $-45$ & -- \\
+            \tableband
+            20 & 20 & $-54$ & -- \\
+            30 & 18 & $-55$ & -- \\
+            \tableband
+            40 & 13 & $-58$ & -- \\
+            50 & 18 & $-57$ & -- \\
+            \tableband
+            60 & 16 & $-58$ & -- \\
+            70 & 18 & $-58$ & -- \\
+            \tableband
+            80 & 12 & $-61$ & -- \\
+            90 & 8 & $-63$ & $-66.0$ \\
+            \tableband
+            100 & 6 & $-62$ & $-63.5$ \\
+            110 & 2 & $-63$ & $-63.5$ \\
+            \tableband
+            120 & 0 & -- & -- \\
+            130 & 0 & -- & -- \\
+            \tableband
+            140 & 0 & -- & -- \\
+            150 & 0 & -- & -- \\
+            \bottomrule
+        \end{tabularx}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{.48\linewidth}
+        \vspace{0pt}
+        \reporthead{Antenna facing upwards}\par\smallskip
+        \begin{tabularx}{\linewidth}{YYYY}
+            \toprule
+            \reportheading
+            \reporthead{Distance (cm)} & \reporthead{Replies of 50} & \reporthead{Peak (dBm)} & \reporthead{Mean (dBm)} \\
+            5 & 31 & $-36$ & $-37.6$ \\
+            \tableband
+            10 & 29 & $-43$ & $-45.4$ \\
+            15 & 17 & $-48$ & $-50.3$ \\
+            \tableband
+            15 & 32 & $-47$ & $-49.3$ \\
+            15 & 23 & $-48$ & $-49.3$ \\
+            \tableband
+            15 & 26 & $-47$ & $-49.3$ \\
+            15 & 22 & $-48$ & $-49.2$ \\
+            \tableband
+            15 & 21 & $-47$ & $-48.9$ \\
+            20 & 25 & $-49$ & $-51.0$ \\
+            \tableband
+            25 & 23 & $-52$ & $-55.0$ \\
+            30 & 18 & $-56$ & $-58.3$ \\
+            \tableband
+            31 & 14 & $-57$ & $-60.3$ \\
+            32 & 14 & $-58$ & $-58.5$ \\
+            \tableband
+            33 & 12 & $-58$ & $-60.1$ \\
+            33.5 & 10 & $-59$ & $-60.5$ \\
+            \tableband
+            34 & 12 & $-57$ & $-60.2$ \\
+            34 & 14 & $-60$ & $-60.4$ \\
+            \tableband
+            34.5 & 4 & $-61$ & $-62.5$ \\
+            35 & 2 & $-67$ & $-68.0$ \\
+            \tableband
+            35 & 3 & $-62$ & $-62.7$ \\
+            40 & 0 & -- & -- \\
+            \tableband
+            45 & 3 & $-62$ & $-63.7$ \\
+            50 & 1 & $-63$ & $-63.0$ \\
+            \tableband
+            60 & 1 & $-71$ & $-71.0$ \\
+            70 & 0 & -- & -- \\
+            \tableband
+            80 & 0 & -- & -- \\
+            90 & 0 & -- & -- \\
+            \tableband
+            100 & 0 & -- & -- \\
+            \bottomrule
+        \end{tabularx}
+    \end{minipage}
+\end{table}
+
+\clearpage
+\subsection{Digital appendix}
+\label{app:digital}
+The file \path{digital-appendix.zip} is handed in together with the report and contains the measurement data. \autoref{tab:digital-appendix} shows which file belongs to each result. The paths start from the folder \path{report/data} in the zip file.
+
+\begin{table}[H]
+    \reporttable
+    \caption{Measurement data in the digital appendix.}
+    \label{tab:digital-appendix}
+    \begin{tabularx}{\linewidth}{L{.40\linewidth}Y}
+        \toprule
+        \reportheading
+        \reporthead{Result in the report} & \reporthead{Data file} \\
+        RFID read rate and signal strength (\autoref{fig:test-rfid-read-rate} and \autoref{fig:test-rfid-rssi}) & \path{rfid-range/results.csv} \\
+        \tableband
+        Comparison of \acrshort{gps} antennas (\autoref{tab:test-gps-antenna} and \autoref{fig:test-helix-sky}) & \path{gps-antenna/satellite-means.csv} \\
+        Passes 1 and 2 on Jonstrupvej (\autoref{fig:test-gps-distance}) & \path{gps-comparison-2026-12-11/positions.csv} \\
+        \tableband
+        Passes 3 and 4 on Jonstrupvej (\autoref{fig:test-gps-distance}) & \path{gps-comparison-2026-12-11/followup.csv} \\
+        \acrshort{gps} uncertainty on the city trip (Section~\ref{sec:test-city}) & \path{field-checks/urban.csv} \\
+        \tableband
+        Delivery after a network interruption (Section~\ref{sec:test-field}) & \path{field-checks/delivery.csv} \\
+        Power on the supply rails (\autoref{tab:test-power}) & \path{pi-power/phase-summary.csv} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+The \acrshort{gps} files for Jonstrupvej give the distance along the road and the distance to the estimated centre line. The coordinates have been left out. Text files in the folders for the RFID, \acrshort{gps} and field tests explain the columns and how the data was collected. The zip file also contains the scripts that draw the graphs. These scripts were written by GenAI.
