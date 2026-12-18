@@ -7,41 +7,59 @@ Consider a scenario in which a worker places a tagged drill in a van parked in a
 
 By separating asset registration from data transmission, the system can continue to perform its primary function independently of network availability. This separation forms the basis of the system architecture and influences many of the design decisions presented in the following sections.
 
-\subsubsection{IoT communication protocols}
-Before building out the cloud infrastructure, a choice of which communication protocol to use had to be made, as that would change the requirements for the cloud provider. Many different communication protocols have been introduced during the semester, and quite a few showed potential as being the one used in this project. The following sections will go over the considerations for each technology, and round off with a final decision, and how it affects the other choices made in the design.
+\subsubsection{IoT connectivity and communication protocols}
+\label{sec:design-communication-protocols}
+Before designing the cloud infrastructure, it was necessary to consider how communication between the edge devices and the backend would take place, as this would influence the requirements for both the hardware and the cloud infrastructure. Several of the communication technologies introduced throughout the semester were considered potentially suitable for the project.
+
+In evaluating these technologies, particular consideration was given to their communication range, mobility support, data transmission capabilities and infrastructure requirements. Furthermore, due to the offline-first architecture of the system, the ability to transmit accumulated data following a period without connectivity was considered important. The following sections describe the considerations associated with each technology and the reasoning behind the final selection.
 
 
 \paragraph{NB-IoT}
-- great covereage, but not needed
-- low power, but not our concern
-- low bandwidth
+Narrowband Internet of Things (NB-IoT) is a cellular communication technology designed for applications requiring low power consumption, extended coverage and relatively small amounts of data transmission. By operating within a narrow frequency band, NB-IoT provides improved coverage and penetration compared to conventional cellular technologies, making it particularly suitable for devices located in challenging environments \cite{nordicCellularIoT}.
+
+While these characteristics could be beneficial for a device operating within a vehicle, the low power consumption provided by NB-IoT was not considered a determining factor, as the edge device is powered by the vehicle rather than an individual battery. Furthermore, the limited data rates and mobility capabilities of NB-IoT compared to conventional LTE and LTE-M could introduce challenges when operating in a moving vehicle \cite{nordicLTETechnology}.
+
+Although individual inventory changes and GPS positions require relatively small amounts of data, the offline-first architecture may result in larger amounts of accumulated data having to be transmitted once connectivity is restored. The limited bandwidth of NB-IoT could therefore increase the time required to synchronize this data. Consequently, its advantages were not considered sufficient to justify its selection over more conventional cellular technologies.
 
 \paragraph{Zigbee}
-- great bandwidth
-- needs configured mesh 
-- range depends on mesh
-- low power, but again not really a concern
+Zigbee is a wireless communication technology primarily designed for low-power, short-range communication between IoT devices. It supports mesh networking, allowing messages to be relayed through intermediate devices to extend the effective coverage of the network. When operating in the 2.4~GHz frequency band, Zigbee provides a raw data rate of up to 250~kbit/s \cite{csaZigbeeFAQ}, which would be sufficient for the transmission of individual inventory changes and GPS positions.
+
+However, the effective coverage of a Zigbee network depends on the placement and availability of its participating devices. While this is advantageous in relatively static environments, such as buildings or industrial facilities, the vehicles in this project operate across different geographical locations. Maintaining coverage would therefore require access to suitable Zigbee infrastructure throughout the areas in which the vehicles operate.
+
+Furthermore, communication with the cloud would require a gateway capable of forwarding messages from the Zigbee network to an internet-connected server. This would introduce additional infrastructure requirements without providing significant advantages over technologies that offer wide-area connectivity directly. Zigbee could potentially be used for communication between individual sensors within the vehicle, but was not considered suitable as the primary means of communication between the edge device and the backend.
 
 \paragraph{LoRaWAN}
-- good fit, long range with good penetration
-- requires data compression
-- limited coverage in rural areas
+LoRaWAN is a low-power wide-area networking technology designed to facilitate communication between IoT devices over long distances. The network architecture consists of end devices communicating with gateways, which subsequently forward the received messages to a network server. This allows devices to communicate across relatively large geographical areas without requiring direct cellular connectivity \cite{lorawanArchitecture}.
+
+Due to its communication range and suitability for transmitting small amounts of data, LoRaWAN was considered a potentially suitable technology for the project. Individual inventory changes and GPS positions could be represented using relatively compact payloads, allowing the system to benefit from the characteristics of the technology. However, the limited data rates, maximum payload sizes and restrictions on transmission airtime would require careful consideration of how the collected data is represented and transmitted \cite{lorawanRegionalParameters}.
+
+These limitations become particularly relevant in the context of the offline-first architecture, where an edge device may accumulate a considerable number of packets during a period without connectivity. Synchronizing the accumulated inventory changes, snapshots and GPS positions could require multiple transmissions and potentially introduce significant delays.
+
+Furthermore, the geographical coverage of the system would depend on the availability of LoRaWAN gateways and access to a compatible network. While LoRaWAN remains a viable alternative, its selection would introduce additional constraints on the communication architecture and the representation of the collected data.
 
 \paragraph{HTTPS over LTE}
-- requires extra hardware
+
+Conventional LTE provides an alternative to cellular technologies specifically designed for IoT applications, such as NB-IoT. Although LTE generally has a higher power consumption, it offers greater bandwidth and better support for mobility, making it suitable for devices operating in moving vehicles \cite{nordicLTETechnology}. However, its use would require additional hardware in the form of a cellular modem, as well as a mobile network subscription for each edge device.
+
+Unlike the previously mentioned technologies, HTTPS operates at the application layer, utilizing the network connectivity provided by LTE. Its request-response communication model allows the edge device to initiate periodic uploads of locally stored data, with the server returning a response indicating whether the data was successfully processed \cite{rfc9110}. Furthermore, HTTPS supports encrypted communication and certificate-based authentication, without requiring additional communication infrastructure such as a dedicated message broker.
+
+An advantage of this approach is that the edge device is not exclusively dependent on cellular connectivity. When a vehicle returns to the company's premises, it could utilize the existing Wi-Fi infrastructure to synchronize accumulated data, potentially reducing cellular data consumption. Similarly, Wi-Fi could be used during the development and testing of the prototype, allowing the additional costs and complexity associated with cellular hardware to be deferred without requiring changes to the application-layer communication protocol.
 
 
-\paragraph{MQTT}
-- pub/sub protocol
-- close to realtime
-- requires central broker
-- runs on top of tcp/ip, so would require LTE hardware
+\paragraph{MQTT over LTE}
 
+MQTT provides an alternative to HTTPS at the application layer, utilizing the same underlying network connectivity provided by LTE. Rather than relying on a request-response model, MQTT uses a publish-subscribe architecture, in which clients publish messages to topics through a central message broker. Other clients can subscribe to these topics to receive the published messages. MQTT is designed with relatively low communication overhead and provides three Quality of Service (QoS) levels, offering different guarantees regarding message delivery \cite{mqtt5}.
+
+The publish-subscribe architecture would allow for near-real-time communication between the edge devices and the backend, potentially enabling functionality such as live inventory updates, remote configuration and commands initiated by the backend. However, the system would still be dependent on the availability of a network connection. Despite MQTT supporting persistent sessions and reconnection, the edge device would still need to retain data locally during periods without connectivity.
+
+Compared to HTTPS, MQTT would introduce additional requirements for the cloud infrastructure, as a message broker would need to be deployed or provided through a managed service. Furthermore, the delivery guarantees provided by MQTT do not necessarily ensure that the transmitted data has been successfully processed and stored in the central database. As continuous bidirectional communication was not considered essential for the prototype, the additional functionality provided by MQTT would need to be weighed against the increased complexity of the cloud infrastructure.
+
+For a production-ready system, LTE would be the intended primary means of network connectivity, supplemented by Wi-Fi where available. However, as the purpose of the project was to investigate the feasibility of the asset management system rather than evaluate cellular connectivity, Wi-Fi was considered sufficient for the development and testing of the prototype.
 
 \subsubsection{System architecture and data flow}
 \label{sec:conciderations}
 
-Before implementation began, an architectural diagram was created based on the requirements. This established the responsibilities of the individual components and allowed the project to be divided into smaller parts that could be developed in parallel.
+Before the actual implementation and programming began, an architectural diagram was created based on the requirements found in the analysis section. This established the responsibilities of the individual components and allowed the project to be divided into smaller parts that could be developed in parallel.
 
 The system was divided into three primary components: the edge device, the backend server and the frontend web application. Each edge device is responsible for maintaining the inventory of its respective vehicle, while the backend combines the information received from multiple devices. The frontend provides an interface through which users can access this information.
 
