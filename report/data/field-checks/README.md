@@ -22,7 +22,7 @@ These checks used revision `a8fbd40` with synthetic data on a development machin
 
 Use the [tracker](../../../code/apps/edge/sync/src/tracker.ts) and [uploader](../../../code/apps/edge/sync/src/upload.ts) with an empty SQLite database. Route requests to the [backend](../../../code/apps/server/src/index.ts) with the project migrations applied to a local D1 database in Miniflare. Supply simulated certificate metadata for Van-01. This setup tests record handling, not certificate verification.
 
-1. Register Van-01 and Van-02 with distinct device identifiers and fingerprints. The device list returned both identities (F10). Only Van-01 uploaded data.
+1. Register Van-01 and Van-02 with distinct device identifiers and fingerprints. The device list returned both identities (F10). Only Van-01 uploaded data in the initial inventory check.
 2. Provide a GPS fix at time zero. At 0, 10 and 11 seconds, supply four identical replies per tag for `E2000001` and `E2000002`. Provide another fix at 60 seconds and upload. Each tag produced one automatic addition and appeared once in the snapshot (F5, F11).
 3. Use the [web client](../../../code/apps/web/src/lib/tools.ts) to save the tags as Drill and Saw, with descriptions “Blue drill” and “Red saw”, both assigned to Van-01. Reload the tool list. Both identifiers, names and descriptions matched (F9).
 4. At 190 seconds, supply a reply from the drill only. At 192 seconds, move the GPS position from 57° N to 57.002° N at 10° E and upload again. After each upload, compare the local packet log with the server records and reconstruct the inventory using the [web inventory logic](../../../code/apps/web/src/lib/vanInventory.ts). Both sides contained the drill and saw after the first upload and only the drill after the second (N2). Repeating each upload with an empty queue added no records.
@@ -37,6 +37,20 @@ Use the [tracker](../../../code/apps/edge/sync/src/tracker.ts) and [uploader](..
 | E2000002 | All | Saw |
 
 **Snapshot boundary (F11).** Start a fresh tracker with a GPS fix. Supply a third tag at 50 and 60 seconds. The second reply confirmed the tag just as the first snapshot became due. The server received the same identifier in an addition and a snapshot with the same timestamp. These were distinct packets from one reading, so the test supports one registration but does not establish one transmitted occurrence per scan.
+
+### Transfer between two simulated vans (F14)
+
+The follow-up check used the saw from the inventory check and the same simulated clock for both vans. Times are relative to the first GPS reading in Van-01.
+
+1. Retrieve the saw's history with the web client. Van-01 registered the saw at 10 seconds, included it in a snapshot at 60 seconds and recorded its removal at 192 seconds.
+2. Start a second tracker with an empty SQLite database. At 300 seconds, supply a stationary GPS fix at 57.002° N, 10° E. Supply the saw's tag (`E2000002`) at 300 and 310 seconds. Upload to the same backend with simulated certificate metadata for Van-02.
+3. Retrieve the same tag history again. All three original records remained unchanged, and Van-02 registered the saw at 310 seconds. The [inventory logic](../../../code/apps/web/src/lib/vanInventory.ts) placed the saw in Van-01 alone at 100 seconds, neither van at 200 seconds and Van-02 alone at 320 seconds.
+
+The removal and registration together document the change of vehicle. The backend does not create a separate transfer event.
+
+### Inventory accessibility (N3)
+
+A local check rendered React components to static HTML. The [search input](../../../code/apps/web/src/components/SearchField.tsx) had the accessible name “Search this van’s tools”. The [status button](../../../code/apps/web/src/components/ToolList.tsx) labelled “In the van” exposed `aria-pressed` as true when selected and false when deselected. The [status badges](../../../code/apps/web/src/components/ToolStatusBadge.tsx) included “Missing” and “In its van” in both compact and full layouts. These checks did not assess keyboard navigation, screen reader behaviour or usability with participants.
 
 ## Delivery
 
