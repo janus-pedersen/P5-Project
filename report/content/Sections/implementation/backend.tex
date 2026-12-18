@@ -1,12 +1,10 @@
 \subsection{Backend}
 This section describes how the backend architecture presented in \autoref{sec:backend-design} was implemented. It covers the selection and integration of libraries and frameworks, the implementation of data storage and communication interfaces, as well as the configuration and deployment of the backend to the cloud infrastructure.
 
-\subsubsection{Monorepo}
-All of the source-code related to this project lies in a monorepo. The repository contains the source code for the backend server, the frontend client, as well as the edge device containers. That way, they are able to leverage references to each other to catch syntax and logical errors at build time instead of later on while testing the final product.
+\subsubsection{Validation of incoming data}
+The backend checks every upload against the shared package \texttt{contract} introduced in \autoref{sec:software-overview}. The package describes the interface between the edge device and the backend, that is, how each request from the edge device must be structured and what data it must contain. Because both sides are built against the same description, they could be developed independently of each other as long as they conformed to this shared contract. The description is written with Zod, a library for data validation \cite{zodParse}. It allows each field to be given strict limits, such as a pattern that a text must match or the smallest and largest value that a number may take.
 
-The repository also contained a shared package that was used by both the backend server and the edge device. It described the interface between the two, how each request from the edge device should be structured, and what data was expected. That allowed the two to be developed independently of each other, as long as they both conformed to the shared 'contract'. It was defined using a library called Zod, which specializes in data validation. This allowed each definition to define strict limits and restrictions, such as regular expressions for strings, min. and max. values for numbers and other more detailed requirements. 
-
-As an example, see the definition for a \glsxtrshort{gps} location that was defined relatively early on (see \autoref{code-block:packages/contract/src/packets.ts:10-19}). It describes both the coordinates, but also additional optional metadata that some \glsxtrshort{gps} modules might implement. Each parameter has been realistic limits, such that invalid data will be disregarded. 
+As an example, \autoref{code-block:packages/contract/src/packets.ts:10-19} shows the definition of a \glsxtrshort{gps} position. It contains the coordinates together with optional values that only some \glsxtrshort{gps} receivers report. Each field has realistic limits, so that a position outside them is recognized as invalid. A request that contains an invalid packet is rejected as a whole, and the edge device keeps the data and tries again.
 
 \insertcodeblock{../code/packages/contract/src/packets.ts}{10}{19}{\glsxtrshort{gps} data model}
 

@@ -87,10 +87,11 @@ This architecture allows the individual edge devices to operate independently of
 \endgroup
 
 \subsubsection{Software architecture}
+\label{sec:design-software}
 
-Rather than maintaining the three software components in separate repositories, a monorepo structure was chosen. Given the relatively small project group of four members, this reduced the overhead associated with coordinating changes across the different components, while still allowing them to be developed independently.
+The system consists of three parts: the edge device, the backend and the web application. Their source code is kept in a single repository, a structure known as a monorepo, rather than in one repository for each part. The parts depend on each other, since a change to the data sent by the edge device also affects the backend that receives it and the web application that presents it. Keeping the code together means that such a change can be made and reviewed in one place. For a project group of four members, this reduced the overhead of coordinating changes, while the parts could still be developed independently.
 
-The structure also allows common data models and communication contracts to be shared between components. This is particularly relevant to the communication between the edge device and the backend, as both components must agree on the structure and interpretation of the transmitted data.
+The structure also allows the description of the exchanged data to be written once and shared between the parts. This is particularly relevant to the communication between the edge device and the backend, as both must agree on the structure and interpretation of the transmitted data. \autoref{sec:software-overview} describes how the repository is organized.
 
 The development of a complete frontend application was considered outside the scope of the project, as the time required to develop and evaluate a usable interface was deemed better spent on other parts of the system. Instead, generative AI was used to develop a web-based frontend for inspecting and presenting the data collected by the prototype.
 
