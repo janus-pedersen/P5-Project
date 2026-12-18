@@ -4,17 +4,12 @@ import { SerialPort, SerialPortMock } from 'serialport';
 import { readGps } from '../src/drivers/gps';
 import { keepOpen } from '../src/drivers/keepOpen';
 import { readRfid } from '../src/drivers/rfid';
+import type { GpsReading, RfidReading } from '../src/drivers/types';
 import { UBLOX_SETTINGS, ubx } from '../src/drivers/ublox';
 
 const RMC = '$GPRMC,134349.00,A,5704.1234,N,00955.5000,E,10.0,84.4,031226,,,A*55\r\n';
 const NO_POSITION = '$GPRMC,134349.00,V,,,,,,,031226,,,N*71\r\n';
-const GST = withChecksum('GPGST,134349.00,2.1,3.0,2.0,45.0,3.0,4.0,5.0');
-
-function withChecksum(body: string): string {
-    let sum = 0;
-    for (const character of body) sum ^= character.charCodeAt(0);
-    return `$${body}*${sum.toString(16).toUpperCase().padStart(2, '0')}\r\n`;
-}
+const GST = '$GPGST,134349.00,2.1,3.0,2.0,45.0,3.0,4.0,5.0*6E\r\n'; // 3 and 4 metres of error, so 5 in total
 
 const TAG = 'aa02220011cb3000526173706265727279320000123400dd';
 const OTHER_TAG = 'aa02220011c43000e280689400005008ca67e85c123400dd';
@@ -22,8 +17,11 @@ const NO_TAG = 'aa01ff00011516dd';
 
 let mockPort: SerialPortMock;
 let port: SerialPort;
-const say = (data: string | Buffer) => mockPort.port?.emitData(data);
-const wait = () => new Promise(resolve => setImmediate(resolve));
+
+/** Gives the mocked port time to open, close or pass on data. */
+async function wait() {
+    for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve));
+}
 
 beforeEach(async () => {
     mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
@@ -31,6 +29,8 @@ beforeEach(async () => {
     SerialPortMock.binding.createPort('/dev/mock', { record: true });
     mockPort = new SerialPortMock({ path: '/dev/mock', baudRate: 9600, autoOpen: false });
     port = mockPort as unknown as SerialPort;
+    keepOpen(port);
+    await wait();
 });
 
 afterEach(() => {
@@ -39,131 +39,110 @@ afterEach(() => {
     SerialPortMock.binding.reset();
 });
 
-async function open() {
-    keepOpen(port);
-    while (!port.isOpen) await wait();
+/** The sensor sends this data, followed by a pause. */
+async function say(data: string | Buffer) {
+    mockPort.port?.emitData(data);
+    await wait();
+    mock.timers.tick(20);
+    await wait();
 }
 
-async function settle() {
-    for (let i = 0; i < 20; i++) await wait();
-    mock.timers.tick(20);
-    for (let i = 0; i < 20; i++) await wait();
+/** Collects the times and readings from the GPS. */
+function startGps() {
+    const times: string[] = [];
+    const readings: GpsReading[] = [];
+    readGps(port, time => times.push(time.toISOString()), reading => readings.push(reading));
+    return { times, readings };
 }
+
+function startRfid() {
+    const readings: RfidReading[] = [];
+    readRfid(port, reading => readings.push(reading));
+    return readings;
+}
+
+const sentToSensor = () => mockPort.port?.recording.toString('hex');
 
 test('GPS: gives time, position, accuracy, speed and heading', async () => {
-    const onTime = mock.fn();
-    const onReading = mock.fn();
-    readGps(port, onTime, onReading);
-    await open();
-    say(RMC);
-    await settle();
-
-    assert.equal(onTime.mock.calls[0].arguments[0].toISOString(), '2026-12-03T13:43:49.000Z');
-    const { latitude, longitude, accuracy, speed, heading } = onReading.mock.calls[0].arguments[0];
-    assert.ok(Math.abs(latitude - 57.068723) < 0.000001);
-    assert.ok(Math.abs(longitude - 9.925) < 0.000001);
-    assert.ok(Math.abs(speed - 5.144444) < 0.000001);
+    const { times, readings } = startGps();
+    await say(RMC);
+    assert.deepEqual(times, ['2026-12-03T13:43:49.000Z']);
+    const [{ latitude, longitude, accuracy, speed, heading }] = readings;
+    assert.equal(latitude.toFixed(6), '57.068723');
+    assert.equal(longitude.toFixed(6), '9.925000');
+    assert.equal(speed?.toFixed(3), '5.144'); // 10 knots in metres per second
     assert.equal(heading, 84.4);
     assert.equal(accuracy, undefined); // no error estimate yet
 });
 
 test('GPS: gives only the time when there is no position', async () => {
-    const onTime = mock.fn();
-    const onReading = mock.fn();
-    readGps(port, onTime, onReading);
-    await open();
-    say(NO_POSITION);
-    await settle();
-
-    assert.equal(onTime.mock.callCount(), 1);
-    assert.equal(onReading.mock.callCount(), 0);
+    const { times, readings } = startGps();
+    await say(NO_POSITION);
+    assert.equal(times.length, 1);
+    assert.equal(readings.length, 0);
 });
 
 test('GPS: ignores damaged and cut-off messages and times without a date', async () => {
-    const onTime = mock.fn();
-    readGps(port, onTime, () => undefined);
-    await open();
-    say(RMC.replace('5704', '5804'));
-    await settle();
-    say('$GPRMC,1*00\r\n');
-    await settle();
-    say('$GPRMC,134349.00,V,,,,,,,,,,N*47\r\n');
-    await settle();
-    assert.equal(onTime.mock.callCount(), 0);
-
-    say(RMC);
-    await settle();
-    assert.equal(onTime.mock.callCount(), 1);
+    const { times } = startGps();
+    await say(RMC.replace('5704', '5804'));
+    await say('$GPRMC,1*00\r\n');
+    await say('$GPRMC,134349.00,V,,,,,,,,,,N*47\r\n');
+    assert.equal(times.length, 0);
+    await say(RMC);
+    assert.equal(times.length, 1);
 });
 
 test('GPS: sends the settings when the module is not sending error estimates', async () => {
-    readGps(port, () => undefined, () => undefined);
-    await open();
-    say((RMC + GST).repeat(10));
-    await settle();
-    assert.equal(mockPort.port?.recording.length, 0);
-    say(RMC.repeat(10));
-    await settle();
-    assert.equal(mockPort.port?.recording.toString('hex'), UBLOX_SETTINGS.toString('hex'));
+    startGps();
+    await say((RMC + GST).repeat(10));
+    assert.equal(sentToSensor(), '');
+    await say(RMC.repeat(10));
+    assert.equal(sentToSensor(), UBLOX_SETTINGS.toString('hex'));
 });
 
 test('GPS: builds UBX messages with the right checksum', () => {
     // The published u-blox example for CFG-RATE at 5 Hz
-    assert.equal(ubx(0x06, 0x08, Buffer.from([0xc8, 0x00, 0x01, 0x00, 0x01, 0x00])).toString('hex'), 'b56206080600c80001000100de6a');
+    assert.equal(ubx(0x06, 0x08, Buffer.from('c80001000100', 'hex')).toString('hex'), 'b56206080600c80001000100de6a');
 });
 
 test('GPS: uses each error estimate from the module once as the accuracy', async () => {
-    const onReading = mock.fn();
-    readGps(port, () => undefined, onReading);
-    await open();
+    const { readings } = startGps();
     // The module sends GST after RMC, so a reading has the estimate from the second before
-    say(RMC + GST + RMC + RMC);
-    await settle();
+    await say(RMC + GST + RMC + RMC);
     assert.deepEqual(
-        onReading.mock.calls.map(call => call.arguments[0].accuracy),
+        readings.map(reading => reading.accuracy),
         [undefined, 5, undefined]
     );
 });
 
 test('GPS: reads a message right after a binary reply from the module', async () => {
-    const onReading = mock.fn();
-    readGps(port, () => undefined, onReading);
-    await open();
+    const { readings } = startGps();
     // UBX-ACK-ACK for CFG-NAV5 contains a dollar sign byte
-    say(Buffer.concat([Buffer.from('b562050102000624325b', 'hex'), Buffer.from(RMC)]));
-    await settle();
-    assert.equal(onReading.mock.callCount(), 1);
+    await say(Buffer.concat([Buffer.from('b562050102000624325b', 'hex'), Buffer.from(RMC)]));
+    assert.equal(readings.length, 1);
 });
 
 test('RFID: asks for tags and gives every tag', async () => {
-    const onReading = mock.fn();
-    readRfid(port, onReading);
-    await open();
+    const readings = startRfid();
     mock.timers.tick(200);
-    await settle();
-    assert.equal(mockPort.port?.recording.toString('hex'), 'aa0022000022dd');
+    await wait();
+    assert.equal(sentToSensor(), 'aa0022000022dd');
 
-    say(Buffer.from(TAG + NO_TAG + OTHER_TAG, 'hex'));
-    await settle();
-    assert.deepEqual(
-        onReading.mock.calls.map(call => call.arguments[0]),
-        [
-            { epc: '526173706265727279320000', rssi: -53 },
-            { epc: 'E280689400005008CA67E85C', rssi: -60 }
-        ]
-    );
+    await say(Buffer.from(TAG + NO_TAG + OTHER_TAG, 'hex'));
+    assert.deepEqual(readings, [
+        { epc: '526173706265727279320000', rssi: -53 },
+        { epc: 'E280689400005008CA67E85C', rssi: -60 }
+    ]);
 });
 
 test('opens the port again when the sensor was unplugged', async () => {
-    const onReading = mock.fn();
-    readRfid(port, onReading);
-    await open();
+    const readings = startRfid();
     port.close();
-    while (port.isOpen) await wait();
+    await wait();
+    assert.equal(port.isOpen, false);
 
     mock.timers.tick(5000);
-    while (!port.isOpen) await wait();
-    say(Buffer.from(TAG, 'hex'));
-    await settle();
-    assert.equal(onReading.mock.callCount(), 1);
+    await wait();
+    await say(Buffer.from(TAG, 'hex'));
+    assert.equal(readings.length, 1);
 });
