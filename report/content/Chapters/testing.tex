@@ -163,6 +163,8 @@ Whether uploads resumed automatically depended on the interruption (\reqref{F8})
 \label{sec:test-field-login}
 An earlier version of the uploader had also mistaken a response from a login page for confirmation that the server had stored the packets. It marked them as sent and stopped retrying. The revised uploader requires an explicit confirmation from the server (Section~\ref{sec:edge-impl-upload}). In simulation, it kept the packets when this confirmation was missing.
 
+A local backend received a full batch containing simulated positions, a tag registration, an inventory snapshot and a status report. After the server acknowledged the upload, a database query confirmed that the counts of packets, distinct packet identifiers, tags and links between packets and tags matched the expected totals.
+
 \subsubsection{Device authentication}\label{sec:test-auth}
 Mutual TLS authenticates the device and protects the confidentiality and integrity of uploads (\reqref{N16}) \cite{projectMutualTLS}. Two HTTPS requests carried the same empty batch. The server redirected the request without a client certificate to a sign-in page (HTTP~302) and accepted the request with a valid certificate (HTTP~200).
 
@@ -206,6 +208,9 @@ With both networks in range, we switched the Pi from the home Wi-Fi to the phone
 Although the queued packets survived the restart, the Pi recorded no new data for about 77~minutes on the return drive. It was therefore not possible to compare the inventory with the tools the driver brought home.
 
 The Pi reconnected to the home Wi-Fi within 18~seconds of losing the hotspot. When the device was inspected, both software containers were missing, leaving Docker with nothing to restart \cite{dockerServices}. Recording resumed only after we recreated the containers by hand (\reqref{F15}). It could not establish what caused the containers to stop in the first place, nor what caused them to not automatically be restarted.
+
+\subsubsection{Recovery from communication failures}
+In a controlled test on the Pi, the \acrshort{rfid} reader's USB connection was disabled through software. The sensor service detected the disconnection and reconnected automatically when access was restored. In a separate test, the local process receiving sensor readings was suspended. The sender reported a timeout and resumed delivery automatically once the receiving process became available again.
 
 \subsection{Power consumption of the edge device}
 \label{sec:test-power}
