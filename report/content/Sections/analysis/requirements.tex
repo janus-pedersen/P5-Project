@@ -1,8 +1,8 @@
 \subsection{Requirements}
 
-From the analysis, together with the learning requirements and curriculum for the semester, the following requirements were formulated. They have been split into two groups, functional and non-functional, denoted by either \verb|F| or \verb|N|.
+Based on the user stories, the technical considerations identified throughout the analysis, and the learning objectives of the semester, a set of requirements was formulated. These were divided into functional and non-functional requirements, denoted by F and N, respectively.
 
-Additionally, each requirement has been labeled with a priority, depending on it's importance to the system. The priority follows the MoSCoW model.
+Each requirement was assigned a priority using the MoSCoW method, based on its importance to the system and the scope of the prototype. The functional requirements presented in \autoref{tab:Functional_requirement_table} define the functionalities and behaviour necessary to address the identified user needs.
 
 
 \begin{table}[H]
@@ -23,9 +23,9 @@ Additionally, each requirement has been labeled with a priority, depending on it
         \requirement{F2}{Send queued updates to the server periodically}
             & \reqdesc{F2}. & Must have \\
         \tableband
-        \requirement{F3}{Determine the device position using GPS}
+        \requirement{F3}{Determine the device position using \acrshort{gps}}
             & \reqdesc{F3}. & Must have \\
-        \requirement{F4}{Display the vehicle route using GPS positions}
+        \requirement{F4}{Display the vehicle route using \acrshort{gps} positions}
             & \reqdesc{F4}. & Should have \\
         \tableband
         \requirement{F5}{Register assets without manual input}
@@ -60,11 +60,13 @@ Additionally, each requirement has been labeled with a priority, depending on it
         \tableband
         \requirement{F17}{Retain the time and available position of the last tag reply separately from the removal time}
             & \reqdesc{F17}. & Must have \\
-        \requirement{F18}{Report a disconnected reader and distinguish a lost GPS fix from a silent receiver}
+        \requirement{F18}{Report a disconnected reader and distinguish a lost \acrshort{gps} fix from a silent receiver}
             & \reqdesc{F18}. & Should have \\
         \bottomrule
     \end{tabularx}
 \end{table}
+
+While the functional requirements define the intended behaviour and functionalities of the system, the non-functional requirements define the conditions under which these functionalities should operate. Due to the environment in which the system is intended to be used, particular consideration is given to reliability, accuracy, environmental conditions and power consumption. The non-functional requirements presented in \autoref{tab:Nonfunctional_requirement_table} address these considerations, as well as the usability, performance and security of the system.
 
 \begin{table}[H]
     \reporttable
@@ -76,17 +78,17 @@ Additionally, each requirement has been labeled with a priority, depending on it
         \toprule
         \reportheading
         \reporthead{ID} & \reporthead{Required performance or condition} & \reporthead{Priority} \\
-        \requirement{N1}{Register every tagged tool on board by departure} 
+        \requirement{N1}{Register every tagged tool on board by departure of the vehicle} 
             & \reqdesc{N1}. & Must have \\
         \tableband
-        \requirement{N2}{Maintain consistency between the local and server-side inventories following synchronization.}
+        \requirement{N2}{Maintain consistency between the local and server-side inventories following synchronization}
             & \reqdesc{N2}. & Must have \\
-        \requirement{N3}{Present available assets in a clear and accessible graphical interface.}
+        \requirement{N3}{Present available assets in a clear and accessible graphical interface}
             & \reqdesc{N3}. & Must have \\
         \tableband
-        \requirement{N4}{Minimize the delay between asset registration and its presentation in the web application.}
+        \requirement{N4}{Minimize the delay between asset registration and its presentation in the web application}
             & \reqdesc{N4}. & Should have \\
-        \requirement{N5}{Present device locations in an easily interpretable manner in the web application.}
+        \requirement{N5}{Present device locations in an easily interpretable manner in the web application}
             & \reqdesc{N5}. & Must have \\
         \tableband
         \requirement{N6}{Track assets throughout the van's cargo area}
