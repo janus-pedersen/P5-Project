@@ -3,7 +3,7 @@
 \begingroup
 \captionsetup{width=.95\linewidth}
 
-Consider a scenario in which a worker places a tagged drill in a van parked in an area without internet access. Although the device is unable to communicate with the server, it must still be able to detect the drill automatically and store the registration locally (\reqref{F6}, \reqref{F8}). During this period, a colleague accessing the web application remotely will only have access to the information from the last successful synchronization and may therefore be unaware that the drill has been placed in the van. Once the internet connection is restored, the locally stored data is automatically synchronized with the server (\reqref{F9}), making the updated information available to other users.
+Consider a scenario in which a worker places a tagged drill in a van parked in an area without internet access. Although the device is unable to communicate with the server, it must still be able to detect the drill automatically and store the registration locally (\reqref{F6}, \reqref{F8}). During this period, a colleague accessing the web application remotely will only have access to the information from the last successful synchronization and may therefore be unaware that the drill has been placed in the van. Once the internet connection is restored, the locally stored data is automatically synchronized with the server(\reqref{F9}), making the updated information available to other users.
 
 By separating asset registration from data transmission, the system can continue to perform its primary function independently of network availability. This separation forms the basis of the system architecture and influences many of the design decisions presented in the following sections.
 
@@ -58,6 +58,16 @@ For a production-ready system, LTE would be the intended primary means of networ
 
 \subsubsection{System architecture and data flow}
 \label{sec:conciderations}
+
+To better align on the goal of the project, and it's components, the following diagram was drawn out roughly on a whiteboard. The figure seen in \autoref{fig:system_overview} is a redrawn version for readability.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.75\linewidth]{report//content//Sections//design/System Overview.pdf}
+    \caption{System overview, showing the frontend, cloud backend and the edge devices, together with the components that make them up}
+    \label{fig:system_overview}
+\end{figure}
+
 
 Before the actual implementation and programming began, an architectural diagram was created based on the requirements found in the analysis section. This established the responsibilities of the individual components and allowed the project to be divided into smaller parts that could be developed in parallel.
 

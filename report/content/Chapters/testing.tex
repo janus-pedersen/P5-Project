@@ -11,7 +11,7 @@ When a tool is missing from the inventory, its tag may have failed to reply, the
 We also examined the power consumption and environmental limits of the edge device, built around a Raspberry Pi~5 (the Pi). \autoref{tab:edge-verification} summarizes the evidence for each requirement.
 
 \subsection{Detection of a stationary tag}\label{sec:test-rfid-range}
-To test how distance and antenna orientation affect reception, a tag was stuck to a cardboard box containing a Raspberry Pi, a power supply and cables. Then the box was moved progressively further from the R200 reader's antenna.
+To test how distance and antenna orientation effects the reception, a tag was stuck to a cardboard box containing a Raspberry Pi, a power supply and cables. Then the box was moved progressively further from the R200 reader's antenna.
 
 In the first series, the antenna faced the box at a slight upward tilt. In the second, it faced the ceiling with the box to one side (\autoref{fig:test-rfid-setup}). Distances ranged from 10 to 150~cm in the first series and from 5 to 100~cm in the second, with estimated uncertainties of 2~cm and 1~cm respectively. We define the \textit{read rate} as the proportion of 50 attempts in each run that elicited a reply. This single-tag test could establish neither coverage throughout the van (\reqref{N6}) nor the capacity to track 200 tools at once (\reqref{F1}).
 
@@ -153,7 +153,7 @@ Craftsmen also work in cities, where buildings can block or reflect the satellit
 \label{sec:test-field-offline}
 A van may spend a day or more without internet access. During this time the device must retain its data and deliver it once the connection returns (\reqref{F8}, \reqref{N2}, \reqref{N11}). We examined a gap of 27~hours and 36~minutes between uploads. Each stored packet has a running number, which allowed us to check the server records for missing or duplicate packets.
 
-The Pi's last status report before delivery listed 710 packets waiting to be sent. The report itself became the 711th packet. The server received all 711 packets in less than a second, each exactly once, and the next status report showed an empty queue. Five inventory snapshots and one removal were more than 24~hours old. The removal reached the server almost 26~hours after it was recorded. Since we did not monitor connectivity throughout the interval, the duration of the network outage remains unknown.
+The Pi's last status report before delivery listed 710 packets waiting to be sent. The report itself became the 711th packet. The server received all 711 packets in less than a second, each exactly once, and the next status report showed an empty queue. Five inventory snapshots and one removal were more than 24~hours old. The removal reached the server almost 26~hours after it was recorded. 
 
 \label{sec:test-field-hotspot}
 Whether uploads resumed automatically depended on the interruption (\reqref{F9}). When the server temporarily rejected uploads, the Pi kept the packets and sent them as soon as the server accepted them again. After a switch to a phone hotspot, the Pi connected to the network but could no longer resolve the server's address. Uploads stalled, and by the time the 358 queued positions reached the server, the oldest was about 29~minutes old. We later tested the effect of correcting the network settings under controlled conditions (Section~\ref{sec:test-recovery}).

@@ -1,47 +1,46 @@
 \section{Discussion}
 \label{sec:discussion}
 
-The developed prototype demonstrates how RFID, GPS, edge computing and existing web technologies can be combined to establish an automated asset management system. However, the test results reveal several limitations that affect the reliability and practical applicability of the system. The following sections discuss the technological and architectural decisions in relation to these findings, the established requirements and the intended operating environment.
+The developed prototype demonstrates how \acrshort{rfid}, GPS, edge computing and existing web technologies can be combined to establish an automated asset management system. However, the test results reveal several limitations that affect the reliability and practical applicability of the system. The following sections discuss the technological and architectural decisions in relation to these findings, the established requirements and the intended operating environment.
 
 \subsection{Reliability of automatic tool registration}
 \label{sec:disc-inventory}
 
-Passive UHF RFID was selected due to its low cost, limited maintenance requirements and ability to identify assets without a direct optical line of sight. Despite these advantages, the results presented in \autoref{sec:test} demonstrate that reliable detection cannot be assumed, even under relatively controlled conditions.
+Passive UHF \acrshort{rfid} was selected due to its low cost, limited maintenance requirements and ability to identify assets without a direct optical line of sight. Despite these advantages, the results presented in \autoref{sec:test} demonstrate that reliable detection cannot be assumed, even under relatively controlled conditions.
 
 A tool can remain on a shelf and still appear to have been unloaded if its tag stops replying as the van leaves a work site. The length of the gaps between replies therefore matters more to the tracker than the average read rate. Increasing the waiting period reduces the likelihood of false removals but delays the identification of missing tools. An alternative, based on the approach presented by Tang et al. \cite{tang2024edgecleaning}, could be to dynamically adjust the waiting period according to the frequency and consistency of individual tag replies.
 
 The extent to which poor reception can be compensated for through software is limited. Tag orientation, metallic surfaces and nearby liquids can negatively affect reception \cite{etsiUhfInstallation}, while the water exposure test demonstrated that environmental conditions can render a tag unreadable. Waterproof tags, and tags designed for metallic surfaces \cite{hidExoTags}, combined with alternative antenna configurations, could improve detection reliability.
 
-Battery-powered BLE beacons could also be reconsidered for particularly valuable assets or assets that are difficult to identify reliably using passive RFID. Although this introduces additional costs and maintenance requirements, a hybrid approach could provide greater reliability without requiring battery-powered tags for every tool.
+Battery-powered BLE beacons could also be reconsidered for particularly valuable assets or assets that are difficult to identify reliably using passive \acrshort{rfid}. Although this introduces additional costs and maintenance requirements, a hybrid approach could provide greater reliability without requiring battery-powered tags for every tool.
 
-Another consideration is the distinction between the absence of an asset and the absence of reliable sensor observations. As demonstrated during testing, a disconnected RFID reader can result in incorrect inventory changes. Introducing an unknown inventory state during sensor failures could prevent the system from presenting misleading information.
+Another consideration is the distinction between the absence of an asset and the absence of reliable sensor observations. As demonstrated during testing, a disconnected \acrshort{rfid} reader can result in incorrect inventory changes. Introducing an unknown inventory state during sensor failures could prevent the system from presenting misleading information.
 
 
 \subsection{Reliability of asset localization}
-As demonstrated by Heuer, Jung and Brell-Cokcan \cite{Heuer2025}, combining RFID observations with geographical positioning allows assets to be located without individual positioning devices. The reliability of this approach depends on both the availability of GPS positions and the consistency of RFID reception.
+As demonstrated by Heuer, Jung and Brell-Cokcan \cite{Heuer2025}, combining \acrshort{rfid} observations with geographical positioning allows assets to be located without individual positioning devices. The reliability of this approach depends on both the availability of GPS positions and the consistency of \acrshort{rfid} reception.
 
-During the field test presented in \autoref{sec:test-drop-off}, the location associated with a missing asset did not correspond to its actual drop-off location. Improving GPS accuracy alone would therefore not necessarily improve asset localization, as intermittent RFID reception may cause an asset to be associated with an earlier position.
+During the field test presented in \autoref{sec:test-drop-off}, the location associated with a missing asset did not correspond to its actual drop-off location. Improving GPS accuracy alone would therefore not necessarily improve asset localization, as intermittent \acrshort{rfid} reception may cause an asset to be associated with an earlier position.
 
-The recorded position represents the location of the vehicle rather than the exact location of the asset. Once an asset is outside the range of the RFID reader, its subsequent movements cannot be determined. Preserving the timestamp of the last successful tag reply independently of the removal event, as specified in \reqref{F18}, together with the age of the associated GPS position, would provide a more accurate representation of the available information.
+The recorded position represents the location of the vehicle rather than the exact location of the asset. Once an asset is outside the range of the \acrshort{rfid} reader, its subsequent movements cannot be determined. Preserving the timestamp of the last successful tag reply independently of the removal event, as specified in \reqref{F18}, together with the age of the associated GPS position, would provide a more accurate representation of the available information.
 
-While the GPS measurements demonstrate the ability to record vehicle routes, the absence of an independent geographical reference prevents verification of the positional accuracy specified in \reqref{N8}. The practical suitability of the developed GPS antenna cannot therefore be established solely from the recorded routes.
-
+GPS measurements demonstrate that the system can record vehicle routes. Without an independent measurement of the vehicle's actual position, the 10 m accuracy requirement (\reqref{N8}) could not be verified. Further testing against a known geographical reference is required to determine whether the system meets this requirement.
 
 \subsection{Choice of edge computing platform}
 \label{sec:disc-power}
 \label{sec:disc-temperature}
-The Raspberry Pi 5 provided a flexible development platform, allowing the prototype to utilize SQLite, shared TypeScript definitions and separate Docker containers. Processing sensor observations locally also reduces the amount of data that must be stored and transmitted, as individual RFID replies do not need to reach the backend.
+The Raspberry Pi 5 provided a flexible development platform, allowing the prototype to utilize SQLite, shared TypeScript definitions and separate Docker containers. Processing sensor observations locally also reduces the amount of data that must be stored and transmitted, as individual \acrshort{rfid} replies do not need to reach the backend.
 
 An alternative platform, such as the ESP32-S3, supports persistent storage and remote firmware updates \cite{espStorage,espUpdates}. Adapting the existing software to a more resource-constrained platform would require additional development time, but its lower hardware cost could justify this effort when deploying the system across a fleet. Its sleep modes could potentially reduce power consumption \cite{espSleep}, provided that the device remains capable of detecting tools being loaded while the vehicle is parked.
 
-The Raspberry Pi's lower operating temperature limit of $0\,^\circ$C also presents a limitation in vehicles parked outdoors during winter. A comparison of the two platforms should therefore consider hardware costs, development complexity, environmental tolerance and power consumption with both sensors active. Measurements of the Raspberry Pi alone cannot establish the potential energy savings of a microcontroller-based implementation.
+The Raspberry Pi's stated lower operating temperature limit of $0\,^\circ$C also presents a limitation in vehicles parked outdoors during winter. A comparison of the two platforms should therefore consider hardware costs, development complexity, environmental tolerance and power consumption with both sensors active. Measurements of the Raspberry Pi alone cannot establish the potential energy savings of a microcontroller-based implementation.
 
 
 \subsection{Communication protocols and database selection}
 \label{sec:disc-communication}
 The use of a REST API over HTTPS allows the backend to confirm successful storage directly in response to an upload request. MQTT could be beneficial if multiple services needed to receive inventory changes independently \cite{mqttStandard}, but an acknowledgment from the MQTT broker does not inherently confirm that the records have been persisted in the database. Providing equivalent delivery assurance would require additional application-level acknowledgment mechanisms.
 
-Mutual TLS (\acrshort{mtls}) provides a standardized mechanism for authenticating individual edge devices and securing communication with the backend \cite{projectMutualTLS}. The effectiveness of certificate-based authentication relies on the secure handling of private keys. Since the prototype's private key was stored in version control, the affected certificate should be revoked and the key replaced before deployment \cite{githubKeyReplacement}. A production-ready system would also require secure credential storage and mechanisms for certificate provisioning, rotation and revocation.
+Mutual TLS (\acrshort{mtls}) provides a standardized mechanism for authenticating individual edge devices and securing communication with the backend \cite{projectMutualTLS}. The effectiveness of certificate-based authentication relies on the secure handling of private keys. A production-ready system would also require secure credential storage and mechanisms for certificate provisioning, rotation and revocation.
 
 While a time-series database could be suitable for analyzing vehicle movements over time, asset management also requires relationships between tools, vehicles and observations. A relational database allows these relationships to be maintained independently of individual observations.
 
@@ -52,9 +51,9 @@ Both PostgreSQL and Cloudflare D1 support this relational structure. The primary
 \label{sec:disc-recovery}
 The successful delivery of all 711 queued packets following a network interruption supports the suitability of the store-and-forward approach. The field test also highlights an important distinction between data persistence and system availability. Although previously collected data survived a restart, the system subsequently stopped recording and required manual intervention.
 
-The offline-first architecture protects previously stored data against network interruptions but cannot recover observations that were never recorded. Improving system availability would require monitoring of individual software and hardware components alongside automatic recovery mechanisms. Successful RFID observations should also be preserved when geographical information is unavailable.
+The offline-first architecture protects previously stored data against network interruptions but cannot recover observations that were never recorded. Improving system availability would require monitoring of individual software and hardware components alongside automatic recovery mechanisms. Successful \acrshort{rfid} observations should also be preserved when geographical information is unavailable.
 
-The offline-first approach introduces temporary inconsistencies between the local inventory and the information available through the web application. During testing, a removal event reached the backend almost 26 hours after it occurred (Section~\ref{sec:test-field}). While such a delay may be acceptable for historical documentation, it limits the usefulness of the system for coordinating tools between employees.
+The offline-first approach introduces temporary inconsistencies between the local inventory and the information available through the web application. During testing, a removal event reached the backend almost 26 hours after it occurred (Section~\ref{sec:test-field}).
 
 A cellular modem with an independent SIM card could reduce the dependency on available Wi-Fi networks, although local storage would remain necessary in areas with limited coverage. Presenting the time of the last successful synchronization alongside the operational status of the edge device would allow users to assess the reliability of the displayed information.
 
@@ -63,7 +62,7 @@ For the driver, a local departure check could provide greater practical value th
 \subsection{Scalability and consistency across a fleet}
 \label{sec:disc-scaling}
 
-The distributed architecture allows each additional vehicle to contribute its own processing capacity and storage. Since repeated RFID observations are filtered locally, increasing the scanning frequency adds little workload to the backend while the inventory remains unchanged.
+The distributed architecture allows each additional vehicle to contribute its own processing capacity and storage. Since repeated \acrshort{rfid} observations are filtered locally, increasing the scanning frequency adds little workload to the backend while the inventory remains unchanged.
 
 Simultaneous uploads from multiple vehicles, combined with requests from multiple users, could introduce bottlenecks. As Cloudflare D1 processes queries sequentially within each database \cite{d1Throughput}, the successful single-device upload test cannot establish the capacity of the system across an entire fleet.
 

@@ -38,7 +38,7 @@ Since a loaded tool may go undetected for some time (\reqref{N14}), the device n
 \subsubsection{Scanning and movement detection}
 \label{sec:edge-design-movement}
 
-The original design called for an accelerometer to trigger a scan when the van started moving (\reqref{F3}). By then, workers may already have loaded or unloaded several tools. We chose to scan continuously while the device has power so that it can register tools during a stop. The GPS receiver provides the speed and position needed to identify stops and departures. As the prototype has no accelerometer, \reqref{F3} remains unmet.
+The original design called for an accelerometer to trigger a scan when the van started moving (\reqref{F3}). By then, workers may already have loaded or unloaded several tools. We chose to scan continuously while the device has power so that it can register tools during a stop. The GPS receiver provides the speed and position needed to identify stops and departures. As the prototype has no accelerometer, the related requirement\reqref{F3} remains unmet.
 
 \subsubsection{Local inventory and data storage}
 \label{sec:edge-design-software}
@@ -69,14 +69,14 @@ The position of the van serves two purposes. To locate a missing tool, the devic
 \subsubsection{Hardware selection}
 \label{sec:edge-design-hardware}
 
-Both the ESP32-S3 and Raspberry Pi Pico microcontrollers could read the two sensors. We chose an \glsxtrfull{sbc} running Linux because it also supports a local database, the TypeScript data definitions shared with the backend and separate containers for independently developed applications.
+Both the ESP32-S3 and Raspberry Pi Pico microcontrollers could read the two sensors. We chose a \glsxtrfull{sbc} running Linux because it also supports a local database, the TypeScript data definitions shared with the backend and separate containers for independently developed applications.
 
 We chose the Raspberry Pi~5 because we already had one and were familiar with the platform. Its operating range of $0$ to $70\,^\circ$C \cite{rpi5productbrief} falls short of the $-30\,^\circ$C lower limit in \reqref{N12}. We accepted this limitation for the prototype. Sections~\ref{sec:test-temperature} and~\ref{sec:disc-temperature} consider what it means for a van parked outdoors overnight.
 
-\subsubsection{GPS antenna}
+\subsubsection{\acrshort{gps} antenna}
 \label{sec:edge-design-antenna}
 
-When the supplied patch antenna became unreliable, we tried a helical antenna we already had. This first helix (1550L) was designed for 1550~MHz and wound in the opposite direction to the \glsxtrfull{rhcp} of GPS L1 signals. Even so, reception improved (Section~\ref{sec:test-gps-antenna}). For the second helix (\autoref{fig:helix-dimensions}), we reversed the winding and adjusted its dimensions to the GPS L1 frequency of 1575.42~MHz \cite[Secs.~3.3.1.1 and 3.3.1.9]{isgps200n}.
+When the supplied patch antenna became unreliable, we tried a helical antenna we already had. This first helix (1550L) was designed for 1550~MHz and wound in the opposite direction to the \glsxtrfull{rhcp} of \acrshort{gps} L1 signals. Even so, reception improved (Section~\ref{sec:test-gps-antenna}). For the second helix (\autoref{fig:helix-dimensions}), we reversed the winding and adjusted its dimensions to the \acrshort{gps} L1 frequency of 1575.42~MHz \cite[Secs.~3.3.1.1 and 3.3.1.9]{isgps200n}.
 
 \setlength{\intextsep}{8pt}
 \begin{figure}[H]

@@ -55,9 +55,9 @@ Four wires connect the GPS board to the Pi (\autoref{fig:edge-impl-wiring}). The
         Red & 4 & 5~V supply & VCC \\
         \tableband
         Black & 6 & Ground & GND \\
-        White & 32 & Transmit (GPIO12) & RX \\
+        White & 32 & TX (GPIO12) & RX \\
         \tableband
-        Yellow & 33 & Receive (GPIO13) & TX \\
+        Yellow & 33 & RX (GPIO13) & TX \\
         \bottomrule
     \end{tabularx}\par}
     \caption[UART4 wiring between the Raspberry Pi 5 and the GPS board]{The prototype wiring between the Raspberry Pi~5 (left) and the GY-NEO6MV2 (right). Physical pin numbers and UART4 functions follow \cite{piPinout,rpioverlays}.}
@@ -68,7 +68,7 @@ Four wires connect the GPS board to the Pi (\autoref{fig:edge-impl-wiring}). The
 \label{sec:edge-impl-helix}
 \noindent
 \begin{minipage}[c]{.605\linewidth}
-The second helix from Section~\ref{sec:edge-design-antenna} was built by hand. We printed the frame in \autoref{fig:helix-dimensions} in PETG plastic and bolted it to a round aluminium plate, which acts as the reflector. The three uprights of the frame have 13 guide holes in total. Threading the copper wire through these holes, starting from the centre, gave the four turns the intended direction and spacing.
+The second helix from Section~\ref{sec:edge-design-antenna} was built by hand. We printed the frame in \autoref{fig:helix-dimensions} in PETG plastic and bolted it to a round aluminum plate, which acts as the reflector. The three uprights of the frame have 13 guide holes in total. Threading the copper wire through these holes, starting from the center, gave the four turns the intended direction and spacing.
 
 \medskip
 \autoref{fig:edge-helix-closeup} shows the finished antenna. The lower end of the wire is connected to the antenna input on the GPS board.
