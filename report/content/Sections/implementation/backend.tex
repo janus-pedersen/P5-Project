@@ -26,7 +26,7 @@ Cloudflare was also setup to handle the \glsxtrshort{mtls} certificates, as well
 \insertcodeblock{../code/apps/server/src/middleware/secure.ts}{8}{16}{Extension to \autoref{code-block:apps/server/src/middleware/cert.ts:13-39} to handle unauthorized requests}
 
 \subsubsection{Security}
-To further strengthen the backend, "Zero Trust" rules were configured to block requests without the \acrshort{mtls} certificates for certain routes at a network level. More preciously the endpoints that were responsible for ingesting the data from the edge devices, as that was deemed critical for the integrity of the data. The following rule was configured in Cloudflare to check for verified, and not-revoked certificated on all routes that started with "\verb|/device*|".
+To further strengthen the backend, "Zero Trust" rules were configured to block requests without the \acrshort{mtls} certificates for certain routes at a network level. More preciously the endpoints that were responsible for ingesting the data from the edge devices, as that was deemed critical for the integrity of the data. The following rule was configured in Cloudflare to check for verified, and not-revoked certificates on all API routes that started with "\verb|/device*|".
 
 \begin{minted}{bash}
 http.host eq "rfidtool.app"
@@ -37,14 +37,14 @@ and (
 )
 \end{minted}
 
-When the real tests started, that ended up containing the location history of some of our personal vehicles, and a log of our daily habits, it was determined beforehand that the frontend should be similarly locked down. Similar rules where therefor setup on Cloudflare that would only allow the four project members access with proper authentication.
+When the real tests started, that ended up containing the location history of some of our personal vehicles, and a log of our daily habits, it was determined beforehand that the frontend should be similarly locked down. Similar rules where therefore setup on Cloudflare that would only allow the four project members access with proper authentication.
 
-This was similarly configured without Cloudflare Access, a subset of their Zero Trust product line. 
+This was similarly configured with Cloudflare Access, a subset of their Zero Trust product line. 
 
 \subsubsection{Database}
 Due to the nature of the data that was to be stored, non-\glsxtrshort{sql} databases were out of the picture. A strict data-model was already defined, so there was no need for dynamic data. The upside of choosing an \acrshort{sql} database was the ability to more efficiently correlate packets, tags, tools and devices. Allowing for faster and smaller queries to the database
 
-The question was then, what database provider and database language to use. There was a discussion about what solution would fit our use-case the best, wether it be self hosting a database somewhere, or hosting via a cloud provider. The conclusion was that self-hosting, while a great learning experience, was out of the scope of this project. It would most likely also consume too much time that could be better spent elsewhere, as it's not a new or innovate thing to do. Instead, the discussion ended with choosing Cloudflare's D1 database, an SQLite style database, with a great integration with the Cloudflare Workers that were already being used. 
+The question was then, what database provider and database language to use. There was a discussion about what solution would fit our use-case the best, whether it be self hosting a database somewhere, or hosting via a cloud provider. The conclusion was that self-hosting, while a great learning experience, was out of the scope of this project. It would most likely also consume too much time that could be better spent elsewhere, as it's not a new or innovate thing to do. Instead, the discussion ended with choosing Cloudflare's D1 database, an SQLite style database, with a great integration with the Cloudflare Workers that were already being used. 
 
 In previous projects, raw SQL commands were used to interact with the database, both to configure the tables, but also for running queries and inserting rows. This ended up being tedious to maintain, and in some cases hard to understand as the queries grew bigger. This time however, due to the previous experience, a decision was made to add a layer between the database, and the backend application. For this, Drizzle was chosen. It allows for the data-model to be defined in TypeScript, and to then be translated into their corresponding \glsxtrshort{sql} commands. If a data-model was changed after the fact, it would also only generate the commands needed to update the table, instead of having to re-create it, which was the biggest pain point with the previous solution.
 
