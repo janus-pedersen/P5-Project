@@ -22,7 +22,7 @@ As demonstrated by Heuer, Jung and Brell-Cokcan \cite{Heuer2025}, combining \acr
 
 During the field test presented in \autoref{sec:test-drop-off}, the location associated with a missing asset did not correspond to its actual drop-off location. Improving GPS accuracy alone would therefore not necessarily improve asset localization, as intermittent \acrshort{rfid} reception may cause an asset to be associated with an earlier position.
 
-The recorded position represents the location of the vehicle rather than the exact location of the asset. Once an asset is outside the range of the \acrshort{rfid} reader, its subsequent movements cannot be determined. Preserving the timestamp of the last successful tag reply independently of the removal event, as specified in \reqref{F18}, together with the age of the associated GPS position, would provide a more accurate representation of the available information.
+The recorded position represents the location of the vehicle rather than the exact location of the asset. Once an asset is outside the range of the \acrshort{rfid} reader, its subsequent movements cannot be determined. Preserving the timestamp of the last successful tag reply independently of the removal event, as specified in \reqref{F17}, together with the age of the associated GPS position, would provide a more accurate representation of the available information.
 
 GPS measurements demonstrate that the system can record vehicle routes. Without an independent measurement of the vehicle's actual position, the 10 m accuracy requirement (\reqref{N8}) could not be verified. Further testing against a known geographical reference is required to determine whether the system meets this requirement.
 
