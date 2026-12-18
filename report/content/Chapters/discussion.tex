@@ -38,7 +38,7 @@ The Raspberry Pi's stated lower operating temperature limit of $0\,^\circ$C also
 
 \subsection{Communication protocols and database selection}
 \label{sec:disc-communication}
-The use of a REST API over HTTPS allows the backend to confirm successful storage directly in response to an upload request. MQTT could be beneficial if multiple services needed to receive inventory changes independently \cite{mqttStandard}, but an acknowledgment from the MQTT broker does not inherently confirm that the records have been persisted in the database. Providing equivalent delivery assurance would require additional application-level acknowledgment mechanisms.
+The use of a REST API over HTTPS allows the backend to confirm successful storage directly in response to an upload request. \acrshort{mqtt} could be beneficial if multiple services needed to receive inventory changes independently \cite{mqttStandard}, but an acknowledgment from the MQTT broker does not inherently confirm that the records have been persisted in the database. Providing equivalent delivery assurance would require additional application-level acknowledgment mechanisms.
 
 Mutual TLS (\acrshort{mtls}) provides a standardized mechanism for authenticating individual edge devices and securing communication with the backend \cite{projectMutualTLS}. The effectiveness of certificate-based authentication relies on the secure handling of private keys. A production-ready system would also require secure credential storage and mechanisms for certificate provisioning, rotation and revocation.
 

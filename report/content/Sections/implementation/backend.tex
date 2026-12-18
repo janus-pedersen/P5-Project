@@ -13,7 +13,7 @@ As mentioned earlier in the design section (see \autoref{sec:conciderations}), C
 
 To facilitate local development and easy testing, Cloudflare's CLI tool "Wrangler" was used. It emulates their infrastructure locally, which makes it possible to test databases, workers and such with the same configurations as you would when deploying it.
 
-The primary framework used to implement the web-server is Hono (ref), it's built on web standards and supports many different runtimes, this makes it very universal such that it can either run on many different cloud providers, as well as local alternatives. The responsibility of Hono is to route different requests to different handlers, with certain middleware for certain endpoints. 
+The primary framework used to implement the web-server is Hono. It's built on web standards and supports many different runtimes, this makes it very universal such that it can either run on many different cloud providers, as well as local alternatives. The responsibility of Hono is to route different requests to different handlers, with certain middleware for certain endpoints. 
 
 An examples of this is making sure that a request to upload data from the edge-device is coming from an authenticated device, and not a third part trying to emulate a device. This runs through a reusable middleware function, that verifies the provided \glsxtrshort{mtls} information, and handles any cases in which it isn't valid. That way, the final endpoint only has to handle the happy-path, if the certificate is valid.
 
@@ -21,7 +21,9 @@ Cloudflare was also setup to handle the \glsxtrshort{mtls} certificates, as well
 
 \insertcodeblock{../code/apps/server/src/middleware/cert.ts}{13}{39}{Certificate validation and request context setup}
 
-\insertcodeblock{../code/apps/server/src/middleware/secure.ts}{8}{16}{Extension to \autoref{code-block:apps/server/src/middleware/cert.ts:13-39} to handle unauthorized requests}
+The middleware presented in \autoref{code-block:apps/server/src/middleware/cert.ts:13-39} extracts the certificate information and makes it available within the request context. The middleware in \autoref{code-block:apps/server/src/middleware/secure.ts:8-16} then uses this information to determine whether the request should be allowed to proceed. If the certificate has not been successfully verified or has been revoked, the request is rejected with an HTTP 401 status code. This separation allows certificate information to be processed independently of the enforcement of access restrictions.
+
+\insertcodeblock{../code/apps/server/src/middleware/secure.ts}{8}{16}{Certificate-based access control for incoming requests}
 
 \subsubsection{Security}
 To further strengthen the backend, "Zero Trust" rules were configured to block requests without the \acrshort{mtls} certificates for certain routes at a network level. More preciously the endpoints that were responsible for ingesting the data from the edge devices, as that was deemed critical for the integrity of the data. The following rule was configured in Cloudflare to check for verified, and not-revoked certificates on all API routes that started with "\verb|/device*|".

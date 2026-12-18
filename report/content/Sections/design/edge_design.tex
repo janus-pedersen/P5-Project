@@ -64,7 +64,7 @@ The position of the van serves two purposes. To locate a missing tool, the devic
 \subsubsection{Hardware selection}
 \label{sec:edge-design-hardware}
 
-Both the ESP32-S3 and Raspberry Pi Pico microcontrollers could read the two sensors. We chose a \glsxtrfull{sbc} running Linux because it also supports a local database, the TypeScript data definitions shared with the backend and separate containers for independently developed applications.
+Both the ESP32-S3 and Raspberry Pi Pico microcontrollers were capable of collecting data from the two sensors. A \glsxtrfull{sbc} running Linux was chosen, as it also supports local database storage, shared TypeScript data definitions between the edge device and the backend, and the execution of independently developed applications in separate containers.
 
 We chose the Raspberry Pi~5 because we already had one and were familiar with the platform. Its operating range of $0$ to $70\,^\circ$C \cite{rpi5productbrief} falls short of the $-30\,^\circ$C lower limit in \reqref{N12}. We accepted this limitation for the prototype. Sections~\ref{sec:test-temperature} and~\ref{sec:disc-temperature} consider what it means for a van parked outdoors overnight.
 
