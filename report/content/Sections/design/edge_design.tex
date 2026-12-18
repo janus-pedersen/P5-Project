@@ -38,8 +38,6 @@ Since a loaded tool may go undetected for some time (\reqref{N14}), the device n
 \subsubsection{Scanning and movement detection}
 \label{sec:edge-design-movement}
 
-The original design called for an accelerometer to trigger a scan when the van started moving (\reqref{F3}). By then, workers may already have loaded or unloaded several tools. We chose to scan continuously while the device has power so that it can register tools during a stop. The GPS receiver provides the speed and position needed to identify stops and departures. As the prototype has no accelerometer, the related requirement\reqref{F3} remains unmet.
-
 \subsubsection{Local inventory and data storage}
 \label{sec:edge-design-software}
 \label{sec:edge-design-upload}

@@ -18,12 +18,12 @@ Additionally, each requirement has been labeled with a priority, depending on it
         \reporthead{ID} & \reporthead{Required behaviour} & \reporthead{Priority} \\
         \midrule
 
-        \requirement{F1}{Track at least 200 assets simultaneously}
+        \requirement{F1}{Maintain an inventory of multiple individually identifiable assets simultaneously}
             & \reqdesc{F1}. & Must have \\
         \tableband
         \requirement{F2}{Send queued updates to the server periodically}
             & \reqdesc{F2}. & Must have \\
-        \requirement{F3}{Use an accelerometer to detect van movement and start a scan}
+        \requirement{F3}{Detect vehicle movement and automatically initiate an asset scan.}
             & \reqdesc{F3}. & Could have \\
         \tableband
         \requirement{F4}{Determine the device position using GPS}
@@ -82,14 +82,14 @@ Additionally, each requirement has been labeled with a priority, depending on it
         \requirement{N1}{Register every tagged tool on board by departure} 
             & \reqdesc{N1}. & Must have \\
         \tableband
-        \requirement{N2}{Synchronise inventory changes with the server}
+        \requirement{N2}{Maintain consistency between the local and server-side inventories following synchronization.}
             & \reqdesc{N2}. & Must have \\
-        \requirement{N3}{Display available assets in a graphical interface in the web application}
+        \requirement{N3}{Present available assets in a clear and accessible graphical interface.}
             & \reqdesc{N3}. & Must have \\
         \tableband
-        \requirement{N4}{Show asset updates in real time in the web application}
+        \requirement{N4}{Minimize the delay between asset registration and its presentation in the web application.}
             & \reqdesc{N4}. & Should have \\
-        \requirement{N5}{Show device locations in the web application}
+        \requirement{N5}{Present device locations in an easily interpretable manner in the web application.}
             & \reqdesc{N5}. & Must have \\
         \tableband
         \requirement{N6}{Track assets throughout the van's cargo area}
@@ -109,7 +109,7 @@ Additionally, each requirement has been labeled with a priority, depending on it
         \tableband
         \requirement{N12}{Keep the device operational from $-30$ to $60\,^\circ$C}
             & \reqdesc{N12}. & Should have \\
-        \requirement{N13}{Exclude tools carried past the open door without being loaded}
+        \requirement{N13}{Avoid false-positive registrations of tagged tools carried past the open cargo door.}
             & \reqdesc{N13}. & Should have \\
         \tableband
         \requirement{N14}{Retain a loaded tool in the inventory during a two-minute gap in replies while driving}

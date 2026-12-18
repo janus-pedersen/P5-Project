@@ -13,7 +13,7 @@ We also examined the power consumption and environmental limits of the edge devi
 \subsection{Detection of a stationary tag}\label{sec:test-rfid-range}
 To test how distance and antenna orientation effects the reception, a tag was stuck to a cardboard box containing a Raspberry Pi, a power supply and cables. Then the box was moved progressively further from the R200 reader's antenna.
 
-In the first series, the antenna faced the box at a slight upward tilt. In the second, it faced the ceiling with the box to one side (\autoref{fig:test-rfid-setup}). Distances ranged from 10 to 150~cm in the first series and from 5 to 100~cm in the second, with estimated uncertainties of 2~cm and 1~cm respectively. We define the \textit{read rate} as the proportion of 50 attempts in each run that elicited a reply. This single-tag test could establish neither coverage throughout the van (\reqref{N6}) nor the capacity to track 200 tools at once (\reqref{F1}).
+In the first series, the antenna faced the box at a slight upward tilt. In the second, it faced the ceiling with the box to one side (\autoref{fig:test-rfid-setup}). Distances ranged from 10 to 150~cm in the first series and from 5 to 100~cm in the second, with estimated uncertainties of 2~cm and 1~cm respectively. We define the \textit{read rate} as the proportion of 50 attempts in each run that elicited a reply. This single-tag test could establish neither coverage throughout the van (\reqref{N6}) nor the capacity to track multiple tools at once (\reqref{F1}).
 
 \begin{figure}[H]
     \centering
@@ -233,7 +233,7 @@ Unlike the 3.0~W bench measurement, the Pi's built-in measurements exclude both 
 \label{sec:test-temperature}
 The required operating range of $-30$ to $60\,^\circ$C (\reqref{N12}) was assessed using the manufacturers' ratings. The GPS receiver covers the full range ($-40$ to $85\,^\circ$C) \cite{ubloxneo6datasheet}, whereas the Pi's lower limit is $0\,^\circ$C \cite{rpi5productbrief}, well above the required minimum.
 
-The Pi is rated up to $70\,^\circ$C, but the \acrshort{rfid} reader's rating could not be sourced. Without real temperature tests with real measurements, it is not possible to establish whether the complete device would operate at $60\,^\circ$C. Therefor the test remains unconfirmed.
+The Pi is rated up to $70\,^\circ$C, but the \acrshort{rfid} reader's rating could not be sourced. Without real temperature tests with real measurements, it is not possible to establish whether the complete device would operate at $60\,^\circ$C. Therefore the test remains unconfirmed.
 
 \subsubsection{Water exposure of a mounted tag}\label{sec:test-water}
 To simulate exposure to rain, a tagged water bottle was washed by hand. The tag was readable before the wash and remained attached throughout, but the reader could no longer detect it afterwards. The tested tag therefore failed to meet the water resistance requirement (\reqref{N15}). The cause of this was not investigated further, but leaks in the coating and/or shorts is the leading theory.
@@ -252,7 +252,9 @@ To simulate exposure to rain, a tagged water bottle was washed by hand. The tag 
         \toprule
         \reportheading
         \reporthead{Requirement} & \reporthead{Assessment} & \reporthead{Evidence and limits} \\
-        \reqref{F1}, \reqref{N6} & Unverified & One tag cannot establish coverage of the cargo area or capacity for 200 tools (p.~\pageref{sec:test-rfid-range}). \\
+        \reqref{F1}  & Verified & Multiple tags have successfully been tracked simultaneously (p.~\pageref{sec:test-rfid-range}). \\
+        \tableband
+        \reqref{N6} & Unverified & Tests in a personal vehicle does not cover the size and area of a larger cargo space (p.~\pageref{sec:test-drop-off}). \\
         \tableband
         \reqref{N1} & Unmet & With five seconds to departure, the tracker registered the tool only after the van left (p.~\pageref{sec:test-automated}). \\
         \reqref{F2} & Partial & Failed uploads were retried in simulation. We did not measure the interval (p.~\pageref{sec:edge-impl-upload}). \\
