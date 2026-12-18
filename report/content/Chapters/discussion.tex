@@ -1,68 +1,58 @@
 \section{Discussion}
 \label{sec:discussion}
+\begingroup
+\widowpenalty=10000
+\clubpenalty=10000
 
+Locating a misplaced tool requires a reliable record of where and when it was last detected. In a fleet of work vans, both gaps in RFID reception and delays in synchronisation can leave workers relying on outdated information.
 
-\begin{itemize}
-    \item How can we argue that the system has been developed to handle a distributed load from many devices? How could you potentially simulate a test
-\end{itemize}
-
-
-\subsection{Reliability of automatic registration}
+\subsection{Reliability of automatic tool registration}
 \label{sec:disc-inventory}
-\begin{itemize}
-    \item When would a battery-powered tag justify the extra maintenance?
-    \item Even in the best run, the tag replied in only 32 of 50 attempts (Section~\ref{sec:test-rfid-range}). How could a tool appear to leave and re-enter the van without moving?
-    \item How does the ten-second delay affect a tool carried past the door and one loaded just before departure (Section~\ref{sec:test-automated})?
-    \item In the restart simulation, a disconnected reader caused the tracker to remove every tool. How could it distinguish a reader fault from an empty van?
-\end{itemize}
 
-\subsection{Locating a missing tool}
-\label{sec:disc-location}
-\begin{itemize}
-    \item One box was left behind and the Pi recorded two removals. Why did the map show the right number of missing boxes but the wrong location (Section~\ref{sec:test-drop-off})?
-    \item The tracker paired a GPS reading from 20:57:55 with a removal at 21:00:55, what limitations does this behaviou introduce?
-    \item Would warning the crew before departure save return trips? Weigh this against the risk of acting before three minutes of silence and 100~m of travel. Could a manual "checklist" button or something solve it better?
-\end{itemize}
+A tool can remain on a shelf and still appear to have been unloaded if its tag stops replying as the van leaves a work site. The length of the gaps between replies therefore matters more to the tracker than the average read rate.
 
-\newpage
-\subsection{Recording and recovery while offline}
-\label{sec:disc-recovery}
-\begin{itemize}
-    \item All 375 queued packets survived a restart, yet recording stopped for 77~minutes on the return journey (Section~\ref{sec:test-recovery}). What could a later upload recover?
-    \item Should the Pi record a tool before it has a GPS fix? Consider a tool loaded and removed before the first position becomes available.
-    \item How can a colleague tell whether a van is offline, has lost its GPS signal or is still uploading while its sensors have stopped reporting? How could other communication protocols solve these issues (like WebSockets)?
-    \item Which updates can wait for Wi-Fi at the workshop? Compare the value of a mobile connection for colleagues with a local warning for the driver.
-\end{itemize}
+Waiting longer gives the reader more time to detect the tool again but delays any warning to the driver. An alternative, based on the approach of Tang et al.\ \cite{tang2024edgecleaning}, is to adjust the waiting period according to how regularly each tag replies.
 
-\subsection{Secure synchronisation across a fleet}
-\label{sec:disc-scaling}
-\begin{itemize}
-    \item How should the Pi distinguish a login page from confirmation of storage? If confirmation is lost, how can the server recognise a duplicate upload?
-    \item A drill moves between vans while one is offline. If the older record arrives last, how should the server establish which van has the drill, especially after a clock reset?
-    \item One van uploaded 711 packets in under a second (Section~\ref{sec:test-field}). Could the server handle simultaneous uploads from a fleet of 25 vans (Appendix~\ref{app:questionnaire_responses})?
-    \item How does fetching only new records affect the load on the database as trip histories grow and more colleagues keep the map open?
-    \item Who needs access to a van's route to locate a tool? Consider how long to retain the route and which positions the application sends to the map service.
-\end{itemize}
+The scope for correcting poor reception in software is limited. Turning a tool over changes the orientation of its tag relative to the antenna. A tag may be readable through a plastic case, yet a metal tool can shield it and nearby water can reduce its range \cite{etsiUhfInstallation}. The tag in the water exposure test became unreadable after washing (Section~\ref{sec:test-water}). Waterproof tags designed for metal surfaces \cite{hidExoTags} warrant testing in a loaded van. Comparing antenna positions would help establish whether the reader can reach every shelf without also registering tools carried past the open door.
 
-\newpage
-\subsection{Practical use in a work van}
+\subsection{Choice of edge computing platform}
 \label{sec:disc-power}
-\label{sec:edge-design-power}
 \label{sec:disc-temperature}
-\label{sec:disc-antenna}
-\begin{itemize}
-    \item At a steady 3.0~W, the device would use 72~Wh per day. Is it worth drawing power while parked to detect tools being unloaded?
-    \item Would less frequent scanning save power? Compare measurements of the complete device with those of the Pi alone (Section~\ref{sec:test-power}).
-    \item Would a compact vehicle GPS antenna provide a suitable alternative to the helix? Compare mounting options and reception near buildings.
-\end{itemize}
 
-\subsection{Limits of the evidence and further evaluation}
-\label{sec:disc-measurements}
-\begin{itemize}
-    \item Test 200 tagged tools against an independent loading list. Record missed tools by shelf, case and tag orientation, along with any tools detected outside the van.
-    \item The washed tag stayed attached but became unreadable (Section~\ref{sec:test-water}). Compare outdoor tags on metal and plastic tools after separate exposure to water and dust.
-    \item Test the 10~m GPS target at surveyed points under open sky. How do the errors compare with the receiver's estimates and the distances to the road centre line (Section~\ref{sec:test-gps-drift})?
-    \item Repeat the drop-off test with a verified link between each tag and tool. Compare the driver's log at each stop with the Pi's records, the server records and the map.
-    \item Would crews find tools faster using the map than by calling a colleague or checking existing records? Include time spent on false alarms and return trips.
-    \item Respondents mentioned both forgotten tools and theft (Appendix~\ref{app:questionnaire_responses}). Which losses could the system realistically prevent once a tool is beyond the reader's range?
-\end{itemize}
+Both a Raspberry Pi~5 and an ESP32-S3 could read the sensors. On the Pi, the prototype could store inventory changes in SQLite and share TypeScript definitions with the backend. Separate Docker containers allowed independent updates to the two applications. Processing readings in the van also meant that a drill could reply hundreds of times during a network outage without the device having to store and later transmit every reply.
+
+The ESP32-S3 supports persistent storage and remote firmware updates \cite{espStorage,espUpdates}. Adapting the software to its more limited storage would take additional development time, but the lower hardware cost could justify that effort across a fleet. Its sleep modes could also reduce power consumption \cite{espSleep}, provided the device wakes in time to detect tools being loaded while the van is parked.
+
+The Pi's lower operating limit of $0\,^\circ$C is a further concern for vans parked outdoors overnight (Section~\ref{sec:test-temperature}). A comparison of the two platforms under these conditions should cover cold starts and power consumption with both sensors active. Measurements of the Pi alone cannot establish how much energy a microcontroller would save.
+
+\subsection{Communication protocols and database selection}
+\label{sec:disc-communication}
+
+The van sends batches of records to a single destination. With a REST API over HTTPS, the server can confirm storage in its response to the upload request. MQTT would be useful if several services needed to receive each inventory change independently \cite{mqttStandard}. An acknowledgement from the broker alone, however, would leave the device without confirmation that the records had reached the database.
+
+Mutual TLS allows the server to identify each device by its certificate and the operator to revoke access for a single van \cite{projectMutualTLS}. This depends on keeping the private key on the device. Since the prototype's key was stored in version control (Section~\ref{sec:test-auth}), the affected certificate should be revoked and the key replaced before deployment \cite{githubKeyReplacement}.
+
+A time-series database would suit an analysis of how a van's position changes over time. When a drill is missing, however, a worker may want to know whether another van has detected it. A relational model links the drill to observations from several vans while keeping its assignment independent of those observations.
+
+Both PostgreSQL and Cloudflare D1 support these relationships. D1's main advantage for the prototype was its direct integration with Cloudflare Workers \cite{projectD1}, which removed the need to administer a separate database server.
+
+\subsection{Offline operation and connectivity while driving}
+\label{sec:disc-recovery}
+
+Local processing allows each van to rely on available Wi-Fi, avoiding the cost of a mobile subscription. In one test, however, a removal reached the server almost 26~hours late (Section~\ref{sec:test-field}). An inventory updated at the workshop may be sufficient for reviewing a day's work. A colleague allocating tools between jobs needs more recent information.
+
+For that use, a cellular modem with its own SIM card would allow uploads while driving without relying on the driver's phone. Local storage would still be needed wherever coverage is poor. For the driver, a more useful improvement may be a local check before departure. Even with continuous connectivity, the tracker normally waits for the van to move away before declaring a tool missing.
+
+\subsection{Scalability and consistency across a fleet}
+\label{sec:disc-scaling}
+
+Each additional van brings its own processing capacity and storage. Since the device filters repeated tag replies locally, increasing the scanning frequency adds little work for the server while the inventory remains unchanged. Several users can also consult the same inventory without contacting the van.
+
+When refreshing a route, the application requests only positions received since the previous update. This limits the effect of longer journeys on subsequent requests. Each user viewing the fleet overview, however, still generates a status lookup for every van on each refresh.
+
+These lookups may coincide with several vans uploading a day's records over the workshop Wi-Fi. Since D1 processes queries sequentially within each database \cite{d1Throughput}, the single-device test in Section~\ref{sec:test-field} cannot establish fleet capacity. A load test could compare staggered and simultaneous uploads from 25 simulated vans, the largest fleet reported in Appendix~\ref{app:questionnaire_responses}. Measuring how long inventory changes take to appear as more users join would reveal whether concurrent access causes delays. PostgreSQL would provide a useful comparison because it allows ordinary reads and writes to proceed concurrently \cite{postgresConcurrency}.
+
+If a drill moves between vans while one is offline, the older inventory may arrive last. Ordering observations by device time can resolve this when the clocks agree. If two vans parked side by side both detect the drill, however, the application should show both observations since neither establishes which van contains it.
+
+\endgroup
+\clearpage
