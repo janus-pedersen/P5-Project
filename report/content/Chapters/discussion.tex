@@ -1,19 +1,30 @@
 \section{Discussion}
 \label{sec:discussion}
-\begingroup
-\widowpenalty=10000
-\clubpenalty=10000
 
-Locating a misplaced tool requires a reliable record of where and when it was last detected. In a fleet of work vans, both gaps in RFID reception and delays in synchronisation can leave workers relying on outdated information.
+The developed prototype demonstrates how RFID, GPS, edge computing and existing web technologies can be combined to establish an automated asset management system. However, the test results reveal several limitations that affect the reliability and practical applicability of the system. The following sections discuss the technological and architectural decisions in relation to these findings, the established requirements and the intended operating environment.
 
 \subsection{Reliability of automatic tool registration}
 \label{sec:disc-inventory}
+The choice of passive UHF RFID was motivated by its low cost, limited maintenance requirements and ability to identify assets without a direct optical line of sight. However, the results presented in \autoref{sec:test} demonstrate that reliable detection cannot be assumed, even under relatively controlled conditions.
 
-A tool can remain on a shelf and still appear to have been unloaded if its tag stops replying as the van leaves a work site. The length of the gaps between replies therefore matters more to the tracker than the average read rate.
+A tool can remain on a shelf and still appear to have been removed from the van if its tag stops replying as the van leaves a work site. The length of the gaps between replies therefore matters more to the tracker than the average read rate. Increasing the waiting period reduces the likelihood of false removals but delays the identification of missing tools. An alternative, based on the approach presented by Tang et al. \cite{tang2024edgecleaning}, could be to dynamically adjust the waiting period according to the frequency and consistency of individual tag replies.
 
-Waiting longer gives the reader more time to detect the tool again but delays any warning to the driver. An alternative, based on the approach of Tang et al.\ \cite{tang2024edgecleaning}, is to adjust the waiting period according to how regularly each tag replies.
+The extent to which poor reception can be compensated for through software is limited. Tag orientation, metallic surfaces and nearby liquids can negatively affect reception \cite{etsiUhfInstallation}, while the water exposure test demonstrated that environmental conditions can render a tag unreadable. Waterproof tags designed for metallic surfaces \cite{hidExoTags}, combined with alternative antenna configurations, could improve detection reliability.
 
-The scope for correcting poor reception in software is limited. Turning a tool over changes the orientation of its tag relative to the antenna. A tag may be readable through a plastic case, yet a metal tool can shield it and nearby water can reduce its range \cite{etsiUhfInstallation}. The tag in the water exposure test became unreadable after washing (Section~\ref{sec:test-water}). Waterproof tags designed for metal surfaces \cite{hidExoTags} warrant testing in a loaded van. Comparing antenna positions would help establish whether the reader can reach every shelf without also registering tools carried past the open door.
+Battery-powered BLE beacons could also be reconsidered for particularly valuable assets or assets that are difficult to identify reliably using passive RFID. Although this introduces additional costs and maintenance requirements, a hybrid approach could provide greater reliability without requiring battery-powered tags for every tool.
+
+The system also has to distinguish between the absence of an asset and the absence of reliable sensor observations. As demonstrated during testing, a disconnected RFID reader can result in incorrect inventory changes. Introducing an unknown inventory state during sensor failures could prevent the system from presenting misleading information.
+
+
+\subsection{Reliability of asset localization}
+As demonstrated by Heuer, Jung and Brell-Cokcan \cite{Heuer2025}, combining RFID observations with geographical positioning allows assets to be located without individual positioning devices. However, the reliability of this approach depends on both the availability of GPS positions and the consistency of RFID reception.
+
+During the field test presented in \autoref{sec:test-drop-off}, the location associated with a missing asset did not correspond to its actual drop-off location. This demonstrates that improving GPS accuracy alone does not necessarily improve asset localization, as intermittent RFID reception may cause an asset to be associated with an earlier position.
+
+Furthermore, the recorded position represents the location of the vehicle rather than the exact location of the asset. Once an asset is outside the range of the RFID reader, its subsequent movements cannot be determined. Preserving the timestamp of the last successful tag reply independently of the removal event, as specified in \reqref{F18}, together with the age of the associated GPS position, would provide a more accurate representation of the available information.
+
+Even though the GPS measurements demonstrate the ability to record vehicle routes, the absence of an independent geographical reference prevents verification of the positional accuracy specified in \reqref{N8}. Consequently, the practical suitability of the developed GPS antenna cannot be established solely from the recorded routes.
+
 
 \subsection{Choice of edge computing platform}
 \label{sec:disc-power}
@@ -54,5 +65,6 @@ These lookups may coincide with several vans uploading a day's records over the 
 
 If a drill moves between vans while one is offline, the older inventory may arrive last. Ordering observations by device time can resolve this when the clocks agree. If two vans parked side by side both detect the drill, however, the application should show both observations since neither establishes which van contains it.
 
-\endgroup
+\subsection{Experimental limitations and practical applicability}
+
 \clearpage

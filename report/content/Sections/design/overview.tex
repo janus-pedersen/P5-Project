@@ -7,16 +7,36 @@ Consider a scenario in which a worker places a tagged drill in a van parked in a
 
 By separating asset registration from data transmission, the system can continue to perform its primary function independently of network availability. This separation forms the basis of the system architecture and influences many of the design decisions presented in the following sections.
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.7\linewidth]{report//content//Sections//design/System Overview.pdf}
-    \caption{System deployment architecture showing the
-distribution of components across the individual vehicles,
-cloud infrastructure and web application.}
-    \label{fig:system_overview}
-\end{figure}
+\subsubsection{IoT communication protocols}
+Before building out the cloud infrastructure, a choice of which communication protocol to use had to be made, as that would change the requirements for the cloud provider. Many different communication protocols have been introduced during the semester, and quite a few showed potential as being the one used in this project. The following sections will go over the considerations for each technology, and round off with a final decision, and how it affects the other choices made in the design.
 
-\newpage
+
+\paragraph{NB-IoT}
+- great covereage, but not needed
+- low power, but not our concern
+- low bandwidth
+
+\paragraph{Zigbee}
+- great bandwidth
+- needs configured mesh 
+- range depends on mesh
+- low power, but again not really a concern
+
+\paragraph{LoRaWAN}
+- good fit, long range with good penetration
+- requires data compression
+- limited coverage in rural areas
+
+\paragraph{HTTPS over LTE}
+- requires extra hardware
+- 
+
+\paragraph{MQTT}
+- pub/sub protocol
+- close to realtime
+- 
+
+
 \subsubsection{System architecture and data flow}
 \label{sec:conciderations}
 
