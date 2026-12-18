@@ -4,7 +4,7 @@
 \captionsetup{width=.95\linewidth}
 The single repository chosen in the design (p.~\pageref{sec:design-software}) contains four applications and two shared packages. There are four applications for the three parts of the system because the software of the edge device is divided into two. The package manager pnpm installs their dependencies and lets the applications use the shared packages directly \cite{projectPnpm}.
 
-\autoref{fig:software-packages} shows the six parts in a package diagram drawn in the Unified Modeling Language (UML) \cite{projectUML}. An arrow from one part to another means that the first uses code from the second.
+\autoref{fig:software-packages} illustrates the organization of the six software packages using a Unified Modeling Language (UML) package diagram \cite{projectUML}. The arrows represent dependencies between the packages, where an arrow pointing from one package to another indicates that the former relies on code from the latter.
 
 \begin{figure}[H]
     \centering
@@ -28,7 +28,7 @@ The upper part of the diagram takes place entirely inside the van. The \texttt{s
 \begin{figure}[H]
     \centering
     \includegraphics[width=.99\linewidth]{report/figures/architecture/sequence.pdf}
-    \caption[UML sequence diagram of a tool registration]{UML sequence diagram for one registration. The first three participants run on the Pi. The server API includes request forwarding, and D1 is the remote database.}
+    \caption[Sequence diagram of a tool registration]{UML sequence diagram for one registration. The first three participants run on the Pi. The server API includes request forwarding, and D1 is the remote database.}
     \label{fig:registration-sequence}
 \end{figure}
 

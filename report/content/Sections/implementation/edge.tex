@@ -71,7 +71,7 @@ Four wires connect the GPS board to the Pi (\autoref{fig:edge-impl-wiring}). The
 The second helix from Section~\ref{sec:edge-design-antenna} was built by hand. We printed the frame in \autoref{fig:helix-dimensions} in PETG plastic and bolted it to a round aluminum plate, which acts as the reflector. The three uprights of the frame have 13 guide holes in total. Threading the copper wire through these holes, starting from the center, gave the four turns the intended direction and spacing.
 
 \medskip
-\autoref{fig:edge-helix-closeup} shows the finished antenna. The lower end of the wire is connected to the antenna input on the GPS board.
+\autoref{fig:edge-helix-closeup} shows the finished antenna. The lower end of the wire is connected to the antenna input on the \acrshort{gps} board.
 \end{minipage}\hfill
 \begin{minipage}[c]{.34\linewidth}
     \centering
@@ -101,7 +101,7 @@ Here the time is 08:35:59, the letter \texttt{A} marks the position as valid, an
 
 \subsubsection{Configuring the GPS receiver}
 \label{sec:edge-impl-ubx}
-The Pi adjusts the receiver for use in a vehicle \cite[Sec.~2.4]{ublox6protocol}. It tells the receiver that it is mounted in a car, which affects how movement is filtered, and asks it to ignore satellites close to the horizon, whose signals are the most likely to be reflected by buildings. The receiver is also told to reject positions with an estimated error above 50~m. This limit only removes gross errors and is not the same as the project's target of 10~m under open sky (\reqref{N8}). Finally, the Pi switches off a function that freezes the reported position at low speed, known as static hold. When it was switched on, the last metres into a parking space were missing from the route. The software in \texttt{sync} handles stops instead, as described in Section~\ref{sec:edge-impl-route}.
+The Raspberry Pi adjusts the receiver for use in a vehicle \cite[Sec.~2.4]{ublox6protocol}. It tells the receiver that it is mounted in a car, which affects how movement is filtered, and asks it to ignore satellites close to the horizon, whose signals are the most likely to be reflected by buildings. The receiver is also told to reject positions with an estimated error above 50~m. This limit only removes gross errors and is not the same as the project's target of 10~m under open sky (\reqref{N8}). Finally, the Pi switches off a function that freezes the reported position at low speed, known as static hold. When it was switched on, the last metres into a parking space were missing from the route. The software in \texttt{sync} handles stops instead, as described in Section~\ref{sec:edge-impl-route}.
 
 The Pi sends these settings over UART4 using the receiver's binary UBX protocol \cite{ublox6protocol}. To send the 36~bytes of navigation settings, \texttt{sensors} calls \texttt{ubx(0x06, 0x24, navigation)}. \autoref{code-block:apps/edge/sensors/src/drivers/ublox.ts:8-19} shows how the function places a six-byte header before the settings and a checksum after them.
 
