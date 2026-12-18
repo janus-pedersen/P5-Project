@@ -1,31 +1,26 @@
 \subsection{Existing solutions}
-lav en  introduktion
-GPS-tracker.dk offers vehicle tracking with Bluetooth tags for tools. According to the supplier, a compatible vehicle tracker registers a ToolPRO3 tag and forwards the observation to the platform. Users can inspect the time and location of the last registration. The supplier specifies a battery life of up to three years under the default configuration, with actual life depending on use and operating conditions \cite{toolproTag}.
+Many companies sell \acrshort{rfid} tags and small readers, in which the setup and management lies on the consumer. Fewer sells complete systems, in which setup, hardware and management is taken care of by the seller, which decreases the technical requirements for the consumer drastically.  
+In regards to complete systems on the marked, the following two companies will be highlighted. These companies were chosen based on their use of \acrshort{rfid} tags in an independent system, with little to no management requirements on the consumer side. \acrshort{gps} tracker sells a fleet mangement system with GPS tracking for cars, vans, machinery and tolls. Furthermore, the product includes a fleet mangements platform in which you can access live-position, alarms, reports and history of rides. \acrshort{gps} tracker do not brand themselves on their tool-tracking, out of the four subscriptions packets, tool-tracking via \acrshort{rfid} tags is only available in their two most expensive subscriptions\cite{GPStracker}.
 
-GSM Teknik lists Bluetooth beacons with different battery capacities, including a model rated for up to eight years \cite{GSM2026a}. The supplier offers a separate annual subscription for each beacon on its GSM BLUE TECH platform \cite{GSM2026}.
+In terms of tracking all four subscriptions get access to an app and webplatform, in which consumers have access to a 12-month \acrshort{gps} history over routes and stops and a position. The frequency of which the positions updates is depending on the subscription package, ranging from around every 10 minutes to around every 10 seconds\cite{GPStracker}.  
 
-RFID4U describes TagMatiks Asset Tracking as a cloud service that accepts RFID and barcode data \cite{RFID4u2026}. Its case studies describe handheld inventory counts at Delta Air Lines \cite{FRID4u} and the use of labels suitable for both metal and non-metal surfaces at South Plains College \cite{RFID4u2026a}.
+The other highlighted company, GSM, have many solutions on the market. In regards to our project, the tool mangement bluetooth beacons and GSM blue tech will be looked into\cite{GSM}. On their webshop GSM sells a multitude of different bluetooth beacons, along with this they sell a subscription to GSM blue tech, which is a software that tracks the bluetooth beacons and is available on web, desktop and mobile phone\cite{GSMa}. GSM sells beacons of many different sizes and lifespan ranging from 2 months\cite{GSMb} til 8 years\cite{GSMc}. These beacons are of technology and use version 5.0\cite{GSMc}. 
 
-The Barcode Warehouse also supports both identification methods in TagworX \cite{Warehouse2026}. Lyngsoe Systems describes X-Tracking as a cloud service that displays the location of labelled assets in a list or on a map \cite{Systems2026}. These examples illustrate ways to present an inventory. The suppliers' descriptions do not establish how reliably the prototype can detect tools in a van.
+As an alternative to the complete system, there are companies on the market, which sells both the hardware and a software, so that much of the initial handling in regards to product and software sourcing is taken care of. An example of such company is the Barcode Warehouse sells a variety of tag-technology including \acrshort{rfid}. Besides the individual tags, 
 
+the company also sells a license to a software. TagworX 
 
-gamle version:
-when looking for existing solutions on the market that contains an entire system, the market decreased. Many companies sell \acrshort{rfid} tags and small readers, but this is very independent and relying on the consumer, rather than having a whole system with little setup and management on the consumer side. 
-
-In regards to complete systems on the marked, we would like to highlight the following two companies. These companies were chosen based on their use of \acrshort{rfid} tags in an independent system, with little to no mangement requirements on the consumer side. \acrshort{gps} tracker sells a fleet mangement system with GPS tracking for cars, vans, machinery and tolls. Furthermore, the product includes a fleet mangements platform in which you can access live-position, alarms, reports and history of rides. \acrshort{gps} tracker do not brand themselves on their tool-tracking, out of the four subscriptions packets, tool-tracking via \acrshort{rfid} tags is only available in their two most expensive subscriptions. https://gps-tracker.dk/priser/  (tjek efter)
-
-In terms of tracking all four subscriptions get access to an app and webplatform, in which consumers have access to a 12-month \acrshort{gps} history over routes and stops and a position. The frequentiality of which the positions updates is depending on the subscription package, ranging from around every 10 minutes to around every 10 seconds.  https://gps-tracker.dk/priser/ (tjek efter)
-
-
-The other highlighted company, GSM, have many solutions on the market. In regards to our project, the tool mangement bluetooth beacons and GSM blue tech will be looked into. On their webshop GSM sells a multitude of different bluetooth beacons, along with this they sell a subscription to GSM blue tech, which is a software that tracks the bluetooth beacons and is available on web, desktop and mobile phone. GSM sells beacons of many different sizes and lifespan ranging from 2 months til 8 years. These beacons are of \acrshort{ble} technology and use version 5.0. 
-
-
-different software to help with tracking rfid:
-
-TagMatriks assettracking: cloud based. https://rfid4u.com/tagmatiks-rfid-asset-tracking/ example from delta airlines: location updates, inventory counts, can find a specific asset. https://rfid4u.com/delta-case-study/
-example south plains college: asset tracking and management across campus, rfid tag that works on multiple surfaces such as metal. https://rfid4u.com/south-plains-college-case-study-rfid-asset-tracking/
+\begin{itemize}
+    \item . It’s totally hybrid; which means you can switch between barcode and RFID data-captur 
+    \item TagworX is flexible enough to manage anything from a laptop storeroom to an entire supply chain, and easily scalable so it can adapt to your growing operations 
+    \item Manage any number of assets, from a stock room to an entire building
+    \item Maintain up-to-the-second inventory and re-stock quicklly
+    \item ed for managing inventory of equipment or tools across multiple sites or warehouses. 
+\end{itemize}
 
 Barcode warehouse, many different softwares, such as
-TagworX. features: also uses RFID to identify assets (barcode/rfid hybrid), easy to install, works on any device, can be used to track stock in distributed warehouses. https://www.thebarcodewarehouse.co.uk/software-solutions/inventory-control/tagworx/
+TagworX. features: also uses RFID to identify assets (barcode/rfid hybrid), easy to install, works on any device, can be used to track stock in distributed warehouses. https://www.thebarcodewarehouse.co.uk/software-solutions/inventory-control/tagworx/ 
 
-danish: lyngsoe X tracking, which tracks rfid, cloud based, front-end solution. track in real time or near real time. user friendly, see location of all labelled asesste sin list or virtual map, and other things. used for multi-location tracking. https://lyngsoesystems.com/logistics/articles/what-is-rfid
+Common to many of the above solutions are the features of the complete system each of the companies sell. The complete system all include the hardware, in the form of \acrshort{rfid} tags, that fits on multiple surfaces and are fit for movable objects. Furthermore, the systems include \acrshort{gps} tracking of the tags, which frequently gives location updates. Last but not least, the fact that the product sold is the complete system, means that the hardware purchase, setup and management is handled by the company and therefore eases the workload and technical requirements for the consumer. 
+
+

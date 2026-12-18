@@ -1,4 +1,4 @@
-\subsection{Optical data carriers (ODC)}
+\subsection{\acrfull{odc}}
 A very popular solution to "wirelessly" transmit data from a physical object to a digital system, like a phone or other scanner is an \acrshort{odc}. A camera or sensor is used to read a printed identifier from a linear barcode such as Code~39 or a two-dimensional symbol such as a QR code or Data Matrix \cite{barcodeFormats}. \autoref{tab:odc_examples} shows the same identifier in all three formats.
 
 \begin{table}[H]
@@ -17,6 +17,6 @@ A very popular solution to "wirelessly" transmit data from a physical object to 
     \end{tabularx}
 \end{table}
 
-The major downside of this technology, is that it requires a line-of-sight to the reader, and therefor doesn't allow for many parallel reads. Some software is able to detect many barcodes in a single image \cite{barcodeFormats}, but getting the barcodes in frame would become a challenge if tools are stored in shelves or other enclosed spaces. This therefor limits the suitability of optical codes for automatic registration (\reqref{F6}).
+The major downside of this technology, is that it requires a line-of-sight to the reader, and therefor doesn't allow for many parallel reads. Some software is able to detect many codes in a single image \cite{barcodeFormats}, but getting the codes in frame would become a challenge, especially if tools are stored in shelves or other enclosed spaces. This therefor limits the suitability of optical codes for automatic registration.
 
-If it were to be used for tool tracking, it would require the user of a tool to grab some kind of scanner, point it at the tool they would want to remove from their van, and repeat it when they wanted to return it. In practice, it's also prone to data-loss from dirt and wear, and requires extra consideration to mitigate this.
+If it were to be used for tool tracking, it would require the user of a tool to grab some kind of scanner, point it at the tool they would want to remove from their van, and repeat it when they wanted to return it. Which in a real system with real people could quickly introduce discrepancies between the system and the real world. In practice, it's also prone to data-loss from dirt and wear, and requires extra consideration to mitigate this.
