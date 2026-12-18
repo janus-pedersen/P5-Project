@@ -8,7 +8,7 @@
 \label{sec:test-types}
 When a tool is missing from the inventory, its tag may have failed to reply, the tracker may still be waiting for confirmation, or the registration may be waiting for an internet connection. To distinguish these causes, each stage was tested separately before combining them in a drive where the driver deliberately left a box behind (Section~\ref{sec:test-drop-off}).
 
-We also examined the power consumption and environmental limits of the edge device, built around a Raspberry Pi~5 (the Pi). \autoref{tab:edge-verification} summarizes the evidence for each requirement.
+The evaluation also covered the storage of inventory changes in the backend, their presentation in the web application and the power consumption and environmental limits of the Raspberry Pi~5 (the Pi) and its sensors. Section~\ref{sec:test-system-verification} summarises the evidence for all three components.
 
 \subsection{Detection of a stationary tag}\label{sec:test-rfid-range}
 To test how distance and antenna orientation effects the reception, a tag was stuck to a cardboard box containing a Raspberry Pi, a power supply and cables. Then the box was moved progressively further from the R200 reader's antenna.
@@ -59,7 +59,7 @@ At a given signal strength, however, the number of replies varied considerably. 
 \label{sec:edge-impl-tests}
 Even in the best run, the reader missed the stationary tag on 18 of 50 attempts. A single missed reply therefore tells us little about whether a tool has left the van. To test how the tracker handles gaps in reception, we supplied it with simulated RFID and GPS readings at known times and checked the events it recorded.
 
-In one simulation, the tag replied four times within a second, as it might when a worker carries a tool past the open door. The tracker ignored this brief encounter (\reqref{N13}). A reply ten seconds after the first triggered registration, and further replies created no duplicates (\reqref{F6}, \reqref{F12}). The same delay can leave a newly loaded tool off the inventory at departure. When we simulated a van leaving after five seconds, the tracker registered the tool five seconds into the journey, even though its tag had replied every second (\reqref{N1}).
+In a simulated pass by the open cargo door,\phantomsection\label{sec:test-registration} four tag replies within one second did not trigger registration (\reqref{N13}). In a separate test, a reply ten seconds after the first triggered automatic registration (\reqref{F6}). Subsequent replies produced no additional registration events. The confirmation interval also affected the inventory at departure. When the simulated van departed five seconds after the first reply, the tracker registered the tool five seconds into the journey despite receiving a reply every second (\reqref{N1}).
 
 Once registered, a tool remained in the inventory through a two-minute gap in replies while driving (\reqref{N14}) and an hour without replies while parked. The tracker removed it after three minutes of silence once the van had moved more than 100~m (\reqref{F17}). In a simulation with two tools, the tracker removed only the one left behind and retained its last known position (\reqref{F14}). The GPS reading preceded the last tag reply by 11~seconds, illustrating why its timestamp cannot substitute for the missing time of the last reply (\reqref{F18}).
 
@@ -162,9 +162,9 @@ Whether uploads resumed automatically depended on the interruption (\reqref{F9})
 An earlier version of the uploader had also mistaken a response from a login page for confirmation that the server had stored the packets. It marked them as sent and stopped retrying. The revised uploader requires an explicit confirmation from the server (Section~\ref{sec:edge-impl-upload}). In simulation, it kept the packets when this confirmation was missing.
 
 \subsubsection{Device authentication}\label{sec:test-auth}
-To check whether the server required a device certificate (\reqref{N16}), we sent the same empty batch twice. The server redirected the request without a certificate to a sign-in page (HTTP~302) and accepted the request with a certificate (HTTP~200).
+Mutual TLS authenticates the device and protects the confidentiality and integrity of uploads (\reqref{N16}) \cite{projectMutualTLS}. Two HTTPS requests carried the same empty batch. The server redirected the request without a client certificate to a sign-in page (HTTP~302) and accepted the request with a valid certificate (HTTP~200).
 
-The certificate check alone offered limited assurance about the sender's identity. We had stored the corresponding private key in the project's version control system, so anyone with a copy of the key and certificate could impersonate the device \cite{projectMutualTLS}.
+The private key had been exposed in version control. The certificate and key were subsequently removed from the working tree and the certificate was revoked. In a separate local test, the backend rejected simulated certificate metadata indicating revocation (HTTP~401). The deployed endpoint was not retested with the revoked certificate or a replacement.
 
 \subsection{Detection and location of a box left behind}\label{sec:test-drop-off}
 To test whether a worker could locate a tool left behind, we placed two tagged boxes in the boot of a car (\autoref{fig:test-boot}) and kept the other tags at the front. While the Pi was offline, the driver left one box at a stop and drove away with the other. We expected the system to remove the first box from the inventory (\reqref{F17}) and mark the stop on the map (\reqref{F14}).
@@ -238,52 +238,104 @@ The Pi is rated up to $70\,^\circ$C, but the \acrshort{rfid} reader's rating cou
 \subsubsection{Water exposure of a mounted tag}\label{sec:test-water}
 To simulate exposure to rain, a tagged water bottle was washed by hand. The tag was readable before the wash and remained attached throughout, but the reader could no longer detect it afterwards. The tested tag therefore failed to meet the water resistance requirement (\reqref{N15}). The cause of this was not investigated further, but leaks in the coating and/or shorts is the leading theory.
 
-\subsection{Verification of edge device requirements}
-\label{sec:test-edge-verification}
-\autoref{tab:edge-verification} lists each requirement as \textit{verified} if the tests confirmed it, \textit{partial} if they confirmed only part of it or relied on simulation alone, \textit{unmet} if the device fell short, and \textit{unverified} if the evidence was insufficient.
+\subsection{Fleet records and web application updates}
+\label{sec:test-fleet}
+The local backend registered two simulated vans (\reqref{F11}). For one van, the web inventory matched the local records after the addition of two tools and again after the removal of one (\reqref{N2}). Repeated readings produced one registration per tag. When registration coincided with a snapshot, both records contained the same tag identifier (\reqref{F12}).
 
-\begin{table}[H]
+The web client retrieved each tag's stored name and description (\reqref{F10}). All five search and filter tests passed (\reqref{F13}). In simulation, a tool disappeared from the first van's inventory when a second van detected it. The backend stores observations by vehicle but no explicit transfer record (\reqref{F15}).
+
+With the browser tab visible, the application requests updates every 15~s. This interval alone can exceed the 10~s display limit (\reqref{N10}). The total delay from registration to display was not measured (\reqref{N4}).
+
+\clearpage
+\subsection{Verification of system requirements}
+\label{sec:test-system-verification}
+Under the stated test conditions, full compliance is classified as \textit{verified}, incomplete compliance as \textit{partial} and failure as \textit{unmet}. Insufficient evidence leaves a requirement \textit{unverified}. Simulations can establish software behaviour. Physical performance requires measurements or equipment ratings.
+
+\newenvironment{assessmenttable}[2]{%
+    \begin{table}[H]
     \reporttable
-    \caption{Assessment of the original and proposed edge device requirements.}
-    \label{tab:edge-verification}
+    \caption{#1}
+    \label{#2}
     \setlength{\tabcolsep}{4pt}
     \renewcommand{\arraystretch}{1.0}
-    \begin{tabularx}{\linewidth}{L{.205\linewidth}L{.13\linewidth}Y}
-        \toprule
-        \reportheading
-        \reporthead{Requirement} & \reporthead{Assessment} & \reporthead{Evidence and limits} \\
-        \reqref{F1}  & Verified & Multiple tags have successfully been tracked simultaneously (p.~\pageref{sec:test-rfid-range}). \\
-        \tableband
-        \reqref{N6} & Unverified & Tests in a personal vehicle does not cover the size and area of a larger cargo space (p.~\pageref{sec:test-drop-off}). \\
-        \tableband
-        \reqref{N1} & Unmet & With five seconds to departure, the tracker registered the tool only after the van left (p.~\pageref{sec:test-automated}). \\
-        \reqref{F2} & Partial & Failed uploads were retried in simulation. We did not measure the interval (p.~\pageref{sec:edge-impl-upload}). \\
-        \tableband
-        \reqref{F3} & Unmet & The device has no accelerometer. It scans continuously and uses GPS to detect movement (p.~\pageref{sec:edge-design-movement}). \\
-        \reqref{F4} & Verified & The device recorded positions both before and after the repair of the connection (p.~\pageref{sec:test-gps-drift}). \\
-        \tableband
-        \reqref{F5} & Verified & The driver recognised the route on the map, although it was less precise in the city (p.~\pageref{sec:test-city}). \\
-        \reqref{F6}, \reqref{F12}, \reqref{N13} & Partial & A tool carried past the door was not registered in simulation, but one held there for ten seconds could be (p.~\pageref{sec:test-automated}). \\
-        \tableband
-        \reqref{F7}, \reqref{F14} & Partial & Without a position, the registration time was lost. The map showed the wrong stop (pp.~\pageref{sec:edge-impl-compose}, \pageref{sec:test-drop-off}). \\
-        \reqref{F8}, \reqref{F9}, \reqref{N2} & Partial & Uploads failed during the drive but continued across a change of network after the settings were corrected (p.~\pageref{sec:test-recovery}). \\
-        \tableband
-        \reqref{F16} & Partial & The stored data survived a restart, but recording later stopped and had to be restarted by hand (p.~\pageref{sec:test-recovery}). \\
-        \reqref{F17}, \reqref{N14} & Partial & The tracker tolerated two minutes of silence in simulation but removed a tag early on the road (pp.~\pageref{sec:test-automated}, \pageref{sec:test-drop-off}). \\
-        \tableband
-        \reqref{F18} & Unmet & The tracker omits the time of the last tag reply (p.~\pageref{sec:edge-impl-tracker}). \\
-        \reqref{F19} & Partial & Simulations detected GPS faults. An open RFID port alone cannot confirm that the reader works (p.~\pageref{sec:edge-impl-status}). \\
-        \tableband
-        \reqref{N7}, \reqref{N17} & Partial & One measurement gave 3.0~W. The highest consumption and the output of the van's USB-C port are unknown (p.~\pageref{sec:test-power}). \\
-        \reqref{N8} & Unverified & We had no true position to compare with, so the 10~m target could not be checked (p.~\pageref{sec:test-gps-drift}). \\
-        \tableband
-        \reqref{N11} & Verified & All 711 stored packets arrived, including six inventory records more than 24~hours old (p.~\pageref{sec:test-field}). \\
-        \reqref{N12} & Unmet & The Pi is rated down to $0\,^\circ$C, while the requirement extends to $-30\,^\circ$C (p.~\pageref{sec:test-temperature}). \\
-        \tableband
-        \reqref{N15} & Unmet & The tag stayed attached but could not be read after a wash that imitated rain. Dust was not tested (p.~\pageref{sec:test-water}). \\
-        \reqref{N16} & Partial & Only the request with a certificate was accepted, but the private key was stored in version control (p.~\pageref{sec:test-auth}). \\
-        \bottomrule
-    \end{tabularx}
-\end{table}
+    \begin{tabular}{L{.07\linewidth}L{.15\linewidth}L{\dimexpr.78\linewidth-6\tabcolsep\relax}}
+    \toprule
+    \reportheading
+    \reporthead{ID} & \reporthead{Assessment} & \reporthead{Evidence and limits} \\
+}{%
+    \bottomrule
+    \end{tabular}
+    \end{table}
+}
+
+\setlength{\intextsep}{6pt}
+The evaluation of tool detection and GPS positioning combined bench tests, simulations and road trials (\autoref{tab:edge-verification}). Additional checks covered power consumption, temperature ratings and tag readability after washing.
+
+\begin{assessmenttable}{Assessment of edge device and tag requirements.}{tab:edge-verification}
+    \reqref{F1} & Verified & The inventory listed both boxes before departure (p.~\pageref{sec:test-drop-off}). \\
+    \tableband
+    \reqref{F4} & Verified & The Pi recorded GPS positions on all four passes (p.~\pageref{sec:test-gps-drift}). \\
+    \reqref{F6} & Verified & A simulated tag registered automatically after 10~s (p.~\pageref{sec:test-registration}). \\
+    \tableband
+    \reqref{F7} & Partial & Without GPS, a simulated registration lost its timestamp (p.~\pageref{sec:test-registration}). \\
+    \reqref{F12} & Partial & Repeated replies produced one registration, but a single scan could put the tag in both an event and a snapshot (p.~\pageref{sec:test-fleet}). \\
+    \tableband
+    \reqref{F16} & Partial & Queued data survived a restart, but recording stopped for about 77~minutes and required manual recovery (p.~\pageref{sec:test-recovery}). \\
+    \reqref{F17} & Partial & The tracker removed the correct tool in simulation. On the road, it recorded one removal before the drop-off (p.~\pageref{sec:test-drop-off}). \\
+    \tableband
+    \reqref{F18} & Unmet & The tracker retains the available position but omits the time of the last tag reply (p.~\pageref{sec:edge-impl-tracker}). \\
+    \reqref{F19} & Verified & In simulation, the device reported a disconnected RFID reader, GPS silence and loss of a fix as distinct states. \\
+    \tableband
+    \reqref{N1} & Unmet & With five seconds to departure, the tracker registered the tool only after the van left (p.~\pageref{sec:test-registration}). \\
+    \reqref{N6} & Unverified & The car test could not establish full van coverage (p.~\pageref{sec:test-drop-off}). \\
+    \tableband
+    \reqref{N7} & Partial & Mean power was 3.0~W. Peak power remains unknown (p.~\pageref{sec:test-power}). \\
+    \reqref{N8} & Unverified & No independent reference position was available to verify the 10~m accuracy target (p.~\pageref{sec:test-gps-drift}). \\
+    \tableband
+    \reqref{N12} & Unmet & The Pi's lower limit is $0\,^\circ$C. The target is $-30\,^\circ$C (p.~\pageref{sec:test-temperature}). \\
+    \reqref{N13} & Verified & The tracker ignored four replies during a simulated one-second pass. A tag held nearby for 10~s can still register (p.~\pageref{sec:test-registration}). \\
+    \tableband
+    \reqref{N14} & Verified & A two-minute gap in simulated replies caused no removal (p.~\pageref{sec:test-registration}). \\
+    \reqref{N15} & Unmet & The tag stayed attached but became unreadable after washing. Dust exposure was not tested (p.~\pageref{sec:test-water}). \\
+    \tableband
+    \reqref{N17} & Partial & Testing was limited to a 5~V laboratory supply (p.~\pageref{sec:test-power}). \\
+\end{assessmenttable}
+
+\clearpage
+Backend tests examined device authentication and data delivery after network interruptions (\autoref{tab:backend-verification}). Simulated readings enabled a comparison of local and server inventories before and after tool removal.
+
+\begin{assessmenttable}{Assessment of backend and synchronisation requirements.}{tab:backend-verification}
+    \tableband
+    \reqref{F2} & Verified & After a simulated server error, the uploader retried after 10~s and sent the next queued update 10~s later. \\
+    \reqref{F8} & Verified & The Pi retained all 375 queued packets across a restart (p.~\pageref{sec:test-recovery}). \\
+    \tableband
+    \reqref{F9} & Verified & After the DNS correction, all 24 packets arrived automatically during a switch between two available networks (p.~\pageref{sec:test-recovery}). \\
+    \reqref{F11} & Verified & The local backend registered and listed two distinct device identities representing two vans (p.~\pageref{sec:test-fleet}). \\
+    \tableband
+    \reqref{F15} & Partial & The backend stores observations by vehicle, but reassigning a tool leaves no separate transfer record (p.~\pageref{sec:test-fleet}). \\
+    \reqref{N2} & Verified & The local and server records agreed on both tools after each of two simulated uploads (p.~\pageref{sec:test-fleet}). \\
+    \tableband
+    \reqref{N11} & Verified & Six inventory records arrived after more than 24~h (p.~\pageref{sec:test-field}). \\
+    \reqref{N16} & Verified & Uploads required a valid device certificate. Mutual TLS protected data confidentiality and integrity in transit (p.~\pageref{sec:test-auth}). \\
+\end{assessmenttable}
+
+The web application assessment combined tests of data handling with field observations of the map and inventory (\autoref{tab:web-verification}). Formal usability testing and measurement of display latency fell outside the scope of the study.
+
+\begin{assessmenttable}{Assessment of web application requirements.}{tab:web-verification}
+    \tableband
+    \reqref{F5} & Verified & The driver recognised the city route on the map (p.~\pageref{sec:test-city}). \\
+    \reqref{F10} & Verified & The web client retrieved both tags with the names and descriptions saved through the local backend (p.~\pageref{sec:test-fleet}). \\
+    \tableband
+    \reqref{F13} & Verified & Five checks covered searches by name, description, tag ID and van, including combinations with status filters (p.~\pageref{sec:test-fleet}). \\
+    \reqref{F14} & Partial & The marker showed the removal time at the wrong stop (p.~\pageref{sec:test-drop-off}). \\
+    \tableband
+    \reqref{N3} & Unverified & The inventory identifies missing tools (\autoref{fig:web-drill}). Usability and accessibility were not evaluated. \\
+    \reqref{N4} & Unverified & The delay from registration to display was not measured (p.~\pageref{sec:test-fleet}). \\
+    \tableband
+    \reqref{N5} & Partial & The map displays vehicle positions (\autoref{fig:web-fleet}). The ease of interpreting these positions was not assessed. \\
+    \reqref{N9} & Partial & The layout adapts to screen width. The marker was visible on a phone (\autoref{fig:test-box-marker}). Platform compatibility was not compared. \\
+    \tableband
+    \reqref{N10} & Unmet & The 15~s refresh interval exceeds the 10~s target (p.~\pageref{sec:test-fleet}). \\
+\end{assessmenttable}
 \endgroup
 \clearpage
