@@ -11,9 +11,9 @@ The edge device keeps track of the tools in the van, even when the van has no in
 \subsubsection{Locating a tool from its last detection}
 \label{sec:edge-design-context}
 
-If a worker leaves a drill at a work site, the van may already be several streets away by the time the system reports it missing. The worker needs to know where and when the reader last detected the drill (\reqref{F18}).
+If a worker leaves a drill at a work site, the van may already be several streets away by the time the system reports it missing. The worker needs to know where and when the reader last detected the drill (\reqref{F17}).
 
-An \glsxtrshort{rfid} reader identifies nearby tags, while a \glsxtrshort{gps} receiver estimates the position of the van. By associating each tag reply with the most recent available position, the device can estimate where the drill was last seen (\reqref{F14}). Once the drill is out of range, the reader can no longer follow it.
+An \glsxtrshort{rfid} reader identifies nearby tags, while a \glsxtrshort{gps} receiver estimates the position of the van. By associating each tag reply with the most recent available position, the device can estimate where the drill was last seen (\reqref{F13}). Once the drill is out of range, the reader can no longer follow it.
 
 \autoref{fig:edge-system-overview} shows how we propose to install the two sensors. They need separate antennas because they have to cover different areas. The RFID antenna must reach the tools throughout the cargo area (\reqref{N6}) and is directed at the shelves. The GPS antenna needs a view of the sky and is placed near the windscreen, where as little as possible of the metal roof blocks it.
 
@@ -27,16 +27,13 @@ An \glsxtrshort{rfid} reader identifies nearby tags, while a \glsxtrshort{gps} r
 \subsubsection{Deciding which tools are on board}
 \label{sec:edge-design-presence}
 
-Workers should be able to load their tools as usual, without presenting each one to a scanner (\reqref{F6}). A printed code may be hidden behind another tool, while battery-powered beacons would require periodic maintenance on each tool \cite{barcodeFormats,toolproTag}. We therefore chose passive UHF RFID tags, which get their power from the reader and can be read without being visible \cite{gs1TagTypes,identification-to-sensing}. The tags must still be chosen to suit the tools. A tag on a metal casing, for example, must work on metal and withstand rain and dust (\reqref{N15}).
+Workers should be able to load their tools as usual, without presenting each one to a scanner (\reqref{F5}). A printed code may be hidden behind another tool, while battery-powered beacons would require periodic maintenance on each tool \cite{barcodeFormats,toolproTag}. We therefore chose passive UHF RFID tags, which get their power from the reader and can be read without being visible \cite{gs1TagTypes,identification-to-sensing}. The tags must still be chosen to suit the tools. A tag on a metal casing, for example, must work on metal and withstand rain and dust (\reqref{N15}).
 
 A reply tells the reader that a tag is within range, but the tag could be on a drill carried past the open door. Conversely, a drill on a shelf may stop replying if another tool blocks the signal \cite{identification-to-sensing}. The device must therefore decide when it has enough evidence to add a tool to the inventory or remove it.
 
-To reduce accidental registrations at the door (\reqref{N13}), the device waits for a further reply at least ten seconds after the first. A worker who pauses outside the door may still trigger a registration, while a tool loaded just before departure may be registered only after the van has left (\reqref{N1}). Once a tool is registered, further replies update the existing entry (\reqref{F12}).
+To reduce accidental registrations at the door (\reqref{N13}), the device waits for a further reply at least ten seconds after the first. A worker who pauses outside the door may still trigger a registration, while a tool loaded just before departure may be registered only after the van has left (\reqref{N1}). Once a tool is registered, further replies update the existing entry (\reqref{F11}).
 
-Since a loaded tool may go undetected for some time (\reqref{N14}), the device normally waits until the tag has fallen silent and the van has moved away from its last known position (\reqref{F17}). This reduces false removals, but the worker may already be on the road when the system reports a missing drill. Section~\ref{sec:edge-design-recovery} explains why a different rule applies after a restart.
-
-\subsubsection{Scanning and movement detection}
-\label{sec:edge-design-movement}
+Since a loaded tool may go undetected for some time (\reqref{N14}), the device normally waits until the tag has fallen silent and the van has moved away from its last known position (\reqref{F16}). This reduces false removals, but the worker may already be on the road when the system reports a missing drill. Section~\ref{sec:edge-design-recovery} explains why a different rule applies after a restart.
 
 \subsubsection{Local inventory and data storage}
 \label{sec:edge-design-software}
@@ -46,23 +43,23 @@ In the offline-first architecture described in \autoref{sec:system-overview}, th
 
 A tool on a shelf may reply to hundreds of scans without moving. Storing and transmitting every reply would increase the volume of data even when the inventory remains unchanged. The device uses repeated replies to update the inventory in memory and periodically saves a complete copy, called a snapshot. When a position is available, it also records each addition and removal separately.
 
-The device stores these events, snapshots and selected route positions (Section~\ref{sec:edge-design-gps-saving}) as packets in its local database, shown as D01 in \autoref{fig:system_architecture}. Packets remain there while the device is offline (\reqref{F8}) and after delivery so that it can recover the inventory after a restart. \autoref{sec:backend-design-communication} describes how the packets reach the server.
+The device stores these events, snapshots and selected route positions (Section~\ref{sec:edge-design-gps-saving}) as packets in its local database, shown as D01 in \autoref{fig:system_architecture}. Packets remain there while the device is offline (\reqref{F7}) and after delivery so that it can recover the inventory after a restart. \autoref{sec:backend-design-communication} describes how the packets reach the server.
 
 \subsubsection{Recovery after a restart}
 \label{sec:edge-design-recovery}
 
 We designed the device to use the vehicle's USB-C port so that installation would require no changes to the wiring (\reqref{N17}). If the port loses power when the vehicle is switched off, the device must recover its inventory on restart and account for tools moved while it was off.
 
-To recover the inventory (\reqref{F16}), the device loads the latest snapshot and applies the changes saved since then. It also retrieves the last saved position of the van. The arrow from D01 to process~1 in \autoref{fig:system_architecture} shows this step.
+To recover the inventory (\reqref{F15}), the device loads the latest snapshot and applies the changes saved since then. It also retrieves the last saved position of the van. The arrow from D01 to process~1 in \autoref{fig:system_architecture} shows this step.
 
 If a worker took a drill out overnight, the recovered inventory will still list it. Waiting for the van to move would delay the warning until after departure. The device therefore checks the restored inventory against new replies while the van is still parked. A tool whose tag is difficult to read may then be reported missing even if it is still on board.
 
 \subsubsection{Position and route processing}
 \label{sec:edge-design-gps-saving}
 
-A worker reviewing a journey needs to know when a tool was registered, even if the record reached the server hours later (\reqref{F7}). The device uses GPS time to timestamp readings independently of the upload.
+A worker reviewing a journey needs to know when a tool was registered, even if the record reached the server hours later (\reqref{F6}). The device uses GPS time to timestamp readings independently of the upload.
 
-The position of the van serves two purposes. To locate a missing tool, the device associates each reply with the latest available position. To display the route, it only needs enough positions to show turns, stops and departures (\reqref{F4}, \reqref{F5}). Small variations in the GPS readings would otherwise make a parked van appear to move. The device therefore selects which positions to save for the route independently of those it uses for tool registration.
+The position of the van serves two purposes. To locate a missing tool, the device associates each reply with the latest available position. To display the route, it only needs enough positions to show turns, stops and departures (\reqref{F3}, \reqref{F4}). Small variations in the GPS readings would otherwise make a parked van appear to move. The device therefore selects which positions to save for the route independently of those it uses for tool registration.
 
 \subsubsection{Hardware selection}
 \label{sec:edge-design-hardware}

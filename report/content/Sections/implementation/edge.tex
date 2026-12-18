@@ -113,7 +113,7 @@ Alongside each position, the receiver estimates how uncertain it is. The estimat
 
 \subsubsection{Timestamping readings after a power loss}
 \label{sec:edge-impl-time}
-After a power loss, the Pi's clock may be incorrect because the prototype has no clock battery \cite{piHardware}. To record the time of each registration (\reqref{F7}) without relying on an internet connection, we use the time supplied by the GPS receiver.
+After a power loss, the Pi's clock may be incorrect because the prototype has no clock battery \cite{piHardware}. To record the time of each registration (\reqref{F6}) without relying on an internet connection, we use the time supplied by the GPS receiver.
 
 Tags may reply before the first \acrshort{gps} time is available. The software stores these replies in memory and uses the elapsed time since each reply to calculate its timestamp \cite{nodeClock}. For example, if the first \acrshort{gps} time is 08:00:00, a reply received six seconds earlier is assigned the time 07:59:54. The tracker can then update the inventory even if the receiver has yet to determine its position.
 
@@ -121,7 +121,7 @@ If \texttt{sync} fails to acknowledge a batch, \texttt{sensors} retries delivery
 
 \subsubsection{Updating the tool inventory}
 \label{sec:edge-impl-tracker}
-The tracker in \texttt{sync} uses the time between replies to decide which tools are on board (\autoref{fig:edge-inventory}). The first reply makes a tag a candidate. A further reply at least ten seconds later confirms the registration (\reqref{N13}). If the candidate goes a minute without a reply, the tracker discards it. Once a tool is registered, further replies update its entry without creating duplicates (\reqref{F12}).
+The tracker in \texttt{sync} uses the time between replies to decide which tools are on board (\autoref{fig:edge-inventory}). The first reply makes a tag a candidate. A further reply at least ten seconds later confirms the registration (\reqref{N13}). If the candidate goes a minute without a reply, the tracker discards it. Once a tool is registered, further replies update its entry without creating duplicates (\reqref{F11}).
 
 \begin{figure}[H]
     \centering
@@ -130,9 +130,9 @@ The tracker in \texttt{sync} uses the time between replies to decide which tools
     \label{fig:edge-inventory}
 \end{figure}
 
-During normal operation, the tracker removes a tool once its tag has been silent for three minutes (\reqref{N14}) and the van has moved at least 100~m from the position associated with the last reply (\reqref{F17}). The distance check prevents a temporary loss of reception from triggering a removal while the van is parked. If no position was available at the last reply, the tracker relies on the three-minute interval alone.
+During normal operation, the tracker removes a tool once its tag has been silent for three minutes (\reqref{N14}) and the van has moved at least 100~m from the position associated with the last reply (\reqref{F16}). The distance check prevents a temporary loss of reception from triggering a removal while the van is parked. If no position was available at the last reply, the tracker relies on the three-minute interval alone.
 
-The removal record contains the time of the decision and the position associated with the last reply (\reqref{F14}). If that position is missing, the tracker uses the latest position available when it decides to remove the tool. Neither case preserves the time of the last reply, so \reqref{F18} remains unmet.
+The removal record contains the time of the decision and the position associated with the last reply (\reqref{F13}). If that position is missing, the tracker uses the latest position available when it decides to remove the tool. Neither case preserves the time of the last reply, so \reqref{F17} remains unmet.
 
 \subsubsection{Selecting positions for the route}
 \label{sec:edge-impl-route}
@@ -144,9 +144,9 @@ These rules only affect the route that is shown on the map. The check for tools 
 
 \subsubsection{Storing the inventory and recovering after a restart}
 \label{sec:edge-impl-compose}
-To recover the inventory after a power loss (\reqref{F16}), \texttt{sync} stores inventory changes in a local SQLite database \cite{drizzleSqlite}. It checks the format of each record \cite{zodParse} and assigns it a running number to preserve the order of events \cite{sqliteCounter}. After the first minute and then once an hour, it also saves a snapshot of all registered tags.
+To recover the inventory after a power loss (\reqref{F15}), \texttt{sync} stores inventory changes in a local SQLite database \cite{drizzleSqlite}. It checks the format of each record \cite{zodParse} and assigns it a running number to preserve the order of events \cite{sqliteCounter}. After the first minute and then once an hour, it also saves a snapshot of all registered tags.
 
-An inventory change can only be saved as an event if a position is available. Before the first position is known, the tracker updates the inventory in memory but skips the event. A later snapshot shows which tags are present at that point. It cannot recover the original registration time (\reqref{F7}), and a tool added and removed between snapshots may leave no record.
+An inventory change can only be saved as an event if a position is available. Before the first position is known, the tracker updates the inventory in memory but skips the event. A later snapshot shows which tags are present at that point. It cannot recover the original registration time (\reqref{F6}), and a tool added and removed between snapshots may leave no record.
 
 When power returns, Docker normally restarts both containers with the database intact \cite{dockerServices,dockerVolumes}. The \texttt{tagsInVan} function in \autoref{code-block:apps/edge/sync/src/index.ts:30-46} starts with the latest snapshot and applies later inventory events in order of packet number. If the Pi lost power before the first snapshot, the function starts with an empty inventory and applies all stored events.
 
@@ -172,7 +172,7 @@ If the server stored the batch but its reply was lost, a retry may create duplic
 \subsubsection{Monitoring and updating the device}
 \label{sec:edge-impl-status}
 \label{sec:edge-impl-cicd}
-To help diagnose faults remotely, the Pi reports the state of both sensors (\reqref{F19}). It distinguishes a recent \acrshort{gps} position from a receiver that is still responding without a position or has been silent for ten seconds. For \acrshort{rfid}, an open connection alone cannot confirm that the reader can detect tags. If \texttt{sync} receives no message from \texttt{sensors} for 30~seconds, it reports the application as unavailable.
+To help diagnose faults remotely, the Pi reports the state of both sensors (\reqref{F18}). It distinguishes a recent \acrshort{gps} position from a receiver that is still responding without a position or has been silent for ten seconds. For \acrshort{rfid}, an open connection alone cannot confirm that the reader can detect tags. If \texttt{sync} receives no message from \texttt{sensors} for 30~seconds, it reports the application as unavailable.
 
 Each report includes the queue length, time since restart and software version. The Pi reports changes in sensor state or software version at most once a minute and otherwise sends a report every 15~minutes.
 
