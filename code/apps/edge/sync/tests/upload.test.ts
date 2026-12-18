@@ -1,67 +1,72 @@
 import assert from 'node:assert/strict';
-import { afterEach, mock, test } from 'node:test';
+import { afterEach, beforeEach, mock, test } from 'node:test';
 import { drizzle } from 'drizzle-orm/node-sqlite';
 import { migrate } from 'drizzle-orm/node-sqlite/migrator';
 import { packets } from '../src/db/schema';
 import { upload } from '../src/upload';
 
-const URL = 'https://server/device/data';
-const message = (n: number) => ({ type: 'ERROR_MESSAGE', timestamp: '2026-12-04T10:00:00.000Z', message: `${n}` }) as const;
-
-function setup(count: number) {
-    const db = drizzle(':memory:');
-    migrate(db, { migrationsFolder: 'drizzle' });
-    for (let n = 1; n <= count; n++) db.insert(packets).values({ type: 'ERROR_MESSAGE', payload: message(n) }).run();
-    return db;
-}
-
-/** What the server answers when it saved the packets. */
+const PACKET = { type: 'ERROR_MESSAGE', timestamp: '2026-12-04T10:00:00.000Z', message: 'test' } as const;
 const saved = () => Response.json({ success: true });
 
-const sent = (call: { arguments: unknown[] }) => JSON.parse((call.arguments[1] as RequestInit).body as string).packets;
+let db: ReturnType<typeof drizzle>;
+/** What was sent to the server, and what it answers. */
+let sent: { counter: number }[][];
+let answer: () => Response;
+
+const add = (count: number) => {
+    for (let n = 0; n < count; n++) db.insert(packets).values({ type: PACKET.type, payload: PACKET }).run();
+};
+const send = () => upload(db, 'https://server/device/data');
+const counters = () => sent.map(batch => batch.map(packet => packet.counter));
+
+beforeEach(() => {
+    db = drizzle(':memory:');
+    migrate(db, { migrationsFolder: 'drizzle' });
+    sent = [];
+    answer = saved;
+    mock.method(globalThis, 'fetch', async (_url: string, { body }: { body: string }) => {
+        sent.push(JSON.parse(body).packets);
+        return answer();
+    });
+});
 
 afterEach(() => mock.restoreAll());
 
 test('sends each packet once with its number as the counter, at most 100 at a time, oldest first', async () => {
-    const db = setup(150);
-    const fetch = mock.method(globalThis, 'fetch', async () => saved());
+    add(150);
+    assert.equal(await send(), true);
+    assert.equal(await send(), false);
+    await send(); // nothing left to send
 
-    assert.equal(await upload(db, URL), true);
-    assert.equal(await upload(db, URL), false);
-
-    assert.equal(sent(fetch.mock.calls[0]).length, 100);
-    assert.deepEqual(sent(fetch.mock.calls[1])[0], { ...message(101), counter: 101 });
-
-    await upload(db, URL); // nothing left to send
-    assert.equal(fetch.mock.callCount(), 2);
+    const numbers = Array.from({ length: 150 }, (_, n) => n + 1);
+    assert.deepEqual(counters(), [numbers.slice(0, 100), numbers.slice(100)]);
+    assert.deepEqual(sent[0][0], { ...PACKET, counter: 1 });
 });
 
 test('keeps the packets after no internet or an error answer, and never reuses a counter', async () => {
-    const db = setup(1);
-    mock.method(globalThis, 'fetch', async () => {
+    add(1);
+    answer = () => {
         throw new TypeError('fetch failed');
-    });
-    await assert.rejects(upload(db, URL));
-    mock.method(globalThis, 'fetch', async () => new Response('Unauthorized', { status: 401 }));
-    await assert.rejects(upload(db, URL), /401/);
+    };
+    await assert.rejects(send());
+    answer = () => new Response('Unauthorized', { status: 401 });
+    await assert.rejects(send(), /401/);
+    answer = saved;
+    await send();
 
-    const fetch = mock.method(globalThis, 'fetch', async () => saved());
-    await upload(db, URL);
     db.delete(packets).run();
-    db.insert(packets).values({ type: 'ERROR_MESSAGE', payload: message(2) }).run();
-    await upload(db, URL);
-
-    assert.deepEqual(fetch.mock.calls.map(sent).flat().map(packet => packet.counter), [1, 2]);
+    add(1);
+    await send();
+    assert.deepEqual(counters(), [[1], [1], [1], [2]]);
 });
 
 test('keeps the packets when something other than the server answers 200', async () => {
-    const db = setup(1);
-    for (const answer of ['<!doctype html>Sign in to the Wi-Fi', '', '{}', '{"success":false}', 'null']) {
-        mock.method(globalThis, 'fetch', async () => new Response(answer));
-        await assert.rejects(upload(db, URL), /Not an answer from the server/);
+    add(1);
+    for (const text of ['<!doctype html>Sign in to the Wi-Fi', '', '{}', '{"success":false}', 'null']) {
+        answer = () => new Response(text);
+        await assert.rejects(send(), /Not an answer from the server/);
     }
-
-    const fetch = mock.method(globalThis, 'fetch', async () => saved());
-    await upload(db, URL);
-    assert.equal(sent(fetch.mock.calls[0]).length, 1);
+    answer = saved;
+    await send();
+    assert.deepEqual(counters().at(-1), [1]);
 });
